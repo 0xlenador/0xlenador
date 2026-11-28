@@ -2,6 +2,7 @@
 import Layout from "../layouts/Layout.astro"
 import YakkamonView from "../components/views/YakkamonView.astro"
 import { getLangFromUrl, useTranslations } from "../i18n/utils"
+import { buildYakkamonPageSchema } from "../data/yakkamon"
 
 const lang = getLangFromUrl(Astro.url)
 const t = useTranslations(lang)
@@ -11,8 +12,16 @@ const seo = {
   description: t("yakkamon.seo.description"),
   image: "/img/cripto/yakkamon.webp",
 }
+
+const pageSchema = buildYakkamonPageSchema(lang, Astro.site)
 ---
 
-<Layout title={seo.title} description={seo.description} image={seo.image}>
+<Layout
+  title={seo.title}
+  description={seo.description}
+  image={seo.image}
+  schema={pageSchema}
+  customSpacing
+>
   <YakkamonView />
 </Layout>

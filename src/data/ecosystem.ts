@@ -515,8 +515,8 @@ const baseSoftwareTools: BaseSoftwareTool[] = [
     id: "yakkamon",
     name: { es: "Yakkamon Hub", en: "Yakkamon Hub" },
     description: {
-      es: "Herramientas de cría y optimización de recursos para Yakkamon.",
-      en: "Breeding tools and resource optimization for Yakkamon.",
+      es: "Hub informativo, cronograma de lanzamiento, Monster Genesis y guía operativa de Yakkamon.",
+      en: "Information hub, launch schedule, Monster Genesis tracker, and operational guide for Yakkamon.",
     },
     url: { es: "/yakkamon/", en: "/en/yakkamon/" },
     category: "directorio",

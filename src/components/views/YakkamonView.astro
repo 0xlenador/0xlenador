@@ -1,19 +1,40 @@
 ---
 // ==========================================
 // src/components/views/YakkamonView.astro
-// View puro para la página hub de Yakkamon
+// View consolidado para la página hub de Yakkamon
 // ==========================================
 
 import FaqAccordion from "../FaqAccordion.astro"
-import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
 import directoryData from "../../content/data/directory.json"
-
-const yakkamonLink =
-  directoryData.find((item) => item.id === "yakkamon")?.url || "https://yakkamon.com"
+import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
+import {
+  TOTAL_GENESIS_SUPPLY,
+  YAKKAMON_MINT_URL,
+  YAKKAPEDIA_URL,
+  yakkamonGenesisMonsters,
+  yakkamonTableEvents,
+  yakkamonUpcomingCards,
+} from "../../data/yakkamon"
 
 const lang = getLangFromUrl(Astro.url)
 const t = useTranslations(lang)
 const loc = (path: string) => getLocalizedPath(path, lang)
+const locale = lang === "en" ? "en-US" : "es-CO"
+
+const yakkamonLink =
+  directoryData.find((item) => item.id === "yakkamon")?.url || "https://yakkamon.com"
+
+const totalGenesisCirculating = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.circulating, 0)
+const totalGenesisPercent = ((totalGenesisCirculating / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
+
+const airdropGenesisCount = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.airdrop, 0)
+const airdropGenesisPercent = ((airdropGenesisCount / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
+
+const unallocatedGenesisCount =
+  TOTAL_GENESIS_SUPPLY - (totalGenesisCirculating + airdropGenesisCount)
+const unallocatedGenesisPercent = ((unallocatedGenesisCount / TOTAL_GENESIS_SUPPLY) * 100).toFixed(
+  1,
+)
 
 const faqItems = [
   { pregunta: t("yakkamon.faq.q1"), respuesta: t("yakkamon.faq.a1") },
@@ -22,212 +43,26 @@ const faqItems = [
   { pregunta: t("yakkamon.faq.q4"), respuesta: t("yakkamon.faq.a4") },
   { pregunta: t("yakkamon.faq.q5"), respuesta: t("yakkamon.faq.a5") },
 ]
-
-const upcomingCards = [
-  {
-    title: t("yakkamon.upcoming.card1.title"),
-    desc: t("yakkamon.upcoming.card1.desc"),
-    icon: "🚀",
-  },
-  {
-    title: t("yakkamon.upcoming.card2.title"),
-    desc: t("yakkamon.upcoming.card2.desc"),
-    icon: "🌸",
-  },
-  {
-    title: t("yakkamon.upcoming.card3.title"),
-    desc: t("yakkamon.upcoming.card3.desc"),
-    icon: "⚔️",
-  },
-]
-
-// Extraemos los eventos de la tabla con fechas para poder mutearlos y hacer cuenta regresiva
-const tableEvents = [
-  {
-    id: "event-1",
-    dateStr: t("yakkamon.table.e1.date"),
-    nameKey: "yakkamon.table.e1.name",
-    statusText: t("yakkamon.table.e1.status"),
-    statusType: "closed",
-    targetDate: "2026-09-10T00:00:00Z",
-  },
-  {
-    id: "event-2",
-    dateStr: t("yakkamon.table.e2.date"),
-    nameKey: "yakkamon.table.e2.name",
-    statusText: t("yakkamon.table.e2.status"),
-    statusType: "upcoming",
-    targetDate: "2026-09-14T00:00:00Z",
-    subEvents: [
-      {
-        name: "Top Trainers",
-        dateStr: "14 Sep at 00:00",
-        targetDate: "2026-09-14T00:00:00Z",
-        icon: "🏆",
-      },
-      {
-        name: "OG Trainers",
-        dateStr: "15 Sep at 00:00",
-        targetDate: "2026-09-15T00:00:00Z",
-        icon: "🏅",
-      },
-      {
-        name: "Ronin Wave",
-        dateStr: "16 Sep at 08:00",
-        targetDate: "2026-09-16T08:00:00Z",
-        icon: "🌊",
-      },
-      {
-        name: "Yakkamon Hunters",
-        dateStr: "17 Sep at 08:00",
-        targetDate: "2026-09-17T08:00:00Z",
-        icon: "🏹",
-      },
-      {
-        name: "Public Trainers",
-        dateStr: "18 Sep at 00:00",
-        targetDate: "2026-09-18T00:00:00Z",
-        icon: "🌍",
-      },
-      {
-        name: "Public Stage",
-        dateStr: "19 Sep at 00:00",
-        targetDate: "2026-09-19T00:00:00Z",
-        icon: "🎪",
-      },
-    ],
-  },
-  {
-    id: "event-3",
-    dateStr: t("yakkamon.table.e3.date"),
-    nameKey: "yakkamon.table.e3.name",
-    statusText: t("yakkamon.table.e3.status"),
-    statusType: "upcoming",
-    targetDate: "2026-10-14T00:00:00Z",
-  },
-  {
-    id: "event-4",
-    dateStr: t("yakkamon.table.e4.date"),
-    nameKey: "yakkamon.table.e4.name",
-    statusText: t("yakkamon.table.e4.status"),
-    statusType: "upcoming",
-    targetDate: null,
-  },
-  {
-    id: "event-5",
-    dateStr: t("yakkamon.table.e5.date"),
-    nameKey: "yakkamon.table.e5.name",
-    statusText: t("yakkamon.table.e5.status"),
-    statusType: "highlight",
-    targetDate: null,
-  },
-]
-
-const genesisMonsters = [
-  {
-    id: "storm",
-    nameKey: "yakkamon.genesis.storm.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: "0.3%",
-    supply: 75,
-    circulating: 3,
-    airdrop: 50, // Ranks 1-3 (3) + 4-10 (7) + 11-50 (40)
-    abilityKey: "yakkamon.genesis.storm.ability",
-    img: "/img/yakkamon/genesis/storm.webp",
-    monsterImg: "/img/yakkamon/genesis/raigo.webp",
-    color: "purple",
-  },
-  {
-    id: "echo",
-    nameKey: "yakkamon.genesis.echo.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: "1.2%",
-    supply: 275,
-    circulating: 5,
-    airdrop: 203, // Ranks 1-3 (3) + 51-250 (200)
-    abilityKey: "yakkamon.genesis.echo.ability",
-    img: "/img/yakkamon/genesis/echo.webp",
-    monsterImg: "/img/yakkamon/genesis/ondi.webp",
-    color: "purple",
-  },
-  {
-    id: "ghost",
-    nameKey: "yakkamon.genesis.ghost.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: "1.8%",
-    supply: 400,
-    circulating: 10,
-    airdrop: 257, // Ranks 4-10 (7) + 251-500 (250)
-    abilityKey: "yakkamon.genesis.ghost.ability",
-    img: "/img/yakkamon/genesis/ghost.webp",
-    monsterImg: "/img/yakkamon/genesis/kova.webp",
-    color: "purple",
-  },
-  {
-    id: "bloom",
-    nameKey: "yakkamon.genesis.bloom.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: "9%",
-    supply: 2000,
-    circulating: 50,
-    airdrop: 1500, // Ranks 501-2,000 (1,500)
-    abilityKey: "yakkamon.genesis.bloom.ability",
-    img: "/img/yakkamon/genesis/bloom.webp",
-    monsterImg: "/img/yakkamon/genesis/salu.webp",
-    color: "purple",
-  },
-  {
-    id: "rare",
-    nameKey: "yakkamon.genesis.rare.name",
-    tagKey: "yakkamon.genesis.tag.rare",
-    typeKey: "yakkamon.genesis.type.psychic",
-    prob: "18.2%",
-    supply: 4000,
-    circulating: 50,
-    airdrop: 3000, // Ranks 2,001-5,000 (3,000)
-    abilityKey: "yakkamon.genesis.rare.ability",
-    img: "/img/yakkamon/genesis/rare.webp",
-    monsterImg: "/img/yakkamon/genesis/malandrix.webp",
-    color: "blue",
-  },
-  {
-    id: "uncommon",
-    nameKey: "yakkamon.genesis.uncommon.name",
-    tagKey: "yakkamon.genesis.tag.uncommon",
-    typeKey: "yakkamon.genesis.type.fire",
-    prob: "68.2%",
-    supply: 15000,
-    circulating: 10316,
-    airdrop: 0, // Ranks 5,001+ Not Eligible
-    abilityKey: "yakkamon.genesis.uncommon.ability",
-    img: "/img/yakkamon/genesis/uncommon.webp",
-    monsterImg: "/img/yakkamon/genesis/brazito.webp",
-    color: "emerald",
-  },
-]
-
-const totalGenesisSupply = 21750
-const totalGenesisCirculating = genesisMonsters.reduce((acc, m) => acc + m.circulating, 0)
-const totalGenesisPercent = ((totalGenesisCirculating / totalGenesisSupply) * 100).toFixed(1)
-
-// Airdrop Genesis asignado según tabla "Who Gets What" (5,010 NFTs en total)
-const airdropGenesisCount = genesisMonsters.reduce((acc, m) => acc + m.airdrop, 0)
-const airdropGenesisPercent = ((airdropGenesisCount / totalGenesisSupply) * 100).toFixed(1)
-
-// Restantes sin asignar
-const unallocatedGenesisCount = totalGenesisSupply - (totalGenesisCirculating + airdropGenesisCount)
-const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply) * 100).toFixed(1)
 ---
 
 <main class="max-w-6xl mx-auto px-6 pt-10 pb-20">
   <!-- Breadcrumb -->
-  <p class="text-[10px] font-mono text-emerald-500/70 uppercase tracking-[0.4em] mb-6">
-    {t("yakkamon.breadcrumb")}
-  </p>
+  <nav aria-label="Breadcrumb" class="mb-6">
+    <ol class="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.4em]">
+      <li>
+        <a
+          href={loc("/directorio")}
+          class="text-emerald-500/70 hover:text-emerald-400 transition-colors"
+        >
+          {t("yakkamon.breadcrumb.root")}
+        </a>
+      </li>
+      <li aria-hidden="true" class="text-terminal-muted">/</li>
+      <li aria-current="page" class="text-emerald-400">
+        {t("yakkamon.breadcrumb.current")}
+      </li>
+    </ol>
+  </nav>
 
   <!-- Header -->
   <header
@@ -244,10 +79,13 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
         <span id="yakkamon-intro-text">{t("yakkamon.intro")}</span>
         <span id="yakkamon-more-text" class="hidden"> {t("yakkamon.intro.more")}</span>
         <button
+          type="button"
           id="yakkamon-more-btn"
+          aria-expanded="false"
+          aria-controls="yakkamon-more-text"
           data-more={t("yakkamon.intro.more_btn")}
           data-less={t("yakkamon.intro.less_btn")}
-          class="text-terminal-muted hover:text-white font-bold text-sm ml-1 underline underline-offset-4 decoration-terminal-muted/40 hover:decoration-white/60 transition-all"
+          class="text-terminal-muted hover:text-white font-bold text-sm ml-1 underline underline-offset-4 decoration-terminal-muted/40 hover:decoration-white/60 transition-all cursor-pointer"
         >
           {t("yakkamon.intro.more_btn")}
         </button>
@@ -257,7 +95,9 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
       <img
         src="/img/cripto/yakkamon.webp"
         alt="Yakkamon"
-        class="w-32 h-32 md:w-32 md:h-32 object-contain rounded-2xl border border-white/10 shadow-xl shadow-emerald-500/10"
+        width="315"
+        height="315"
+        class="w-32 h-32 object-contain rounded-2xl border border-white/10 shadow-xl shadow-emerald-500/10"
       />
     </div>
   </header>
@@ -279,6 +119,7 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
         class="bg-terminal-surface/40 border border-emerald-500/20 rounded-2xl p-6 flex flex-col relative overflow-hidden group hover:border-emerald-500/40 transition-colors"
       >
         <div
+          aria-hidden="true"
           class="absolute -right-6 -top-6 text-8xl font-black text-emerald-500/5 select-none group-hover:scale-110 transition-transform duration-500"
         >
           1
@@ -296,14 +137,20 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
           class="inline-flex items-center justify-center bg-emerald-500 hover:bg-emerald-600 text-black font-bold text-xs px-4 py-2.5 rounded-lg transition-colors w-full relative z-10 gap-2"
         >
           {t("yakkamon.process.step1.btn")}
-          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-            ><path
+          <svg
+            class="w-3 h-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-width="2"
               d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-            ></path></svg
-          >
+            ></path>
+          </svg>
         </a>
       </div>
 
@@ -312,6 +159,7 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
         class="bg-terminal-surface/40 border border-terminal-border rounded-2xl p-6 flex flex-col relative overflow-hidden group hover:border-white/20 transition-colors"
       >
         <div
+          aria-hidden="true"
           class="absolute -right-6 -top-6 text-8xl font-black text-white/5 select-none group-hover:scale-110 transition-transform duration-500"
         >
           2
@@ -335,6 +183,7 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
         class="bg-terminal-surface/40 border border-terminal-border rounded-2xl p-6 flex flex-col relative overflow-hidden group hover:border-white/20 transition-colors"
       >
         <div
+          aria-hidden="true"
           class="absolute -right-6 -top-6 text-8xl font-black text-white/5 select-none group-hover:scale-110 transition-transform duration-500"
         >
           3
@@ -346,530 +195,28 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
           {t("yakkamon.process.step3.desc")}
         </p>
         <a
-          href="https://docs.yakkamon.com/content/yakkapedia"
+          href={YAKKAPEDIA_URL}
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center justify-center bg-white/5 hover:bg-white/10 text-white font-bold text-xs px-4 py-2.5 rounded-lg transition-colors border border-white/10 w-full relative z-10 gap-2"
         >
           {t("yakkamon.process.step3.btn")}
-          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-            ><path
+          <svg
+            class="w-3 h-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-width="2"
               d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-            ></path></svg
-          >
+            ></path>
+          </svg>
         </a>
       </div>
-    </div>
-  </section>
-  <!-- Coleccionables (Huevos) -->
-  <section class="mb-20">
-    <div class="flex items-center gap-4 mb-4">
-      <h2
-        class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.5em] whitespace-nowrap"
-      >
-        {t("yakkamon.eggs.title")}
-      </h2>
-      <div class="h-px flex-grow bg-terminal-border/40"></div>
-    </div>
-    <h3 class="text-lg md:text-xl font-bold text-white mb-8 text-center md:text-left">
-      {t("yakkamon.eggs.subtitle")}
-    </h3>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <!-- Card 1: Monster Egg -->
-      <div
-        class="bg-terminal-surface/40 border border-emerald-500/20 rounded-2xl p-6 flex flex-col items-center text-center relative overflow-hidden group hover:border-emerald-500/40 transition-colors"
-      >
-        <div class="w-28 h-28 mb-6 relative">
-          <div
-            class="absolute inset-0 bg-emerald-500/10 blur-2xl rounded-full group-hover:bg-emerald-500/20 transition-colors duration-500"
-          >
-          </div>
-          <img
-            src="/img/yakkamon/egg-monster.webp"
-            alt="Monster Egg"
-            class="w-full h-full object-contain relative z-10 group-hover:-translate-y-2 transition-transform duration-500 drop-shadow-[0_0_15px_rgba(16,185,129,0.15)] [image-rendering:pixelated]"
-          />
-        </div>
-        <h3 class="text-lg font-bold text-white mb-3">{t("yakkamon.eggs.card1.title")}</h3>
-        <p class="text-sm text-terminal-secondary leading-relaxed">
-          {t("yakkamon.eggs.card1.desc")}
-        </p>
-      </div>
-
-      <!-- Card 2: Legendary Founder -->
-      <div
-        class="bg-terminal-surface/40 border border-purple-500/20 rounded-2xl p-6 flex flex-col items-center text-center relative overflow-hidden group hover:border-purple-500/40 transition-colors"
-      >
-        <div class="w-28 h-28 mb-6 relative">
-          <div
-            class="absolute inset-0 bg-purple-500/10 blur-2xl rounded-full group-hover:bg-purple-500/20 transition-colors duration-500"
-          >
-          </div>
-          <img
-            src="/img/yakkamon/airdrop-monster.webp"
-            alt="Legendary Founder"
-            class="w-full h-full object-contain relative z-10 group-hover:-translate-y-2 transition-transform duration-500 drop-shadow-[0_0_15px_rgba(168,85,247,0.15)] [image-rendering:pixelated]"
-          />
-        </div>
-        <h3 class="text-lg font-bold text-white mb-3">{t("yakkamon.eggs.card2.title")}</h3>
-        <p class="text-sm text-terminal-secondary leading-relaxed">
-          {t("yakkamon.eggs.card2.desc")}
-        </p>
-      </div>
-
-      <!-- Card 3: Ronin Free Mint -->
-      <div
-        class="bg-terminal-surface/40 border border-blue-500/20 rounded-2xl p-6 flex flex-col items-center text-center relative overflow-hidden group hover:border-blue-500/40 transition-colors"
-      >
-        <div class="w-28 h-28 mb-6 relative">
-          <div
-            class="absolute inset-0 bg-blue-500/10 blur-2xl rounded-full group-hover:bg-blue-500/20 transition-colors duration-500"
-          >
-          </div>
-          <img
-            src="/img/yakkamon/freemint.webp"
-            alt="Ronin Free Mint"
-            class="w-full h-full object-contain relative z-10 group-hover:-translate-y-2 transition-transform duration-500 drop-shadow-[0_0_15px_rgba(59,130,246,0.15)] [image-rendering:pixelated]"
-          />
-        </div>
-        <h3 class="text-lg font-bold text-white mb-3">{t("yakkamon.eggs.card3.title")}</h3>
-        <p class="text-sm text-terminal-secondary leading-relaxed">
-          {t("yakkamon.eggs.card3.desc")}
-        </p>
-      </div>
-    </div>
-
-    <!-- Conectores visuales (solo desktop) -->
-    <div class="hidden md:grid grid-cols-3 gap-6 h-10 mt-2 mb-4">
-      <!-- Conector Columna 1 -->
-      <div class="flex justify-center h-full">
-        <div class="w-px h-full bg-emerald-500/30"></div>
-      </div>
-
-      <!-- Conector Columnas 2 y 3 -->
-      <div class="col-span-2 flex h-full">
-        <!-- Mitad Columna 2 (baja del centro y dobla a la derecha) -->
-        <div class="flex-1 flex justify-end">
-          <div class="w-1/2 h-1/2 border-l border-b border-purple-500/30 rounded-bl-xl"></div>
-        </div>
-
-        <!-- El Gap (exactamente 24px / w-6) -->
-        <div class="w-6 shrink-0 relative">
-          <div
-            class="absolute top-1/2 left-0 right-0 h-px bg-gradient-to-r from-purple-500/30 to-blue-500/30"
-          >
-          </div>
-          <div class="absolute top-1/2 left-1/2 w-px h-1/2 bg-white/10 -translate-x-1/2"></div>
-        </div>
-
-        <!-- Mitad Columna 3 (baja del centro y dobla a la izquierda) -->
-        <div class="flex-1 flex justify-start">
-          <div class="w-1/2 h-1/2 border-r border-b border-blue-500/30 rounded-br-xl"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Contenido debajo de los conectores -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6 md:mt-0">
-      <!-- Columna 1: Niveles de Huevos -->
-      <div
-        class="col-span-1 bg-terminal-surface/40 border border-emerald-500/20 rounded-2xl p-6 flex flex-col"
-      >
-        <h3 class="text-xl font-bold text-white mb-3">{t("yakkamon.eggLevels.title")}</h3>
-        <p class="text-sm text-terminal-secondary mb-6">{t("yakkamon.eggLevels.desc")}</p>
-
-        <div class="bg-black/20 rounded-xl border border-white/5 overflow-hidden mb-6">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-white/5 text-terminal-muted text-[10px] uppercase tracking-wider">
-              <tr>
-                <th class="px-4 py-3 font-semibold">{t("yakkamon.eggLevels.table.col1")}</th>
-                <th class="px-4 py-3 font-semibold">{t("yakkamon.eggLevels.table.col2")}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-white/5 text-white">
-              <tr>
-                <td class="px-4 py-3 font-mono text-emerald-400"
-                  >{t("yakkamon.eggLevels.table.r1")}</td
-                >
-                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r1v")}</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-yellow-500"
-                  >{t("yakkamon.eggLevels.table.r2")}</td
-                >
-                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r2v")}</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-slate-300"
-                  >{t("yakkamon.eggLevels.table.r3")}</td
-                >
-                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r3v")}</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-orange-500"
-                  >{t("yakkamon.eggLevels.table.r4")}</td
-                >
-                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r4v")}</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-terminal-muted"
-                  >{t("yakkamon.eggLevels.table.r5")}</td
-                >
-                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r5v")}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <p class="text-xs text-terminal-muted mb-6">
-          {t("yakkamon.eggLevels.note")}
-        </p>
-
-        <!-- Warning Alert -->
-        <div
-          class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-4 flex items-start gap-3"
-        >
-          <div class="text-amber-500 mt-0.5 shrink-0">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-              ><path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              ></path></svg
-            >
-          </div>
-          <div>
-            <h4 class="text-amber-500 font-bold text-sm">{t("yakkamon.eggLevels.alert1.title")}</h4>
-            <p class="text-amber-500/80 text-xs mt-1 leading-relaxed">
-              {t("yakkamon.eggLevels.alert1.desc")}
-            </p>
-          </div>
-        </div>
-
-        <!-- Success Alert -->
-        <div
-          class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 flex items-start gap-3"
-        >
-          <div class="text-emerald-500 mt-0.5 shrink-0">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-              ><path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg
-            >
-          </div>
-          <div>
-            <h4 class="text-emerald-500 font-bold text-sm">
-              {t("yakkamon.eggLevels.alert2.title")}
-            </h4>
-            <p class="text-emerald-500/80 text-xs mt-1 leading-relaxed">
-              {t("yakkamon.eggLevels.alert2.desc")}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Columna 2 y 3: Monster Genesis -->
-      <div
-        class="col-span-1 md:col-span-2 bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6 md:p-8 flex flex-col h-full"
-      >
-        <div
-          class="flex flex-col sm:flex-row items-center sm:items-start gap-4 mb-8 text-center sm:text-left"
-        >
-          <div
-            class="w-12 h-12 bg-white/[0.04] rounded-full flex items-center justify-center border border-white/[0.06] shrink-0 overflow-hidden"
-          >
-            <img
-              src="/img/yakkamon/genesis/unknown-1.webp"
-              alt="Monster Genesis"
-              class="w-full h-full object-cover [image-rendering:pixelated]"
-            />
-          </div>
-          <div>
-            <h3 class="text-xl font-semibold text-white mb-0.5">{t("yakkamon.genesis.title")}</h3>
-            <p class="text-sm text-white/40">{t("yakkamon.genesis.subtitle")}</p>
-          </div>
-        </div>
-
-        <!-- ═══════════════════════════════════════════════ -->
-        <!-- Supply Distribution — Apple-inspired minimal -->
-        <!-- ═══════════════════════════════════════════════ -->
-        <div class="w-full mb-8 relative z-10">
-          <!-- Metrics header: Total on left, Cap on right -->
-          <div class="flex items-end justify-between mb-3">
-            <div>
-              <h4 class="text-[10px] font-mono text-white/40 uppercase tracking-[0.25em] mb-1">
-                {t("yakkamon.genesis.totalBar.title")}
-              </h4>
-              <div class="flex items-baseline gap-2.5">
-                <span class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-none">
-                  {totalGenesisCirculating.toLocaleString("en-US")}
-                </span>
-                <span class="text-sm text-white/30 font-light">
-                  / {totalGenesisSupply.toLocaleString("en-US")}
-                </span>
-              </div>
-            </div>
-
-            <div class="text-right">
-              <span class="text-[10px] font-mono text-white/30 uppercase tracking-widest block mb-1">
-                {t("yakkamon.genesis.totalBar.cap")}
-              </span>
-              <span class="text-xs sm:text-sm font-mono text-white/60">
-                21,750 Max
-              </span>
-            </div>
-          </div>
-
-          <!-- Progress bar -->
-          <div class="relative w-full group/bar mb-3">
-            <div class="w-full h-2.5 apple-glass-track rounded-full overflow-hidden flex">
-              <!-- Circulating segment -->
-              <div
-                class="h-full apple-glass-fill apple-glass-total rounded-l-full"
-                style={`width: ${totalGenesisPercent}%`}
-              ></div>
-              <!-- Airdrop segment (striped, pending) -->
-              <div
-                class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
-                style={`width: ${airdropGenesisPercent}%`}
-              ></div>
-            </div>
-
-            <!-- Hover tooltips layer -->
-            <div class="absolute inset-x-0 top-0 bottom-0 flex pointer-events-none">
-              <div
-                class="h-full pointer-events-auto group/circ relative cursor-default"
-                style={`width: ${totalGenesisPercent}%`}
-              >
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/circ:block pointer-events-none z-30 whitespace-nowrap">
-                  <div class="bg-terminal-elevated border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white/90 font-mono shadow-lg">
-                    {t("yakkamon.genesis.circulating")}: {totalGenesisCirculating.toLocaleString("en-US")} ({totalGenesisPercent}%)
-                  </div>
-                </div>
-              </div>
-              <div
-                class="h-full pointer-events-auto group/air relative cursor-default"
-                style={`width: ${airdropGenesisPercent}%`}
-              >
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/air:block pointer-events-none z-30 whitespace-nowrap">
-                  <div class="bg-terminal-elevated border border-white/10 rounded-lg px-3 py-1.5 shadow-lg">
-                    <div class="text-xs text-white/90 font-mono">
-                      NFT airdrop: {airdropGenesisCount.toLocaleString("en-US")} ({airdropGenesisPercent}%)
-                    </div>
-                    <div class="text-[10px] text-white/40 mt-0.5">
-                      {t("yakkamon.genesis.totalBar.airdropStatus")} · {t("yakkamon.genesis.totalBar.airdropTooltip")}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Legend cards row: spacious, perfectly aligned and readable -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
-            <div class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.7)]"></span>
-              <span class="text-white/60 truncate">{t("yakkamon.genesis.circulating")}</span>
-              <span class="text-white font-semibold ml-auto whitespace-nowrap">{totalGenesisPercent}%</span>
-            </div>
-
-            <div class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono">
-              <span class="w-2 h-2 rounded-sm bg-white/20 genesis-stripe-dot shrink-0"></span>
-              <span class="text-white/60 truncate">NFT airdrop</span>
-              <span class="text-white/80 font-semibold ml-auto whitespace-nowrap">{airdropGenesisPercent}%</span>
-            </div>
-
-            <div class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono">
-              <span class="w-2 h-2 rounded-full bg-white/[0.1] shrink-0"></span>
-              <span class="text-white/40 truncate">{t("yakkamon.genesis.totalBar.unallocated")}</span>
-              <span class="text-white/40 font-semibold ml-auto whitespace-nowrap">{unallocatedGenesisPercent}%</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- ═══════════════════════════════════════════════ -->
-        <!-- Monster Cards Grid — Clean & Refined          -->
-        <!-- ═══════════════════════════════════════════════ -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full relative z-10">
-          {
-            genesisMonsters.map((m, idx) => {
-              const circulatingPercent = (m.circulating / m.supply) * 100
-              const airdropPercent = (m.airdrop / m.supply) * 100
-
-              return (
-                <div class="genesis-card group">
-                  {/* Info row */}
-                  <div class="flex gap-4 items-center">
-                    {/* Marco del avatar con pop-out permitido */}
-                    <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
-                      {/* Fondo recortado con silueta blur */}
-                      <div class="absolute inset-0 rounded-lg overflow-hidden border border-white/[0.08] bg-black/60">
-                        <img
-                          src={m.img}
-                          alt=""
-                          aria-hidden="true"
-                          class="w-full h-full object-cover genesis-silhouette-bg"
-                        />
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent"></div>
-                      </div>
-
-                      {/* Monstruo al 200% levitando y sobresaliendo libremente del marco */}
-                      <div
-                        class="relative z-10 flex items-center justify-center pointer-events-none monster-levitate"
-                        style={`animation-delay: ${(idx * 0.35).toFixed(2)}s`}
-                      >
-                        <img
-                          src={m.monsterImg}
-                          alt={t(m.nameKey as any)}
-                          class="w-28 h-28 max-w-none object-contain [image-rendering:pixelated] drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] transition-transform duration-300 group-hover:scale-110"
-                        />
-                      </div>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                          <h4 class="text-white font-semibold text-sm truncate">{t(m.nameKey as any)}</h4>
-                          <span class="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-white/60 shrink-0">
-                            {t(m.typeKey as any)}
-                          </span>
-                        </div>
-                        <span class="text-[10px] font-mono text-white/40 bg-white/[0.04] px-1.5 py-0.5 rounded shrink-0">
-                          {m.prob}
-                        </span>
-                      </div>
-                      <div class="flex items-center justify-between mt-0.5">
-                        <p class="text-[10px] font-mono text-white/30 uppercase tracking-wider">
-                          {t(m.tagKey as any)}
-                        </p>
-                        <span class="text-[10px] font-mono text-white/20">
-                          {m.supply.toLocaleString("en-US")}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ability */}
-                  <p class="text-[11px] text-white mt-2 truncate">
-                    {t(m.abilityKey as any)}
-                  </p>
-
-                  {/* Supply bar */}
-                  <div class="mt-3 pt-3 border-t border-white/[0.05]">
-                    {/* Numbers */}
-                    <div class="flex items-center justify-between text-[10px] font-mono mb-1.5">
-                      <div class="flex items-center gap-3">
-                        <span class="text-white/50">
-                          <span class="text-white/80 font-semibold">{m.circulating.toLocaleString("en-US")}</span>
-                          {m.airdrop > 0 && (
-                            <span class="text-white/25 ml-1">
-                              + <span class="text-white/40">{m.airdrop.toLocaleString("en-US")}</span>
-                              <span class="text-white/20 ml-0.5">{t("yakkamon.genesis.airdrop").toLowerCase()}</span>
-                            </span>
-                          )}
-                          <span class="text-white/20 ml-1">/ {m.supply.toLocaleString("en-US")}</span>
-                        </span>
-                      </div>
-                      <span class="text-white/50 font-semibold">{circulatingPercent.toFixed(1)}%</span>
-                    </div>
-
-                    {/* Bar */}
-                    <div class="relative w-full">
-                      <div class="w-full h-2 apple-glass-track rounded-full overflow-hidden flex">
-                        <div
-                          class={`h-full apple-glass-fill ${
-                            m.color === "purple"
-                              ? "apple-glass-purple"
-                              : m.color === "blue"
-                                ? "apple-glass-blue"
-                                : "apple-glass-emerald"
-                          } ${m.airdrop > 0 ? "rounded-l-full" : "rounded-full"}`}
-                          style={`width: ${circulatingPercent}%`}
-                        />
-                        {m.airdrop > 0 && (
-                          <div
-                            class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
-                            style={`width: ${airdropPercent}%`}
-                          />
-                        )}
-                      </div>
-
-                      {/* Airdrop tooltip */}
-                      {m.airdrop > 0 && (
-                        <div class="absolute inset-x-0 top-0 bottom-0 flex pointer-events-none">
-                          <div style={`width: ${circulatingPercent}%`} />
-                          <div
-                            class="h-full pointer-events-auto group/cardAir relative cursor-default"
-                            style={`width: ${airdropPercent}%`}
-                          >
-                            <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover/cardAir:block pointer-events-none z-30 whitespace-nowrap">
-                              <div class="bg-terminal-elevated border border-white/10 rounded-md px-2 py-1 text-[10px] font-mono text-white/80 shadow-lg">
-                                NFT airdrop: {m.airdrop.toLocaleString("en-US")} ({airdropPercent.toFixed(1)}%)
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )
-            })
-          }
-        </div>
-
-        <!-- Investigating placeholder -->
-        <div
-          class="flex-1 flex flex-col items-center justify-center mt-10 relative z-10 pointer-events-none min-h-[100px]"
-        >
-          <div class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center mb-3">
-            <svg class="w-4 h-4 text-white/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="1.5"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-            </svg>
-          </div>
-          <p class="text-[10px] font-mono text-white/20 uppercase tracking-[0.3em] text-center max-w-[250px]">
-            {t("yakkamon.genesis.researching")}
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Lo que viene -->
-  <section class="mb-20">
-    <div class="flex items-center gap-4 mb-8">
-      <h2
-        class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.5em] whitespace-nowrap"
-      >
-        {t("yakkamon.upcoming.title")}
-      </h2>
-      <div class="h-px flex-grow bg-terminal-border/40"></div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {
-        upcomingCards.map((card) => (
-          <div class="bg-black/20 border border-terminal-border p-5 rounded-xl flex items-start gap-4">
-            <div class="text-2xl bg-white/5 w-10 h-10 flex items-center justify-center rounded-lg shrink-0">
-              {card.icon}
-            </div>
-            <div>
-              <h4 class="text-sm font-bold text-white mb-1.5">{card.title}</h4>
-              <p class="text-xs text-terminal-muted leading-relaxed">{card.desc}</p>
-            </div>
-          </div>
-        ))
-      }
     </div>
   </section>
 
@@ -898,35 +245,34 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
           </thead>
           <tbody class="text-sm font-medium text-white/90 divide-y divide-terminal-border/30">
             {
-              tableEvents.map((evt, i) => {
+              yakkamonTableEvents.map((evt, i) => {
                 const isClosed = evt.statusType === "closed"
                 const isHighlight = evt.statusType === "highlight"
-                const hasSub = !!evt.subEvents
+                const hasSub = !!evt.subEvents?.length
+                const subRowIds = hasSub
+                  ? evt.subEvents!.map((_, subIdx) => `yakkamon-sub-${i}-${subIdx}`).join(" ")
+                  : undefined
 
                 return (
                   <>
                     <tr
                       class:list={[
                         "transition-colors group",
-                        isClosed
-                          ? "opacity-40 hover:opacity-60 grayscale"
-                          : "hover:bg-white/[0.02]",
+                        isClosed ? "opacity-40 grayscale" : "hover:bg-white/[0.02]",
                         isHighlight ? "bg-emerald-500/5" : "",
-                        hasSub ? "toggle-subevents cursor-pointer" : "",
                       ]}
-                      data-target={hasSub ? `sub-rows-${i}` : undefined}
                     >
                       <td
                         class:list={[
-                          "py-4 px-6",
+                          "py-4 px-6 whitespace-nowrap",
                           isHighlight
                             ? "text-emerald-400 font-bold"
                             : isClosed
-                              ? "text-white/30"
-                              : "text-white/50",
+                              ? "text-white/40"
+                              : "text-terminal-secondary",
                         ]}
                       >
-                        <span>{evt.dateStr}</span>
+                        <span>{t(evt.dateKey)}</span>
                       </td>
                       <td
                         class:list={[
@@ -934,75 +280,138 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
                           isHighlight ? "font-bold text-emerald-400" : isClosed ? "" : "font-bold",
                         ]}
                       >
-                        <div class="flex items-center gap-4">
-                          <span>{t(evt.nameKey as any)}</span>
-                          {hasSub && (
+                        {hasSub ? (
+                          <button
+                            type="button"
+                            class="toggle-subevents flex items-center gap-3 w-full text-left cursor-pointer group/toggle focus:outline-none"
+                            data-target={`sub-rows-${i}`}
+                            aria-expanded="false"
+                            aria-controls={subRowIds}
+                            aria-label={`${t(evt.nameKey)} — ${t("yakkamon.table.toggleStages")}`}
+                          >
+                            <span>{t(evt.nameKey)}</span>
                             <div
                               class="event-progress flex items-center h-4"
-                              data-stages={JSON.stringify(evt.subEvents!.map((s) => s.targetDate))}
+                              data-stages={
+                                !isClosed
+                                  ? JSON.stringify(evt.subEvents!.map((s) => s.targetDate))
+                                  : undefined
+                              }
+                              aria-hidden="true"
                             >
-                              <div class="w-4 h-[1px] bg-emerald-500/20 stage-line transition-all duration-300" />
-                              {evt.subEvents!.map((sub, idx) => (
+                              <div
+                                class:list={[
+                                  "w-4 h-[1px] stage-line transition-all duration-300",
+                                  isClosed ? "bg-emerald-600 opacity-50" : "bg-emerald-500/20",
+                                ]}
+                              />
+                              {evt.subEvents!.map(() => (
                                 <div class="flex items-center">
-                                  <div class="w-2.5 h-2.5 rounded-full border border-emerald-500/20 bg-black/50 stage-dot transition-all duration-300" />
-                                  <div class="w-4 h-[1px] bg-emerald-500/20 stage-line transition-all duration-300" />
+                                  <div
+                                    class:list={[
+                                      "w-2.5 h-2.5 rounded-full border stage-dot transition-all duration-300",
+                                      isClosed
+                                        ? "bg-emerald-600 border-emerald-600 opacity-50"
+                                        : "border-emerald-500/20 bg-black/50",
+                                    ]}
+                                  />
+                                  <div
+                                    class:list={[
+                                      "w-4 h-[1px] stage-line transition-all duration-300",
+                                      isClosed ? "bg-emerald-600 opacity-50" : "bg-emerald-500/20",
+                                    ]}
+                                  />
                                 </div>
                               ))}
                             </div>
-                          )}
-                        </div>
+                            <svg
+                              class="w-4 h-4 text-terminal-muted group-hover/toggle:text-white transition-transform duration-200 toggle-chevron shrink-0"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M19 9l-7 7-7-7"
+                              />
+                            </svg>
+                          </button>
+                        ) : (
+                          <span>{t(evt.nameKey)}</span>
+                        )}
                       </td>
                       <td
                         class:list={[
-                          "py-4 px-6 text-right font-mono",
+                          "py-4 px-6 text-right font-mono whitespace-nowrap",
                           isClosed ? "text-xs text-red-500/70" : "text-yellow-400",
                         ]}
                       >
                         <div class="flex flex-col items-end gap-1">
-                          {hasSub ? (
+                          {isClosed ? (
+                            <span class="text-xs uppercase tracking-widest font-mono">
+                              {t("yakkamon.status.closed")}
+                            </span>
+                          ) : hasSub ? (
                             <div class="main-countdown-container flex flex-col items-end min-h-[30px] justify-center">
-                              {/* SSR Placeholder */}
                               <span class="text-xs text-emerald-500/50">
                                 {t("yakkamon.status.loading")}
                               </span>
                             </div>
-                          ) : evt.targetDate && !isClosed ? (
+                          ) : evt.targetDate ? (
                             <div class="flex flex-col items-end">
                               <span
                                 class="countdown-timer text-lg md:text-xl font-black tracking-widest text-emerald-400"
                                 data-target={evt.targetDate}
+                                data-active-window={evt.activeWindowMs ?? 3600000}
                               >
                                 --:--:--
                               </span>
                             </div>
                           ) : (
-                            <span class="text-xs">{evt.statusText}</span>
+                            <span class="text-xs">
+                              {evt.statusKey ? t(evt.statusKey) : t("yakkamon.status.closed")}
+                            </span>
                           )}
                         </div>
                       </td>
                     </tr>
 
-                    {/* Filas de SubEventos (desplegables) */}
                     {hasSub &&
-                      evt.subEvents!.map((sub) => (
+                      evt.subEvents!.map((sub, subIdx) => (
                         <tr
+                          id={`yakkamon-sub-${i}-${subIdx}`}
                           class={`sub-rows-${i} hidden bg-black/20 hover:bg-black/40 transition-colors border-t-0`}
                         >
-                          <td class="py-3 px-6 pl-10 text-white/40 text-xs">{sub.dateStr}</td>
-                          <td class="py-3 px-6 font-bold text-white/70 text-xs flex items-center gap-2">
-                            <span class="text-terminal-border">└</span>
-                            <span>{sub.icon}</span>
-                            {sub.name}
+                          <td class="py-3 px-6 pl-10 text-terminal-muted text-xs whitespace-nowrap">
+                            {t(sub.dateKey)}
                           </td>
-                          <td class="py-3 px-6 text-right">
-                            {/* Columna vacía */}
-                            <div class="flex flex-col items-end">
-                              <span
-                                class="countdown-timer text-sm md:text-base font-black tracking-widest text-emerald-400/80"
-                                data-target={sub.targetDate}
-                              >
-                                --:--:--
+                          <td class="py-3 px-6 text-xs">
+                            <div class="flex items-center gap-2 font-bold text-white/70">
+                              <span class="text-terminal-border" aria-hidden="true">
+                                └
                               </span>
+                              <span aria-hidden="true">{sub.icon}</span>
+                              <span>{sub.name}</span>
+                            </div>
+                          </td>
+                          <td class="py-3 px-6 text-right font-mono whitespace-nowrap">
+                            <div class="flex flex-col items-end">
+                              {isClosed ? (
+                                <span class="text-red-500/70 text-xs uppercase tracking-widest font-mono">
+                                  {t("yakkamon.status.closed")}
+                                </span>
+                              ) : (
+                                <span
+                                  class="countdown-timer text-sm md:text-base font-black tracking-widest text-emerald-400/80"
+                                  data-target={sub.targetDate}
+                                  data-active-window="3600000"
+                                >
+                                  --:--:--
+                                </span>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1017,8 +426,606 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
     </div>
   </section>
 
+  <!-- Coleccionables y Monster Genesis -->
+  <section class="mb-20">
+    <div class="flex items-center gap-4 mb-4">
+      <h2
+        class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.5em] whitespace-nowrap"
+      >
+        {t("yakkamon.eggs.title")}
+      </h2>
+      <div class="h-px flex-grow bg-terminal-border/40"></div>
+    </div>
+    <h3 class="text-lg md:text-xl font-bold text-white mb-8 text-center md:text-left">
+      {t("yakkamon.eggs.subtitle")}
+    </h3>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Card 1: Monster Egg -->
+      <div
+        class="bg-terminal-surface/40 border border-emerald-500/20 rounded-2xl p-6 flex flex-col items-center text-center relative overflow-hidden group hover:border-emerald-500/40 transition-colors"
+      >
+        <div class="w-28 h-28 mb-6 relative">
+          <div
+            class="absolute inset-0 bg-emerald-500/10 blur-2xl rounded-full group-hover:bg-emerald-500/20 transition-colors duration-500"
+          >
+          </div>
+          <img
+            src="/img/yakkamon/egg-monster.webp"
+            alt={t("yakkamon.eggs.card1.title")}
+            width="10"
+            height="11"
+            loading="lazy"
+            class="w-full h-full object-contain relative z-10 group-hover:-translate-y-2 transition-transform duration-500 drop-shadow-[0_0_15px_rgba(16,185,129,0.15)] pixelated"
+          />
+        </div>
+        <h3 class="text-lg font-bold text-white mb-3">{t("yakkamon.eggs.card1.title")}</h3>
+        <p class="text-sm text-terminal-secondary leading-relaxed">
+          {t("yakkamon.eggs.card1.desc")}
+        </p>
+      </div>
+
+      <!-- Card 2: NFT Airdrop -->
+      <div
+        class="bg-terminal-surface/40 border border-purple-500/20 rounded-2xl p-6 flex flex-col items-center text-center relative overflow-hidden group hover:border-purple-500/40 transition-colors"
+      >
+        <div class="w-28 h-28 mb-6 relative">
+          <div
+            class="absolute inset-0 bg-purple-500/10 blur-2xl rounded-full group-hover:bg-purple-500/20 transition-colors duration-500"
+          >
+          </div>
+          <img
+            src="/img/yakkamon/airdrop-monster.webp"
+            alt={t("yakkamon.eggs.card2.title")}
+            width="20"
+            height="28"
+            loading="lazy"
+            class="w-full h-full object-contain relative z-10 group-hover:-translate-y-2 transition-transform duration-500 drop-shadow-[0_0_15px_rgba(168,85,247,0.15)] pixelated"
+          />
+        </div>
+        <h3 class="text-lg font-bold text-white mb-3">{t("yakkamon.eggs.card2.title")}</h3>
+        <p class="text-sm text-terminal-secondary leading-relaxed">
+          {t("yakkamon.eggs.card2.desc")}
+        </p>
+      </div>
+
+      <!-- Card 3: Ronin Free Mint -->
+      <div
+        class="bg-terminal-surface/40 border border-blue-500/20 rounded-2xl p-6 flex flex-col items-center text-center relative overflow-hidden group hover:border-blue-500/40 transition-colors"
+      >
+        <div class="w-28 h-28 mb-6 relative">
+          <div
+            class="absolute inset-0 bg-blue-500/10 blur-2xl rounded-full group-hover:bg-blue-500/20 transition-colors duration-500"
+          >
+          </div>
+          <img
+            src="/img/yakkamon/freemint.webp"
+            alt={t("yakkamon.eggs.card3.title")}
+            width="201"
+            height="217"
+            loading="lazy"
+            class="w-full h-full object-contain relative z-10 group-hover:-translate-y-2 transition-transform duration-500 drop-shadow-[0_0_15px_rgba(59,130,246,0.15)] pixelated"
+          />
+        </div>
+        <h3 class="text-lg font-bold text-white mb-3">{t("yakkamon.eggs.card3.title")}</h3>
+        <p class="text-sm text-terminal-secondary leading-relaxed">
+          {t("yakkamon.eggs.card3.desc")}
+        </p>
+      </div>
+    </div>
+
+    <!-- Conectores visuales (solo desktop) -->
+    <div class="hidden md:grid grid-cols-3 gap-6 h-10 mt-2 mb-4" aria-hidden="true">
+      <div class="flex justify-center h-full">
+        <div class="w-px h-full bg-emerald-500/30"></div>
+      </div>
+
+      <div class="col-span-2 flex h-full">
+        <div class="flex-1 flex justify-end">
+          <div class="w-1/2 h-1/2 border-l border-b border-purple-500/30 rounded-bl-xl"></div>
+        </div>
+
+        <div class="w-6 shrink-0 relative">
+          <div
+            class="absolute top-1/2 left-0 right-0 h-px bg-gradient-to-r from-purple-500/30 to-blue-500/30"
+          >
+          </div>
+          <div class="absolute top-1/2 left-1/2 w-px h-1/2 bg-white/10 -translate-x-1/2"></div>
+        </div>
+
+        <div class="flex-1 flex justify-start">
+          <div class="w-1/2 h-1/2 border-r border-b border-blue-500/30 rounded-br-xl"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contenido debajo de los conectores -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6 md:mt-0">
+      <!-- Columna 1: Niveles de Huevos -->
+      <div
+        class="col-span-1 bg-terminal-surface/40 border border-emerald-500/20 rounded-2xl p-6 flex flex-col"
+      >
+        <h3 class="text-xl font-bold text-white mb-3">{t("yakkamon.eggLevels.title")}</h3>
+        <p class="text-sm text-terminal-secondary mb-6">{t("yakkamon.eggLevels.desc")}</p>
+
+        <div class="bg-black/20 rounded-xl border border-white/5 overflow-hidden mb-6">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-white/5 text-terminal-muted text-[10px] uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 font-semibold">{t("yakkamon.eggLevels.table.col1")}</th>
+                <th class="px-4 py-3 font-semibold">{t("yakkamon.eggLevels.table.col2")}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-white">
+              <tr>
+                <td class="px-4 py-3 font-mono text-emerald-400">
+                  {t("yakkamon.eggLevels.table.r1")}
+                </td>
+                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r1v")}</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 font-mono text-yellow-500">
+                  {t("yakkamon.eggLevels.table.r2")}
+                </td>
+                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r2v")}</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 font-mono text-slate-300">
+                  {t("yakkamon.eggLevels.table.r3")}
+                </td>
+                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r3v")}</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 font-mono text-orange-500">
+                  {t("yakkamon.eggLevels.table.r4")}
+                </td>
+                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r4v")}</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 font-mono text-terminal-muted">
+                  {t("yakkamon.eggLevels.table.r5")}
+                </td>
+                <td class="px-4 py-3">{t("yakkamon.eggLevels.table.r5v")}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-xs text-terminal-muted mb-6">
+          {t("yakkamon.eggLevels.note")}
+        </p>
+
+        <!-- Warning Alert -->
+        <div
+          class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-4 flex items-start gap-3"
+        >
+          <div class="text-amber-500 mt-0.5 shrink-0">
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+              ></path>
+            </svg>
+          </div>
+          <div>
+            <h4 class="text-amber-500 font-bold text-sm">{t("yakkamon.eggLevels.alert1.title")}</h4>
+            <p class="text-amber-500/80 text-xs mt-1 leading-relaxed">
+              {t("yakkamon.eggLevels.alert1.desc")}
+            </p>
+          </div>
+        </div>
+
+        <!-- Success Alert -->
+        <div
+          class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 flex items-start gap-3"
+        >
+          <div class="text-emerald-500 mt-0.5 shrink-0">
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+          </div>
+          <div>
+            <h4 class="text-emerald-500 font-bold text-sm">
+              {t("yakkamon.eggLevels.alert2.title")}
+            </h4>
+            <p class="text-emerald-500/80 text-xs mt-1 leading-relaxed">
+              {t("yakkamon.eggLevels.alert2.desc")}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columnas 2 y 3: Monster Genesis -->
+      <div
+        class="col-span-1 md:col-span-2 bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6 md:p-8 flex flex-col h-full"
+      >
+        <div
+          class="flex flex-col sm:flex-row items-center sm:items-start gap-4 mb-8 text-center sm:text-left"
+        >
+          <div
+            class="w-12 h-12 bg-white/[0.04] rounded-full flex items-center justify-center border border-white/[0.06] shrink-0 overflow-hidden"
+          >
+            <img
+              src="/img/yakkamon/genesis/unknown-1.webp"
+              alt="Monster Genesis"
+              width="198"
+              height="187"
+              loading="lazy"
+              class="w-full h-full object-cover pixelated"
+            />
+          </div>
+          <div>
+            <h3 class="text-xl font-semibold text-white mb-0.5">{t("yakkamon.genesis.title")}</h3>
+            <p class="text-sm text-terminal-muted">{t("yakkamon.genesis.subtitle")}</p>
+          </div>
+        </div>
+
+        <!-- Supply Distribution -->
+        <div class="w-full mb-8 relative z-10">
+          <div class="flex items-end justify-between mb-3">
+            <div>
+              <h4
+                class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.25em] mb-1"
+              >
+                {t("yakkamon.genesis.totalBar.title")}
+              </h4>
+              <div class="flex items-baseline gap-2.5">
+                <span
+                  class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-none"
+                >
+                  {totalGenesisCirculating.toLocaleString(locale)}
+                </span>
+                <span class="text-sm text-terminal-muted font-light">
+                  / {TOTAL_GENESIS_SUPPLY.toLocaleString(locale)}
+                </span>
+              </div>
+            </div>
+
+            <div class="text-right">
+              <span
+                class="text-[10px] font-mono text-terminal-muted uppercase tracking-widest block mb-1"
+              >
+                {t("yakkamon.genesis.totalBar.cap")}
+              </span>
+              <span class="text-xs sm:text-sm font-mono text-terminal-secondary">
+                {
+                  `${TOTAL_GENESIS_SUPPLY.toLocaleString(locale)} ${t("yakkamon.genesis.totalBar.max")}`
+                }
+              </span>
+            </div>
+          </div>
+
+          <!-- Progress bar -->
+          <div class="relative w-full group/bar mb-3">
+            <div class="w-full h-2.5 apple-glass-track rounded-full overflow-hidden flex">
+              <div
+                class="h-full apple-glass-fill apple-glass-total rounded-l-full"
+                style={`width: ${totalGenesisPercent}%`}
+              >
+              </div>
+              <div
+                class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
+                style={`width: ${airdropGenesisPercent}%`}
+              >
+              </div>
+            </div>
+
+            <!-- Hover / Focus tooltips layer -->
+            <div class="absolute inset-x-0 top-0 bottom-0 flex pointer-events-none">
+              <div
+                tabindex="0"
+                role="img"
+                aria-label={`${t("yakkamon.genesis.circulating")}: ${totalGenesisCirculating.toLocaleString(locale)} (${totalGenesisPercent}%)`}
+                class="h-full pointer-events-auto group/circ relative cursor-default focus:outline-none"
+                style={`width: ${totalGenesisPercent}%`}
+              >
+                <div
+                  class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/circ:block group-focus-within/circ:block pointer-events-none z-30 whitespace-nowrap"
+                >
+                  <div
+                    class="bg-terminal-elevated border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white/90 font-mono shadow-lg"
+                  >
+                    {t("yakkamon.genesis.circulating")}: {
+                      totalGenesisCirculating.toLocaleString(locale)
+                    } ({totalGenesisPercent}%)
+                  </div>
+                </div>
+              </div>
+              <div
+                tabindex="0"
+                role="img"
+                aria-label={`${t("yakkamon.genesis.totalBar.airdropTitle")}: ${airdropGenesisCount.toLocaleString(locale)} (${airdropGenesisPercent}%)`}
+                class="h-full pointer-events-auto group/air relative cursor-default focus:outline-none"
+                style={`width: ${airdropGenesisPercent}%`}
+              >
+                <div
+                  class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/air:block group-focus-within/air:block pointer-events-none z-30 whitespace-nowrap"
+                >
+                  <div
+                    class="bg-terminal-elevated border border-white/10 rounded-lg px-3 py-1.5 shadow-lg"
+                  >
+                    <div class="text-xs text-white/90 font-mono">
+                      {t("yakkamon.genesis.totalBar.airdropTitle")}: {
+                        airdropGenesisCount.toLocaleString(locale)
+                      } ({airdropGenesisPercent}%)
+                    </div>
+                    <div class="text-[10px] text-terminal-muted mt-0.5">
+                      {t("yakkamon.genesis.totalBar.airdropStatus")} · {
+                        t("yakkamon.genesis.totalBar.airdropTooltip")
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Legend cards row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+            <div
+              class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+            >
+              <span
+                class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
+              ></span>
+              <span class="text-terminal-secondary truncate"
+                >{t("yakkamon.genesis.circulating")}</span
+              >
+              <span class="text-white font-semibold ml-auto whitespace-nowrap"
+                >{totalGenesisPercent}%</span
+              >
+            </div>
+
+            <div
+              class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+            >
+              <span class="w-2 h-2 rounded-sm bg-white/20 genesis-stripe-dot shrink-0"></span>
+              <span class="text-terminal-secondary truncate"
+                >{t("yakkamon.genesis.totalBar.airdropTitle")}</span
+              >
+              <span class="text-white/90 font-semibold ml-auto whitespace-nowrap"
+                >{airdropGenesisPercent}%</span
+              >
+            </div>
+
+            <div
+              class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+            >
+              <span class="w-2 h-2 rounded-full bg-white/[0.15] shrink-0"></span>
+              <span class="text-terminal-muted truncate"
+                >{t("yakkamon.genesis.totalBar.unallocated")}</span
+              >
+              <span class="text-terminal-muted font-semibold ml-auto whitespace-nowrap"
+                >{unallocatedGenesisPercent}%</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Monster Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full relative z-10">
+          {
+            yakkamonGenesisMonsters.map((m, idx) => {
+              const circulatingPercent = (m.circulating / m.supply) * 100
+              const airdropPercent = (m.airdrop / m.supply) * 100
+              const fillClass =
+                m.color === "purple"
+                  ? "apple-glass-purple"
+                  : m.color === "blue"
+                    ? "apple-glass-blue"
+                    : "apple-glass-emerald"
+
+              return (
+                <div class="genesis-card group">
+                  <div class="flex gap-4 items-center">
+                    <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                      <div class="absolute inset-0 rounded-lg overflow-hidden border border-white/[0.08] bg-black/60">
+                        <img
+                          src={m.img}
+                          alt=""
+                          width="300"
+                          height="300"
+                          loading="lazy"
+                          aria-hidden="true"
+                          class="w-full h-full object-cover genesis-silhouette-bg"
+                        />
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
+                      </div>
+
+                      <div
+                        class="relative z-10 flex items-center justify-center pointer-events-none monster-levitate"
+                        style={`animation-delay: ${(idx * 0.35).toFixed(2)}s`}
+                      >
+                        <img
+                          src={m.monsterImg}
+                          alt={t(m.nameKey)}
+                          width="300"
+                          height="300"
+                          loading="lazy"
+                          class="w-28 h-28 max-w-none object-contain pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] transition-transform duration-300 group-hover:scale-110"
+                        />
+                      </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <h4 class="text-white font-semibold text-sm truncate">{t(m.nameKey)}</h4>
+                          <span class="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-terminal-secondary shrink-0">
+                            {t(m.typeKey)}
+                          </span>
+                        </div>
+                        <span class="text-[10px] font-mono text-terminal-secondary bg-white/[0.04] px-1.5 py-0.5 rounded shrink-0">
+                          {m.prob}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between mt-0.5">
+                        <p class="text-[10px] font-mono text-terminal-muted uppercase tracking-wider">
+                          {t(m.tagKey)}
+                        </p>
+                        <span class="text-[10px] font-mono text-terminal-muted">
+                          {m.supply.toLocaleString(locale)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p class="text-[11px] text-white mt-2 truncate">{t(m.abilityKey)}</p>
+
+                  <div class="mt-3 pt-3 border-t border-white/[0.05]">
+                    <div class="flex items-center justify-between text-[10px] font-mono mb-1.5">
+                      <div class="flex items-center gap-3">
+                        <span class="text-terminal-secondary">
+                          <span class="text-white/90 font-semibold">
+                            {m.circulating.toLocaleString(locale)}
+                          </span>
+                          {m.airdrop > 0 && (
+                            <span class="text-terminal-muted ml-1">
+                              +{" "}
+                              <span class="text-terminal-secondary">
+                                {m.airdrop.toLocaleString(locale)}
+                              </span>
+                              <span class="text-terminal-muted ml-0.5">
+                                {t("yakkamon.genesis.airdrop").toLowerCase()}
+                              </span>
+                            </span>
+                          )}
+                          <span class="text-terminal-muted ml-1">
+                            / {m.supply.toLocaleString(locale)}
+                          </span>
+                        </span>
+                      </div>
+                      <span class="text-terminal-secondary font-semibold">
+                        {circulatingPercent.toFixed(1)}%
+                      </span>
+                    </div>
+
+                    <div class="relative w-full">
+                      <div class="w-full h-2 apple-glass-track rounded-full overflow-hidden flex">
+                        <div
+                          class={`h-full apple-glass-fill ${fillClass} ${m.airdrop > 0 ? "rounded-l-full" : "rounded-full"}`}
+                          style={`width: ${circulatingPercent}%`}
+                        />
+                        {m.airdrop > 0 && (
+                          <div
+                            class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
+                            style={`width: ${airdropPercent}%`}
+                          />
+                        )}
+                      </div>
+
+                      {m.airdrop > 0 && (
+                        <div class="absolute inset-x-0 top-0 bottom-0 flex pointer-events-none">
+                          <div style={`width: ${circulatingPercent}%`} />
+                          <div
+                            tabindex="0"
+                            role="img"
+                            aria-label={`${t("yakkamon.genesis.totalBar.airdropTitle")}: ${m.airdrop.toLocaleString(locale)} (${airdropPercent.toFixed(1)}%)`}
+                            class="h-full pointer-events-auto group/cardAir relative cursor-default focus:outline-none"
+                            style={`width: ${airdropPercent}%`}
+                          >
+                            <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover/cardAir:block group-focus-within/cardAir:block pointer-events-none z-30 whitespace-nowrap">
+                              <div class="bg-terminal-elevated border border-white/10 rounded-md px-2 py-1 text-[10px] font-mono text-white/90 shadow-lg">
+                                {t("yakkamon.genesis.totalBar.airdropTitle")}:{" "}
+                                {m.airdrop.toLocaleString(locale)} ({airdropPercent.toFixed(1)}%)
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })
+          }
+        </div>
+
+        <!-- Investigating placeholder -->
+        <div
+          class="flex-1 flex flex-col items-center justify-center mt-10 relative z-10 pointer-events-none min-h-[100px]"
+        >
+          <div
+            class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center mb-3"
+          >
+            <svg
+              class="w-4 h-4 text-terminal-muted"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+          </div>
+          <p
+            class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.3em] text-center max-w-[250px]"
+          >
+            {t("yakkamon.genesis.researching")}
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lo que viene -->
+  <section class="mb-20">
+    <div class="flex items-center gap-4 mb-8">
+      <h2
+        class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.5em] whitespace-nowrap"
+      >
+        {t("yakkamon.upcoming.title")}
+      </h2>
+      <div class="h-px flex-grow bg-terminal-border/40"></div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {
+        yakkamonUpcomingCards.map((card) => (
+          <div class="bg-black/20 border border-terminal-border p-5 rounded-xl flex items-start gap-4">
+            <div
+              aria-hidden="true"
+              class="text-2xl bg-white/5 w-10 h-10 flex items-center justify-center rounded-lg shrink-0"
+            >
+              {card.icon}
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-white mb-1.5">{t(card.titleKey)}</h4>
+              <p class="text-xs text-terminal-muted leading-relaxed">{t(card.descKey)}</p>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
   <!-- FAQ -->
-  <FaqAccordion items={faqItems} titulo="FAQ" subtitulo="PREGUNTAS FRECUENTES" />
+  <FaqAccordion
+    items={faqItems}
+    titulo={t("yakkamon.faq.title")}
+    subtitulo={t("yakkamon.faq.subtitle")}
+  />
 </main>
 
 <div
@@ -1027,215 +1034,243 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
   data-closed={t("yakkamon.status.closed")}
   data-mint={t("yakkamon.status.mint")}
   data-next={t("yakkamon.status.next")}
+  data-mint-url={YAKKAMON_MINT_URL}
   class="hidden"
 >
 </div>
 
-<script
-  type="application/ld+json"
-  set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    name: t("yakkamon.seo.title"),
-    description: t("yakkamon.seo.description"),
-    mainEntity: {
-      "@type": "Article",
-      headline: t("yakkamon.seo.title"),
-      description: t("yakkamon.seo.description"),
-      articleBody: `${t("yakkamon.intro")} ${t("yakkamon.intro.more")}`,
-      author: {
-        "@type": "Organization",
-        name: "0x Leñador",
-      },
-    },
-  })}
-/>
-
 <script>
-  // Lógica del botón Ver Más
-  const moreBtn = document.getElementById("yakkamon-more-btn")
-  const moreText = document.getElementById("yakkamon-more-text")
+  let timelineIntervalId: number | null = null
 
-  if (moreBtn && moreText) {
+  function formatDuration(ms: number): string {
+    const days = Math.floor(ms / (1000 * 60 * 60 * 24))
+    const hours = Math.floor((ms % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
+    const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60))
+    const seconds = Math.floor((ms % (1000 * 60)) / 1000)
+
+    const h = hours.toString().padStart(2, "0")
+    const m = minutes.toString().padStart(2, "0")
+    const s = seconds.toString().padStart(2, "0")
+
+    return days > 0 ? `${days}d ${h}h ${m}m ${s}s` : `${h}:${m}:${s}`
+  }
+
+  function initYakkamonIntro() {
+    const moreBtn = document.getElementById("yakkamon-more-btn")
+    const moreText = document.getElementById("yakkamon-more-text")
+
+    if (!moreBtn || !moreText || moreBtn.dataset.initialized === "true") return
+    moreBtn.dataset.initialized = "true"
+
     moreBtn.addEventListener("click", () => {
       const isHidden = moreText.classList.contains("hidden")
       if (isHidden) {
         moreText.classList.remove("hidden")
         moreBtn.textContent = moreBtn.getAttribute("data-less")
+        moreBtn.setAttribute("aria-expanded", "true")
       } else {
         moreText.classList.add("hidden")
         moreBtn.textContent = moreBtn.getAttribute("data-more")
+        moreBtn.setAttribute("aria-expanded", "false")
       }
     })
   }
 
-  function updateCountdowns() {
-    const now = new Date().getTime()
+  function initYakkamonTimeline() {
+    if (timelineIntervalId !== null) {
+      window.clearInterval(timelineIntervalId)
+      timelineIntervalId = null
+    }
 
     const i18nEl = document.getElementById("yakkamon-i18n")
     const textActive = i18nEl?.getAttribute("data-active") || "🟢 ACTIVO"
     const textClosed = i18nEl?.getAttribute("data-closed") || "🔴 Cerrado"
     const textMint = i18nEl?.getAttribute("data-mint") || "🚀 ¡VE A MINTEAR!"
     const textNext = i18nEl?.getAttribute("data-next") || "Siguiente Etapa"
+    const mintUrl =
+      i18nEl?.getAttribute("data-mint-url") ||
+      "https://marketplace.roninchain.com/launchpads/mints/yakkamon"
 
-    // 1. Contadores normales (filas hijas y eventos sin subEventos)
-    const timers = document.querySelectorAll<HTMLElement>(".countdown-timer")
-    timers.forEach((timer) => {
-      const targetStr = timer.getAttribute("data-target")
-      if (!targetStr) return
+    function updateCountdowns(): boolean {
+      const now = Date.now()
+      let hasActiveOrFuture = false
 
-      const target = new Date(targetStr).getTime()
-      const distance = target - now
+      const timers = document.querySelectorAll<HTMLElement>(".countdown-timer")
+      timers.forEach((timer) => {
+        const targetStr = timer.getAttribute("data-target")
+        if (!targetStr) return
 
-      if (distance < 0) {
-        if (distance > -3600000) {
-          timer.innerHTML = `<span class="text-emerald-400 animate-pulse">${textActive}</span>`
-        } else {
-          timer.innerHTML = `<span class="text-red-500/70 text-xs uppercase tracking-widest font-mono">${textClosed}</span>`
+        const target = new Date(targetStr).getTime()
+        const activeWindow = Number(timer.getAttribute("data-active-window") || "3600000")
+        const distance = target - now
+
+        if (distance < 0) {
+          if (distance > -activeWindow) {
+            hasActiveOrFuture = true
+            if (timer.dataset.state !== "active") {
+              timer.dataset.state = "active"
+              timer.innerHTML = `<span class="text-emerald-400 animate-pulse">${textActive}</span>`
+            }
+          } else if (timer.dataset.state !== "closed") {
+            timer.dataset.state = "closed"
+            timer.innerHTML = `<span class="text-red-500/70 text-xs uppercase tracking-widest font-mono">${textClosed}</span>`
+            timer.closest("tr")?.classList.add("opacity-40", "grayscale")
+          }
+          return
         }
-        return
-      }
 
-      const days = Math.floor(distance / (1000 * 60 * 60 * 24))
-      const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60))
-      const seconds = Math.floor((distance % (1000 * 60)) / 1000)
-
-      const h = hours.toString().padStart(2, "0")
-      const m = minutes.toString().padStart(2, "0")
-      const s = seconds.toString().padStart(2, "0")
-
-      if (days > 0) {
-        timer.innerText = `${days}d ${h}h ${m}m ${s}s`
-      } else {
-        timer.innerText = `${h}:${m}:${s}`
-      }
-    })
-
-    // 2. Lógica compleja para eventos con sub-etapas (Ronin Free Mint)
-    const progressContainers = document.querySelectorAll<HTMLElement>(".event-progress")
-    progressContainers.forEach((container) => {
-      const stagesStr = container.getAttribute("data-stages")
-      if (!stagesStr) return
-
-      const stages = JSON.parse(stagesStr).map((d: string) => new Date(d).getTime())
-
-      let activeIndex = -1
-      let nextIndex = -1
-
-      for (let i = 0; i < stages.length; i++) {
-        // Si estamos dentro de 1 hora después del targetDate, la etapa está activa (Live)
-        if (now >= stages[i] && now < stages[i] + 3600000) {
-          activeIndex = i
-          break
-        } else if (now < stages[i]) {
-          nextIndex = i
-          break
-        }
-      }
-
-      const dots = container.querySelectorAll(".stage-dot")
-      const lines = container.querySelectorAll(".stage-line")
-
-      // Actualizar UI de los puntos
-      dots.forEach((dot, idx) => {
-        dot.className = "w-2.5 h-2.5 rounded-full stage-dot transition-all duration-300 "
-        if (activeIndex === idx) {
-          // Live (brillando)
-          dot.className +=
-            "bg-emerald-400 border border-emerald-400 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]"
-        } else if (now > stages[idx] + 3600000) {
-          // Pasado (ya pasó la hora de estar vivo)
-          dot.className += "bg-emerald-600 border border-emerald-600 opacity-50"
-        } else if (nextIndex === idx) {
-          // Próximo en suceder (palpita tenue)
-          dot.className +=
-            "border border-emerald-500/60 bg-emerald-500/10 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.3)]"
-        } else {
-          // Futuro lejano
-          dot.className += "border border-emerald-500/20 bg-black/50"
+        hasActiveOrFuture = true
+        timer.dataset.state = "counting"
+        const formatted = formatDuration(distance)
+        if (timer.textContent !== formatted) {
+          timer.textContent = formatted
         }
       })
 
-      // Actualizar UI de las líneas (ahora hay N+1 líneas)
-      lines.forEach((line, idx) => {
-        line.className = "w-4 h-[1px] stage-line transition-all duration-300 "
-        const targetTime = idx < stages.length ? stages[idx] : stages[stages.length - 1] + 3600000
-        if (now >= targetTime) {
-          line.className += "bg-emerald-600 opacity-50"
+      const progressContainers = document.querySelectorAll<HTMLElement>(
+        ".event-progress[data-stages]",
+      )
+      progressContainers.forEach((container) => {
+        const stagesStr = container.getAttribute("data-stages")
+        if (!stagesStr) return
+
+        const stages = JSON.parse(stagesStr).map((d: string) => new Date(d).getTime())
+
+        let activeIndex = -1
+        let nextIndex = -1
+
+        for (let i = 0; i < stages.length; i++) {
+          if (now >= stages[i] && now < stages[i] + 3600000) {
+            activeIndex = i
+            break
+          } else if (now < stages[i]) {
+            nextIndex = i
+            break
+          }
+        }
+
+        const dots = container.querySelectorAll(".stage-dot")
+        const lines = container.querySelectorAll(".stage-line")
+
+        dots.forEach((dot, idx) => {
+          dot.className = "w-2.5 h-2.5 rounded-full stage-dot transition-all duration-300 "
+          if (activeIndex === idx) {
+            dot.className +=
+              "bg-emerald-400 border border-emerald-400 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]"
+          } else if (now > stages[idx] + 3600000) {
+            dot.className += "bg-emerald-600 border border-emerald-600 opacity-50"
+          } else if (nextIndex === idx) {
+            dot.className +=
+              "border border-emerald-500/60 bg-emerald-500/10 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.3)]"
+          } else {
+            dot.className += "border border-emerald-500/20 bg-black/50"
+          }
+        })
+
+        lines.forEach((line, idx) => {
+          line.className = "w-4 h-[1px] stage-line transition-all duration-300 "
+          const targetTime = idx < stages.length ? stages[idx] : stages[stages.length - 1] + 3600000
+          if (now >= targetTime) {
+            line.className += "bg-emerald-600 opacity-50"
+          } else {
+            line.className += "bg-emerald-500/20"
+          }
+        })
+
+        const mainRow = container.closest("tr")
+        if (!mainRow) return
+        const mainCountdownContainer = mainRow.querySelector<HTMLElement>(
+          ".main-countdown-container",
+        )
+
+        if (activeIndex !== -1) {
+          hasActiveOrFuture = true
+          if (
+            mainCountdownContainer &&
+            mainCountdownContainer.dataset.state !== `mint-${activeIndex}`
+          ) {
+            mainCountdownContainer.dataset.state = `mint-${activeIndex}`
+            mainCountdownContainer.innerHTML = `
+              <a href="${mintUrl}" target="_blank" rel="noopener noreferrer" class="text-sm md:text-base font-black tracking-wider text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-1.5 rounded-lg border border-emerald-500/30 transition-all flex items-center gap-2 animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+                ${textMint}
+              </a>
+            `
+          }
+        } else if (nextIndex !== -1) {
+          hasActiveOrFuture = true
+          const timeStr = formatDuration(stages[nextIndex] - now)
+          if (mainCountdownContainer) {
+            if (mainCountdownContainer.dataset.state !== `next-${nextIndex}`) {
+              mainCountdownContainer.dataset.state = `next-${nextIndex}`
+              mainCountdownContainer.innerHTML = `
+                <div class="flex flex-col items-end">
+                  <span class="text-[10px] text-terminal-muted uppercase tracking-widest mb-0.5">${textNext}</span>
+                  <span class="next-stage-clock text-lg md:text-xl font-black tracking-widest text-emerald-400">${timeStr}</span>
+                </div>
+              `
+            } else {
+              const clock = mainCountdownContainer.querySelector(".next-stage-clock")
+              if (clock && clock.textContent !== timeStr) {
+                clock.textContent = timeStr
+              }
+            }
+          }
         } else {
-          line.className += "bg-emerald-500/20"
+          mainRow.classList.add("opacity-40", "grayscale")
+          if (mainCountdownContainer && mainCountdownContainer.dataset.state !== "closed") {
+            mainCountdownContainer.dataset.state = "closed"
+            mainCountdownContainer.innerHTML = `<span class="text-xs text-red-500/70 uppercase tracking-widest font-mono">${textClosed}</span>`
+          }
         }
       })
 
-      // Encontrar contenedor de estado de la fila padre
-      const mainRow = container.closest("tr")
-      if (!mainRow) return
-      const mainCountdownContainer = mainRow.querySelector(".main-countdown-container")
+      return hasActiveOrFuture
+    }
 
-      if (activeIndex !== -1) {
-        // ESTADO 1: Etapa activa (minteo en vivo durante 1 hora)
-        if (mainCountdownContainer) {
-          mainCountdownContainer.innerHTML = `
-            <a href="https://marketplace.roninchain.com/launchpads/mints/yakkamon" target="_blank" rel="noopener noreferrer" class="text-sm md:text-base font-black tracking-wider text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-1.5 rounded-lg border border-emerald-500/30 transition-all flex items-center gap-2 animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-              ${textMint}
-            </a>
-          `
+    const shouldKeepRunning = updateCountdowns()
+    if (shouldKeepRunning) {
+      timelineIntervalId = window.setInterval(() => {
+        const keep = updateCountdowns()
+        if (!keep && timelineIntervalId !== null) {
+          window.clearInterval(timelineIntervalId)
+          timelineIntervalId = null
         }
-      } else if (nextIndex !== -1) {
-        // ESTADO 2: Esperando a la siguiente etapa
-        const distance = stages[nextIndex] - now
-        const days = Math.floor(distance / (1000 * 60 * 60 * 24))
-        const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60))
-        const seconds = Math.floor((distance % (1000 * 60)) / 1000)
+      }, 1000)
+    }
 
-        const h = hours.toString().padStart(2, "0")
-        const m = minutes.toString().padStart(2, "0")
-        const s = seconds.toString().padStart(2, "0")
+    const toggles = document.querySelectorAll<HTMLButtonElement>(".toggle-subevents")
+    toggles.forEach((btn) => {
+      if (btn.dataset.initialized === "true") return
+      btn.dataset.initialized = "true"
 
-        let timeStr = days > 0 ? `${days}d ${h}h ${m}m ${s}s` : `${h}:${m}:${s}`
+      btn.addEventListener("click", () => {
+        const targetClass = btn.getAttribute("data-target")
+        if (!targetClass) return
 
-        if (mainCountdownContainer) {
-          mainCountdownContainer.innerHTML = `
-            <div class="flex flex-col items-end">
-              <span class="text-[10px] text-terminal-muted uppercase tracking-widest mb-0.5">${textNext}</span>
-              <span class="text-lg md:text-xl font-black tracking-widest text-emerald-400">${timeStr}</span>
-            </div>
-          `
-        }
-      } else {
-        // ESTADO 3: Todas las etapas finalizaron
-        mainRow.classList.add("opacity-40", "grayscale")
-        if (mainCountdownContainer) {
-          mainCountdownContainer.innerHTML = `<span class="text-xs text-red-500/70 uppercase tracking-widest font-mono">${textClosed}</span>`
-        }
-      }
+        const isExpanded = btn.getAttribute("aria-expanded") === "true"
+        btn.setAttribute("aria-expanded", String(!isExpanded))
+
+        const chevron = btn.querySelector(".toggle-chevron")
+        chevron?.classList.toggle("rotate-180", !isExpanded)
+
+        const rows = document.querySelectorAll(`.${targetClass}`)
+        rows.forEach((row) => {
+          row.classList.toggle("hidden", isExpanded)
+        })
+      })
     })
   }
 
-  // Initial update and interval
-  updateCountdowns()
-  setInterval(updateCountdowns, 1000)
+  function initYakkamonPage() {
+    initYakkamonIntro()
+    initYakkamonTimeline()
+  }
 
-  // Toggle sub-events
-  const toggles = document.querySelectorAll<HTMLElement>(".toggle-subevents")
-  toggles.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetClass = btn.getAttribute("data-target")
-      if (!targetClass) return
-
-      const rows = document.querySelectorAll(`.${targetClass}`)
-
-      rows.forEach((row) => {
-        row.classList.toggle("hidden")
-      })
-    })
-  })
+  initYakkamonPage()
+  document.addEventListener("astro:page-load", initYakkamonPage)
 </script>
 
 <style>
-  /* Genesis monster card — clean, minimal */
   .genesis-card {
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.05);
@@ -1244,33 +1279,36 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    transition: background 0.2s ease, border-color 0.2s ease;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
   }
   .genesis-card:hover {
     background: rgba(255, 255, 255, 0.035);
     border-color: rgba(255, 255, 255, 0.09);
   }
 
-  /* Silhouette background with frosted blur depth-of-field */
   .genesis-silhouette-bg {
     filter: blur(2.5px);
     transform: scale(1.18);
     opacity: 0.65;
-    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+    transition:
+      transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.4s ease;
   }
   .genesis-card:hover .genesis-silhouette-bg {
     transform: scale(1.25);
     opacity: 0.8;
   }
 
-  /* Monster levitation float animation */
   .monster-levitate {
     animation: monster-float 3.4s ease-in-out infinite;
     will-change: transform;
   }
 
   @keyframes monster-float {
-    0%, 100% {
+    0%,
+    100% {
       transform: translateY(1.5px);
     }
     50% {
@@ -1278,7 +1316,6 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
     }
   }
 
-  /* Apple Glass Track — sleek frosted capsule */
   .apple-glass-track {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1287,16 +1324,19 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
     -webkit-backdrop-filter: blur(6px);
   }
 
-  /* Base Glass Fill with Apple-style top specular highlight */
   .apple-glass-fill {
     position: relative;
     transition: width 0.7s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Glass + Neon colors for Genesis tiers */
   .apple-glass-purple {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(0, 0, 0, 0.12) 100%),
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
       linear-gradient(90deg, #9333ea 0%, #c084fc 100%);
     box-shadow:
       0 0 10px rgba(192, 132, 252, 0.45),
@@ -1305,7 +1345,12 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
 
   .apple-glass-blue {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(0, 0, 0, 0.12) 100%),
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
       linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
     box-shadow:
       0 0 10px rgba(56, 189, 248, 0.45),
@@ -1314,7 +1359,12 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
 
   .apple-glass-emerald {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(0, 0, 0, 0.12) 100%),
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
       linear-gradient(90deg, #059669 0%, #34d399 100%);
     box-shadow:
       0 0 10px rgba(52, 211, 153, 0.45),
@@ -1323,14 +1373,18 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
 
   .apple-glass-total {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(0, 0, 0, 0.12) 100%),
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.48) 0%,
+        rgba(255, 255, 255, 0.12) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
       linear-gradient(90deg, #10b981 0%, #06b6d4 100%);
     box-shadow:
       0 0 12px rgba(16, 185, 129, 0.45),
       inset 0 1px 0.5px rgba(255, 255, 255, 0.7);
   }
 
-  /* Pending airdrop bar segment — elegant glass frosted diagonal stripes */
   .genesis-pending-bar {
     background-color: rgba(255, 255, 255, 0.08);
     background-image: repeating-linear-gradient(
@@ -1344,7 +1398,6 @@ const unallocatedGenesisPercent = ((unallocatedGenesisCount / totalGenesisSupply
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.08);
   }
 
-  /* Stripe indicator dot for legend */
   .genesis-stripe-dot {
     background-color: rgba(255, 255, 255, 0.12);
     background-image: repeating-linear-gradient(
