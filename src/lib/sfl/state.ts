@@ -37,6 +37,8 @@ export interface AnimalUserConfig {
   truffleSeasoningLevels?: Record<string, number | null>
   /** Nivel único (1..15) donde se aplica Mud al Cerdo (+25% XP, sin Vibraphone, acumulable con treats) */
   mudPigLevel?: number | null
+  /** Modo de visualización de la caja de Profit en la tarjeta (total acumulado o promedio por nivel) */
+  profitDisplayMode?: "total" | "avg"
   vibraphoneActive?: boolean
   manualBoosts?: Record<string, AnimalManualBoosts>
 }
@@ -280,8 +282,8 @@ const BUFF_ID_ALIASES: Record<string, string[]> = {
   "3035": ["Ascended Sheep"],
   Vibraphone: ["3053"],
   "3053": ["Vibraphone"],
-  Bale: ["3055"],
-  "3055": ["Bale"],
+  Bale: ["9034"],
+  "9034": ["Bale"],
   "Beetle Sheep": ["3056"],
   "3056": ["Beetle Sheep"],
   Cattlegrim: ["164"],
@@ -312,6 +314,26 @@ function getAllKeysForBuff(key: string): string[] {
   const strKey = String(key)
   const aliases = BUFF_ID_ALIASES[strKey] || []
   return [strKey, ...aliases]
+}
+
+const LEGACY_ANIMAL_PAIR = ["Barn Manager", "Wrangler"] as const
+
+function syncLegacyAnimalPair(state: SflUserGameState, keys: string[], active: boolean): void {
+  const touchesPair = keys.some(
+    (k) => k === "Barn Manager" || k === "9030" || k === "Wrangler" || k === "9031",
+  )
+  if (!touchesPair) return
+
+  LEGACY_ANIMAL_PAIR.forEach((name) => {
+    getAllKeysForBuff(name).forEach((k) => {
+      if (active) {
+        state.buffs[k] = true
+      } else {
+        delete state.buffs[k]
+        delete state.skills[k]
+      }
+    })
+  })
 }
 
 export const SflUserState = {
@@ -358,11 +380,13 @@ export const SflUserState = {
           state.skills[k] = 1
         })
       }
+      syncLegacyAnimalPair(state, keys, true)
     } else {
       keys.forEach((k) => {
         delete state.skills[k]
         delete state.buffs[k]
       })
+      syncLegacyAnimalPair(state, keys, false)
       if (keys.includes("Fish Frenzy") || keys.includes("9020")) {
         getAllKeysForBuff("Fish Frenzy").forEach((k) => {
           delete state.buffs[k]
@@ -434,11 +458,13 @@ export const SflUserState = {
           state.skills[k] = 1
         })
       }
+      syncLegacyAnimalPair(state, keys, true)
     } else {
       keys.forEach((k) => {
         delete state.buffs[k]
         delete state.skills[k]
       })
+      syncLegacyAnimalPair(state, keys, false)
 
       if (keys.includes("Fish Frenzy") || keys.includes("9020")) {
         getAllKeysForBuff("Fish Frenzy").forEach((k) => {

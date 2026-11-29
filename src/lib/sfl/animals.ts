@@ -831,7 +831,7 @@ export function resolveAnimalModifiers(
   }
 
   // Bale + Double Bale + Bale Economy
-  const hasBale = hasActiveBuff(state, "Bale", "3055")
+  const hasBale = hasActiveBuff(state, "Bale", "9034")
   const doubleBaleRank = getSkillRankFromState(state, "Double Bale")
   const hasBaleEconomy = getSkillRankFromState(state, "Bale Economy") > 0
   if (hasBale) {
@@ -843,7 +843,7 @@ export function resolveAnimalModifiers(
       activeBoosts.push({
         name: doubleBaleRank ? "Double Bale" : "Bale",
         value: `+${baleAmt}`,
-        source: "collectible",
+        source: "other",
       })
     }
   }

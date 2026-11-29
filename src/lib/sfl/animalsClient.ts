@@ -28,6 +28,7 @@ interface AnimalsBootPayload {
     foodLabel: string
     surplusLabel: string
     totalProfitLabel: string
+    avgProfitLabel: string
     levelPrefix: string
     dropdownFoodLabel: string
     levelLabel: string
@@ -47,6 +48,10 @@ interface AnimalsBootPayload {
     honeyTreatBtn: string
     mudBtn: string
     mudShort: string
+    optimalFoodActive: string
+    resetOptimalFood: string
+    optimalFoodTooltipActive: string
+    resetOptimalFoodTooltip: string
   }
 }
 
@@ -90,8 +95,12 @@ function formatFoodUnitsPrefix(units: number, isFree: boolean): string {
   return `${units}x `
 }
 
-function formatSignedFlower(val: number): string {
-  return `${val >= 0 ? "+" : ""}${val.toFixed(4)} FL`
+function formatSignedNumber(val: number): string {
+  return `${val >= 0 ? "+" : ""}${val.toFixed(4)}`
+}
+
+function formatSignedFlowerText(val: number): string {
+  return `${formatSignedNumber(val)} $FLOWER`
 }
 
 function formatSignedUsd(val: number): string {
@@ -122,6 +131,7 @@ export function initAnimalsView(): void {
       treatMode: JSON.parse(JSON.stringify(prefs.animalConfig?.treatMode || {})),
       mudPigLevel:
         typeof prefs.animalConfig?.mudPigLevel === "number" ? prefs.animalConfig.mudPigLevel : null,
+      profitDisplayMode: prefs.animalConfig?.profitDisplayMode === "avg" ? "avg" : "total",
       manualBoosts: JSON.parse(JSON.stringify(prefs.animalConfig?.manualBoosts || {})),
     }
   }
@@ -266,7 +276,7 @@ export function initAnimalsView(): void {
     if (bestTarget) bestTarget.textContent = `1 → ${best.targetLevel}`
     if (bestRoi) bestRoi.textContent = `${boot.labels.roiLabel}: ${best.totals.roiPercent}%`
     if (bestProfitFl) {
-      bestProfitFl.textContent = formatSignedFlower(best.totals.totalProfitFlower)
+      bestProfitFl.textContent = formatSignedFlowerText(best.totals.totalProfitFlower)
       bestProfitFl.classList.toggle("text-emerald-400", best.totals.totalProfitFlower >= 0)
       bestProfitFl.classList.toggle("text-rose-400", best.totals.totalProfitFlower < 0)
     }
@@ -288,7 +298,7 @@ export function initAnimalsView(): void {
       const mEl = card.querySelector(".dash-card-meta")
       if (tEl) tEl.textContent = `→${prog.targetLevel}`
       if (pEl) {
-        pEl.textContent = formatSignedFlower(prog.totals.totalProfitFlower)
+        pEl.textContent = formatSignedNumber(prog.totals.totalProfitFlower)
         pEl.classList.toggle("text-emerald-400", prog.totals.totalProfitFlower >= 0)
         pEl.classList.toggle("text-rose-400", prog.totals.totalProfitFlower < 0)
       }
@@ -304,7 +314,7 @@ export function initAnimalsView(): void {
     if (flowerEl) flowerEl.textContent = `$${snap.flowerUsd.toFixed(4)} USD`
     if (treatEl) {
       const tp = getTreatUnitPrices(snap.marketPrices, snap.flowerUsd, snap.bettyRatio, userState)
-      treatEl.textContent = `${tp.honeyTreatFlower.toFixed(4)} / ${tp.saltLickFlower.toFixed(4)} / ${tp.truffleSeasoningFlower.toFixed(4)} FL`
+      treatEl.textContent = `${tp.honeyTreatFlower.toFixed(4)} / ${tp.saltLickFlower.toFixed(4)} / ${tp.truffleSeasoningFlower.toFixed(4)}`
     }
 
     const activeBadge = document.getElementById("dashActiveBadge")
@@ -319,14 +329,14 @@ export function initAnimalsView(): void {
       activeBadge.textContent = `${boot.tabLabels[active.animalId] || active.name} · 1 → ${active.targetLevel}`
     }
     if (activeProfitFl) {
-      activeProfitFl.textContent = formatSignedFlower(active.totals.totalProfitFlower)
+      activeProfitFl.textContent = formatSignedNumber(active.totals.totalProfitFlower)
       activeProfitFl.classList.toggle("text-emerald-400", active.totals.totalProfitFlower >= 0)
       activeProfitFl.classList.toggle("text-rose-400", active.totals.totalProfitFlower < 0)
     }
     if (activeProfitUsd) activeProfitUsd.textContent = formatSignedUsd(active.totals.totalProfitUsd)
-    if (activeCostFl) activeCostFl.textContent = `${active.totals.totalCostFlower.toFixed(4)} FL`
+    if (activeCostFl) activeCostFl.textContent = active.totals.totalCostFlower.toFixed(4)
     if (activeCostUsd) activeCostUsd.textContent = `$${active.totals.totalCostUsd.toFixed(4)} USD`
-    if (activeRevFl) activeRevFl.textContent = `+${active.totals.totalRevenueFlower.toFixed(4)} FL`
+    if (activeRevFl) activeRevFl.textContent = `+${active.totals.totalRevenueFlower.toFixed(4)}`
     if (activeTimeFeeds) {
       activeTimeFeeds.textContent = `${active.totals.totalHours}h · ${active.totals.totalFeeds} ${boot.labels.feedsUnit}`
     }
@@ -793,7 +803,7 @@ export function initAnimalsView(): void {
           el.textContent = `+$${lvl.revenueUsd.toFixed(4)} USD`
         })
 
-        const pfStr = formatSignedFlower(lvl.profitFlower)
+        const pfStr = formatSignedNumber(lvl.profitFlower)
         const puStr = `${formatSignedUsd(lvl.profitUsd)}`
         row.querySelectorAll(".row-profit-flower").forEach((el) => {
           el.textContent = pfStr
@@ -816,7 +826,12 @@ export function initAnimalsView(): void {
       })
     })
 
-    // 3. Total acumulado de la tarjeta
+    // 3. Profit acumulado / promedio por nivel de la tarjeta
+    const isAvgMode = animalConfig.profitDisplayMode === "avg"
+    const profitDivisor = isAvgMode ? Math.max(1, prog.targetLevel) : 1
+    const displayProfitFlower = prog.totals.totalProfitFlower / profitDivisor
+    const displayProfitUsd = prog.totals.totalProfitUsd / profitDivisor
+
     const totalFlEl = document.querySelector(
       `.animal-total-profit-flower[data-animal="${animalId}"]`,
     )
@@ -824,20 +839,40 @@ export function initAnimalsView(): void {
     const totalBadgeEl = document.querySelector(
       `.animal-total-profit-badge[data-animal="${animalId}"]`,
     )
-    if (totalFlEl) totalFlEl.textContent = formatSignedFlower(prog.totals.totalProfitFlower)
-    if (totalUsdEl) totalUsdEl.textContent = formatSignedUsd(prog.totals.totalProfitUsd)
+    const cardBtnEl = document.querySelector(`.animal-profit-card-btn[data-animal="${animalId}"]`)
+    const modeIconEl = cardBtnEl?.querySelector<HTMLElement>(".animal-profit-mode-icon")
+    if (totalFlEl) totalFlEl.textContent = formatSignedNumber(displayProfitFlower)
+    if (totalUsdEl) totalUsdEl.textContent = formatSignedUsd(displayProfitUsd)
     if (totalBadgeEl) {
-      totalBadgeEl.classList.toggle("bg-emerald-500/10", prog.totals.totalProfitFlower >= 0)
-      totalBadgeEl.classList.toggle("border-emerald-500/20", prog.totals.totalProfitFlower >= 0)
-      totalBadgeEl.classList.toggle("text-emerald-400", prog.totals.totalProfitFlower >= 0)
-      totalBadgeEl.classList.toggle("bg-rose-500/10", prog.totals.totalProfitFlower < 0)
-      totalBadgeEl.classList.toggle("border-rose-500/20", prog.totals.totalProfitFlower < 0)
-      totalBadgeEl.classList.toggle("text-rose-400", prog.totals.totalProfitFlower < 0)
+      totalBadgeEl.classList.toggle("bg-emerald-500/10", displayProfitFlower >= 0)
+      totalBadgeEl.classList.toggle("border-emerald-500/20", displayProfitFlower >= 0)
+      totalBadgeEl.classList.toggle("text-emerald-400", displayProfitFlower >= 0)
+      totalBadgeEl.classList.toggle("bg-rose-500/10", displayProfitFlower < 0)
+      totalBadgeEl.classList.toggle("border-rose-500/20", displayProfitFlower < 0)
+      totalBadgeEl.classList.toggle("text-rose-400", displayProfitFlower < 0)
+    }
+    if (modeIconEl) {
+      modeIconEl.classList.toggle("text-emerald-400", isAvgMode)
+      modeIconEl.classList.toggle("text-white/40", !isAvgMode)
     }
 
     const titleEl = document.querySelector(`.animal-total-profit-title[data-animal="${animalId}"]`)
     if (titleEl) {
-      titleEl.textContent = `${boot.labels.totalProfitLabel} (${boot.labels.levelPrefix} 1-${prog.targetLevel})`
+      titleEl.textContent = isAvgMode ? boot.labels.avgProfitLabel : boot.labels.totalProfitLabel
+    }
+    const rangeLabelEl = document.querySelector(
+      `.animal-profit-range-label[data-animal="${animalId}"]`,
+    )
+    if (rangeLabelEl) {
+      rangeLabelEl.textContent = `${boot.labels.levelPrefix} 1-${prog.targetLevel}`
+    }
+    const divisorLabelEl = document.querySelector(
+      `.animal-profit-divisor-label[data-animal="${animalId}"]`,
+    )
+    if (divisorLabelEl) {
+      divisorLabelEl.textContent = isAvgMode ? `÷ ${prog.targetLevel}` : `1 → ${prog.targetLevel}`
+      divisorLabelEl.classList.toggle("text-emerald-400/80", isAvgMode)
+      divisorLabelEl.classList.toggle("text-white/50", !isAvgMode)
     }
     const targetNumEl = document.querySelector(`.target-level-number[data-animal="${animalId}"]`)
     if (targetNumEl) {
@@ -853,20 +888,49 @@ export function initAnimalsView(): void {
 
     updateTreatControlsUI(prog)
 
-    // Botones "Aplicar a todo" de Escarabajos
+    // Botón "Volver al óptimo" si el usuario cambió comida manualmente
+    const customFoodCount = Object.keys(selectedFoods).length
+    const hasFoodOverrides = customFoodCount > 0
     document
-      .querySelectorAll<HTMLElement>(`.apply-all-food-btn[data-animal="${animalId}"]`)
+      .querySelectorAll<HTMLButtonElement>(`.reset-optimal-food-btn[data-animal="${animalId}"]`)
       .forEach((btn) => {
-        const fId = btn.dataset.foodId
-        const allMatch =
-          prog.levels.length > 0 && prog.levels.every((l) => l.selectedFoodId === fId)
-        btn.classList.toggle("border-emerald-400", allMatch)
-        btn.classList.toggle("bg-emerald-500/25", allMatch)
-        btn.classList.toggle("ring-1", allMatch)
-        btn.classList.toggle("ring-emerald-400/50", allMatch)
-        btn.classList.toggle("shadow-[0_0_8px_rgba(52,211,153,0.5)]", allMatch)
-        btn.classList.toggle("border-white/10", !allMatch)
-        btn.classList.toggle("bg-black/40", !allMatch)
+        btn.disabled = !hasFoodOverrides
+        btn.title = hasFoodOverrides
+          ? boot.labels.resetOptimalFoodTooltip
+          : boot.labels.optimalFoodTooltipActive
+
+        btn.classList.toggle("bg-amber-500/15", hasFoodOverrides)
+        btn.classList.toggle("hover:bg-amber-500/25", hasFoodOverrides)
+        btn.classList.toggle("border-amber-400/50", hasFoodOverrides)
+        btn.classList.toggle("hover:border-amber-400", hasFoodOverrides)
+        btn.classList.toggle("text-amber-300", hasFoodOverrides)
+        btn.classList.toggle("shadow-[0_0_12px_rgba(251,191,36,0.16)]", hasFoodOverrides)
+        btn.classList.toggle("cursor-pointer", hasFoodOverrides)
+
+        btn.classList.toggle("bg-terminal-bg/60", !hasFoodOverrides)
+        btn.classList.toggle("border-white/10", !hasFoodOverrides)
+        btn.classList.toggle("text-white/40", !hasFoodOverrides)
+        btn.classList.toggle("cursor-default", !hasFoodOverrides)
+
+        const iconEl = btn.querySelector<SVGElement>(".reset-optimal-food-icon")
+        if (iconEl) {
+          iconEl.classList.toggle("text-amber-300", hasFoodOverrides)
+          iconEl.classList.toggle("group-hover:-rotate-45", hasFoodOverrides)
+          iconEl.classList.toggle("text-emerald-400/60", !hasFoodOverrides)
+        }
+
+        const labelEl = btn.querySelector<HTMLElement>(".reset-optimal-food-label")
+        if (labelEl) {
+          labelEl.textContent = hasFoodOverrides
+            ? boot.labels.resetOptimalFood
+            : boot.labels.optimalFoodActive
+        }
+
+        const countEl = btn.querySelector<HTMLElement>(".reset-optimal-food-count")
+        if (countEl) {
+          countEl.textContent = String(customFoodCount)
+          countEl.classList.toggle("hidden", !hasFoodOverrides)
+        }
       })
   }
 
@@ -940,7 +1004,7 @@ export function initAnimalsView(): void {
                 </div>
               </div>
               <div class="flex flex-col items-end shrink-0 font-mono text-[10px]">
-                <span class="text-emerald-400 font-bold">${opt.costPerFeed.toFixed(4)} FL</span>
+                <span class="text-emerald-400 font-bold">${opt.costPerFeed.toFixed(4)} $FLOWER</span>
                 <span class="text-white/40">${
                   opt.effectiveXp > 0 ? opt.costPerXp.toFixed(5) : "0"
                 }/XP</span>
@@ -1032,27 +1096,27 @@ export function initAnimalsView(): void {
         return
       }
 
-      const applyAllBtn = target.closest<HTMLElement>(".apply-all-food-btn")
-      if (applyAllBtn) {
+      const resetOptimalBtn = target.closest<HTMLButtonElement>(".reset-optimal-food-btn")
+      if (resetOptimalBtn) {
         e.stopPropagation()
-        const animalId = applyAllBtn.dataset.animal as AnimalId | undefined
-        const foodId = applyAllBtn.dataset.foodId
-        if (!animalId || !foodId) return
-        const prog = progressionsCache[animalId]
-        if (!prog) return
-        const allMatch = prog.levels.every((l) => l.selectedFoodId === foodId)
-        if (!animalConfig.selectedFoods) animalConfig.selectedFoods = {}
-        if (allMatch) {
+        if (resetOptimalBtn.disabled) return
+        const animalId = resetOptimalBtn.dataset.animal as AnimalId | undefined
+        if (!animalId) return
+        if (animalConfig.selectedFoods?.[animalId]) {
           delete animalConfig.selectedFoods[animalId]
-        } else {
-          animalConfig.selectedFoods[animalId] = {}
-          for (let lvl = 1; lvl <= 15; lvl++) {
-            animalConfig.selectedFoods[animalId][lvl] = foodId
-          }
+          saveConfig()
+          recalculateAnimal(animalId)
+          renderDashboard()
         }
+        return
+      }
+
+      const profitToggleBadge = target.closest<HTMLElement>(".animal-profit-card-btn")
+      if (profitToggleBadge) {
+        e.stopPropagation()
+        animalConfig.profitDisplayMode = animalConfig.profitDisplayMode === "avg" ? "total" : "avg"
         saveConfig()
-        recalculateAnimal(animalId)
-        renderDashboard()
+        ORDERED_ANIMAL_IDS.forEach((id) => recalculateAnimal(id))
         return
       }
 

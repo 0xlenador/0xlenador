@@ -31,7 +31,8 @@ const sortedByProfit = [...initialProgressions].sort(
 const bestAnimal = sortedByProfit[0] || initialProgressions[0]
 const activeAnimal = initialProgressions[0]
 
-const formatSignedFlower = (val: number) => `${val >= 0 ? "+" : ""}${val.toFixed(4)} FL`
+const formatSignedNum = (val: number) => `${val >= 0 ? "+" : ""}${val.toFixed(4)}`
+const formatSignedFlower = (val: number) => `${formatSignedNum(val)} $FLOWER`
 const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val).toFixed(4)} USD`
 ---
 
@@ -53,12 +54,6 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
             <span class="text-xs font-mono font-bold tracking-widest uppercase text-white/70">
               {t("sfl.animals.dash.title")}
             </span>
-          </div>
-          <div
-            class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-400"
-          >
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-            <span>{t("sfl.animals.dash.liveBadge")}</span>
           </div>
         </div>
 
@@ -164,13 +159,21 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
                     →{prog.targetLevel}
                   </span>
                 </div>
-                <div
-                  class:list={[
-                    "dash-card-profit text-xs font-mono font-black leading-tight",
-                    prog.totals.totalProfitFlower >= 0 ? "text-emerald-400" : "text-rose-400",
-                  ]}
-                >
-                  {formatSignedFlower(prog.totals.totalProfitFlower)}
+                <div class="flex items-center gap-1.5">
+                  <img
+                    src="/img/sunflowerland/flower.jpg"
+                    alt="$FLOWER"
+                    class="w-3 h-3 rounded-full object-cover shrink-0"
+                    loading="lazy"
+                  />
+                  <span
+                    class:list={[
+                      "dash-card-profit text-xs font-mono font-black leading-tight",
+                      prog.totals.totalProfitFlower >= 0 ? "text-emerald-400" : "text-rose-400",
+                    ]}
+                  >
+                    {formatSignedNum(prog.totals.totalProfitFlower)}
+                  </span>
                 </div>
                 <div class="dash-card-meta text-[9px] font-mono text-terminal-muted mt-0.5 truncate">
                   {prog.effectiveSleepHours}h · {prog.totals.totalFeeds}{" "}
@@ -193,7 +196,7 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
           >
         </span>
         <span>
-          FLOWER:{" "}
+          $FLOWER:{" "}
           <strong id="dashFlowerPriceVal" class="text-white">${flowerUsd.toFixed(4)} USD</strong>
         </span>
       </div>
@@ -222,17 +225,25 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
                 <span class="text-[9px] font-mono text-terminal-muted uppercase tracking-wider">
                   {t("sfl.animals.dash.netProfit")}
                 </span>
-                <span
-                  id="dashActiveProfitFlower"
-                  class:list={[
-                    "text-base sm:text-lg font-mono font-black mt-1 leading-tight",
-                    activeAnimal.totals.totalProfitFlower >= 0
-                      ? "text-emerald-400"
-                      : "text-rose-400",
-                  ]}
-                >
-                  {formatSignedFlower(activeAnimal.totals.totalProfitFlower)}
-                </span>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <img
+                    src="/img/sunflowerland/flower.jpg"
+                    alt="$FLOWER"
+                    class="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                    loading="lazy"
+                  />
+                  <span
+                    id="dashActiveProfitFlower"
+                    class:list={[
+                      "text-base sm:text-lg font-mono font-black leading-tight",
+                      activeAnimal.totals.totalProfitFlower >= 0
+                        ? "text-emerald-400"
+                        : "text-rose-400",
+                    ]}
+                  >
+                    {formatSignedNum(activeAnimal.totals.totalProfitFlower)}
+                  </span>
+                </div>
                 <span
                   id="dashActiveProfitUsd"
                   class="text-[10px] font-mono text-terminal-secondary mt-0.5"
@@ -245,12 +256,20 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
                 <span class="text-[9px] font-mono text-terminal-muted uppercase tracking-wider">
                   {t("sfl.animals.dash.feedAndTreats")}
                 </span>
-                <span
-                  id="dashActiveCostFlower"
-                  class="text-base sm:text-lg font-mono font-black text-white mt-1 leading-tight"
-                >
-                  {activeAnimal.totals.totalCostFlower.toFixed(4)} FL
-                </span>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <img
+                    src="/img/sunflowerland/flower.jpg"
+                    alt="$FLOWER"
+                    class="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                    loading="lazy"
+                  />
+                  <span
+                    id="dashActiveCostFlower"
+                    class="text-base sm:text-lg font-mono font-black text-white leading-tight"
+                  >
+                    {activeAnimal.totals.totalCostFlower.toFixed(4)}
+                  </span>
+                </div>
                 <span
                   id="dashActiveCostUsd"
                   class="text-[10px] font-mono text-terminal-secondary mt-0.5"
@@ -263,12 +282,20 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
                 <span class="text-[9px] font-mono text-terminal-muted uppercase tracking-wider">
                   {t("sfl.animals.dash.dropsRevenue")}
                 </span>
-                <span
-                  id="dashActiveRevenueFlower"
-                  class="text-sm sm:text-base font-mono font-bold text-cyan-400 mt-1"
-                >
-                  +{activeAnimal.totals.totalRevenueFlower.toFixed(4)} FL
-                </span>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <img
+                    src="/img/sunflowerland/flower.jpg"
+                    alt="$FLOWER"
+                    class="w-3 h-3 rounded-full object-cover shrink-0"
+                    loading="lazy"
+                  />
+                  <span
+                    id="dashActiveRevenueFlower"
+                    class="text-sm sm:text-base font-mono font-bold text-cyan-400 leading-tight"
+                  >
+                    +{activeAnimal.totals.totalRevenueFlower.toFixed(4)}
+                  </span>
+                </div>
               </div>
 
               <div class="bg-black/40 border border-white/5 rounded-xl p-3 flex flex-col justify-between">
@@ -288,10 +315,18 @@ const formatSignedUsd = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val
 
           <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2 text-[10px] font-mono text-terminal-muted">
             <span class="truncate">{t("sfl.animals.dash.treatPricesLabel")}:</span>
-            <span id="dashTreatPricesVal" class="text-amber-300/90 font-semibold shrink-0">
-              {treatPrices.honeyTreatFlower.toFixed(4)} / {treatPrices.saltLickFlower.toFixed(4)} /{" "}
-              {treatPrices.truffleSeasoningFlower.toFixed(4)} FL
-            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <img
+                src="/img/sunflowerland/flower.jpg"
+                alt="$FLOWER"
+                class="w-3 h-3 rounded-full object-cover shrink-0"
+                loading="lazy"
+              />
+              <span id="dashTreatPricesVal" class="text-amber-300/90 font-semibold">
+                {treatPrices.honeyTreatFlower.toFixed(4)} / {treatPrices.saltLickFlower.toFixed(4)}{" "}
+                / {treatPrices.truffleSeasoningFlower.toFixed(4)}
+              </span>
+            </div>
           </div>
         </div>
       )
