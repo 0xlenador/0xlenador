@@ -26,11 +26,18 @@ export interface AnimalManualBoosts {
 
 export type AnimalTreatType = "honey_treat" | "salt_lick" | "truffle_seasoning"
 
+export interface AnimalTreatApplication {
+  type: AnimalTreatType
+  startLevel: number
+}
+
 export interface AnimalUserConfig {
   activeSpecies?: string
   targetLevels?: Record<string, number>
   selectedFoods?: Record<string, Record<number, string>>
   treatMode?: Record<string, { type: AnimalTreatType; startLevel: number | null }>
+  /** Aplicaciones secuenciales no solapadas de treats (Honey / Salt Lick / Truffle) por especie */
+  treatSchedules?: Record<string, AnimalTreatApplication[]>
   /** Compatibilidad y acceso rápido para Honey Treat por animal (nivel inicial 2..15) */
   honeyTreatLevels?: Record<string, number | null>
   saltLickLevels?: Record<string, number | null>

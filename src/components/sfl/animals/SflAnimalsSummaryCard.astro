@@ -126,16 +126,16 @@ const secondaryDrop =
       </div>
     </div>
 
-    <!-- Bloque Central: Cápsulas de Boosts + Timeline 1..15 con Selector de Treats -->
+    <!-- Bloque Central: Consola de Boosts + Panel de Estrategia y Timeline 1..15 -->
     <div
-      class="flex-1 w-full min-w-0 flex flex-col items-center justify-center xl:self-center gap-2.5 px-0 xl:px-2 border-t xl:border-t-0 pt-2.5 xl:pt-0 border-white/5"
+      class="flex-1 w-full min-w-0 flex flex-col justify-between gap-2.5 xl:self-stretch border-t xl:border-t-0 pt-2.5 xl:pt-0 border-white/5"
     >
-      <!-- Cápsulas de Feeding, Care, Drops -->
-      <div class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap w-full max-w-4xl">
+      <!-- Banda 1: Barra unificada de Modificadores (Alimento | Afecto | Drops) -->
+      <div
+        class="w-full bg-black/35 border border-white/10 rounded-xl px-2.5 sm:px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-center sm:justify-between gap-x-3 gap-y-1.5"
+      >
         <!-- Grupo 1: Feeding -->
-        <div
-          class="flex items-center gap-1.5 bg-terminal-bg/90 border border-white/10 hover:border-white/20 rounded-xl px-2 sm:px-2.5 py-1 shadow-sm transition-all shrink-0"
-        >
+        <div class="flex items-center gap-1.5 flex-wrap justify-center">
           <span
             class="text-[9px] font-mono uppercase tracking-wider text-emerald-400/80 font-bold select-none"
           >
@@ -202,9 +202,11 @@ const secondaryDrop =
           </div>
         </div>
 
+        <div class="hidden xl:block w-px h-4 bg-white/10 shrink-0"></div>
+
         <!-- Grupo 2: Care -->
         <div
-          class="flex items-center gap-1.5 bg-terminal-bg/90 border border-white/10 hover:border-white/20 rounded-xl px-2 sm:px-2.5 py-1 shadow-sm transition-all shrink-0"
+          class="flex items-center gap-1.5 shrink-0"
           title={t("sfl.animals.card.careMultiplierTooltip")}
         >
           <span
@@ -254,10 +256,10 @@ const secondaryDrop =
           </div>
         </div>
 
+        <div class="hidden xl:block w-px h-4 bg-white/10 shrink-0"></div>
+
         <!-- Grupo 3: Drops -->
-        <div
-          class="flex items-center gap-1.5 bg-terminal-bg/90 border border-white/10 hover:border-white/20 rounded-xl px-2 sm:px-2.5 py-1 shadow-sm transition-all shrink-0"
-        >
+        <div class="flex items-center gap-1.5 shrink-0">
           <span
             class="text-[9px] font-mono uppercase tracking-wider text-emerald-400/80 font-bold select-none"
           >
@@ -342,63 +344,18 @@ const secondaryDrop =
             )
           }
         </div>
-
-        <!-- Grupo 4: Restaurar comida al cálculo óptimo -->
-        <button
-          type="button"
-          class="reset-optimal-food-btn group flex items-center gap-1.5 min-h-[30px] bg-terminal-bg/60 border border-white/10 text-white/40 rounded-xl px-2.5 py-1 shadow-sm transition-all shrink-0 cursor-default focus:outline-none select-none"
-          data-animal={animal.animalId}
-          disabled
-          title={t("sfl.animals.card.optimalFoodTooltipActive")}
-        >
-          <svg
-            class="reset-optimal-food-icon w-3.5 h-3.5 text-emerald-400/60 transition-transform duration-200 shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-            <path d="M3 3v5h5"></path>
-          </svg>
-          <svg
-            class="reset-optimal-food-icon w-3.5 h-3.5 text-emerald-400/60 transition-transform duration-200 shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-          </svg>
-          <span
-            class="reset-optimal-food-label text-[9px] font-mono uppercase tracking-wider font-bold whitespace-nowrap"
-          >
-            {t("sfl.animals.card.optimalFoodActive")}
-          </span>
-          <span
-            class="reset-optimal-food-count hidden text-[9px] font-mono font-black px-1.5 py-0.2 rounded-md bg-amber-500/25 text-amber-200 border border-amber-400/40 tabular-nums leading-tight"
-          >
-            0
-          </span>
-        </button>
       </div>
 
-      <!-- Timeline 1..15 + Selector de Treats (Honey Treat / Salt Lick / Truffle Seasoning) -->
-      <div class="flex flex-col items-center w-full max-w-4xl px-1">
-        <div
-          class="flex items-center justify-between w-full mb-1.5 text-xs font-mono gap-2 flex-wrap"
-        >
-          <div class="flex items-center gap-2 flex-wrap">
+      <!-- Banda 2: Panel de Ruta 1..15, Treats y Cálculo Óptimo -->
+      <div
+        class="w-full bg-black/35 border border-white/10 rounded-xl px-3 py-2.5 flex-1 flex flex-col justify-between gap-2.5"
+      >
+        <div class="flex items-center justify-between w-full text-xs font-mono gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <!-- Target Level Indicator -->
             <div
               class="flex items-center gap-1.5 bg-terminal-bg/90 border border-white/10 rounded-lg px-2 py-0.5 text-white/70 shadow-sm"
+              title={t("sfl.animals.card.targetHint")}
             >
               <span class="text-[11px]">🎯</span>
               <span class="text-white/40 uppercase text-[9px] tracking-wider font-semibold"
@@ -413,8 +370,10 @@ const secondaryDrop =
               </strong>
             </div>
 
+            <div class="hidden sm:block w-px h-4 bg-white/10"></div>
+
             <!-- Botón de activación Treat + Conmutador de tipo de Treat -->
-            <div class="flex items-center gap-1">
+            <div class="flex items-center gap-1 flex-wrap">
               <button
                 type="button"
                 class="honey-treat-toggle-btn group flex items-center gap-1.5 bg-terminal-bg border border-amber-500/30 hover:border-amber-400 rounded-lg px-2 py-0.5 shadow-sm transition-all focus:outline-none cursor-pointer select-none"
@@ -446,7 +405,7 @@ const secondaryDrop =
               >
                 <button
                   type="button"
-                  class="treat-type-btn active p-1 rounded bg-amber-500/20 text-amber-300 cursor-pointer transition-all"
+                  class="treat-type-btn active relative p-1 rounded bg-amber-500/20 text-amber-300 cursor-pointer transition-all"
                   data-animal={animal.animalId}
                   data-treat-type="honey_treat"
                   title={t("sfl.animals.card.treatHoneyLabel")}
@@ -456,10 +415,13 @@ const secondaryDrop =
                     alt="Honey Treat"
                     class="w-3 h-3 object-contain"
                   />
+                  <span
+                    class="treat-switch-dot hidden absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400"
+                  ></span>
                 </button>
                 <button
                   type="button"
-                  class="treat-type-btn p-1 rounded text-white/40 hover:text-cyan-300 cursor-pointer transition-all"
+                  class="treat-type-btn relative p-1 rounded text-white/40 hover:text-cyan-300 cursor-pointer transition-all"
                   data-animal={animal.animalId}
                   data-treat-type="salt_lick"
                   title={t("sfl.animals.card.treatSaltLabel")}
@@ -469,10 +431,13 @@ const secondaryDrop =
                     alt="Salt Lick"
                     class="w-3 h-3 object-contain"
                   />
+                  <span
+                    class="treat-switch-dot hidden absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-cyan-400"
+                  ></span>
                 </button>
                 <button
                   type="button"
-                  class="treat-type-btn p-1 rounded text-white/40 hover:text-purple-300 cursor-pointer transition-all"
+                  class="treat-type-btn relative p-1 rounded text-white/40 hover:text-purple-300 cursor-pointer transition-all"
                   data-animal={animal.animalId}
                   data-treat-type="truffle_seasoning"
                   title={t("sfl.animals.card.treatTruffleLabel")}
@@ -482,6 +447,17 @@ const secondaryDrop =
                     alt="Truffle Seasoning"
                     class="w-3 h-3 object-contain"
                   />
+                  <span
+                    class="treat-switch-dot hidden absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-purple-400"
+                  ></span>
+                </button>
+                <button
+                  type="button"
+                  class="clear-treats-btn hidden px-1 py-0.5 rounded text-[10px] font-mono text-white/40 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer transition-all leading-none"
+                  data-animal={animal.animalId}
+                  title={t("sfl.animals.card.clearTreatsTooltip")}
+                >
+                  ✕
                 </button>
               </div>
 
@@ -513,15 +489,80 @@ const secondaryDrop =
             </div>
           </div>
 
-          <span class="text-[10px] text-white/40 tracking-tight hidden md:inline"
-            >{t("sfl.animals.card.targetHint")}</span
-          >
+          <!-- Botones de optimización: Alimento óptimo + Cuidado óptimo -->
+          <div class="flex items-center gap-1.5 ml-auto flex-wrap">
+            <button
+              type="button"
+              class="reset-optimal-food-btn group flex items-center gap-1.5 min-h-[26px] bg-terminal-bg/60 border border-white/10 text-white/40 rounded-lg px-2 py-0.5 shadow-sm transition-all shrink-0 cursor-default focus:outline-none select-none"
+              data-animal={animal.animalId}
+              disabled
+              title={t("sfl.animals.card.optimalFoodTooltipActive")}
+            >
+              <svg
+                class="reset-optimal-food-icon w-3 h-3 text-emerald-400/60 transition-transform duration-200 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              <span
+                class="reset-optimal-food-label text-[9px] font-mono uppercase tracking-wider font-bold whitespace-nowrap"
+              >
+                {t("sfl.animals.card.optimalFoodBtn")}
+              </span>
+              <span
+                class="reset-optimal-food-count hidden text-[9px] font-mono font-black px-1.5 py-0.2 rounded-md bg-amber-500/25 text-amber-200 border border-amber-400/40 tabular-nums leading-tight"
+              >
+                0
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="apply-optimal-care-btn group flex items-center gap-1.5 min-h-[26px] bg-terminal-bg/60 border border-white/10 text-white/40 rounded-lg px-2 py-0.5 shadow-sm transition-all shrink-0 cursor-default focus:outline-none select-none"
+              data-animal={animal.animalId}
+              disabled
+              title={t("sfl.animals.card.optimalCareTooltipActive")}
+            >
+              <svg
+                class="apply-optimal-care-icon w-3 h-3 text-emerald-400/60 transition-transform duration-200 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"
+                ></path>
+              </svg>
+              <span
+                class="apply-optimal-care-label text-[9px] font-mono uppercase tracking-wider font-bold whitespace-nowrap"
+              >
+                {t("sfl.animals.card.optimalCareBtn")}
+              </span>
+              <span
+                class="apply-optimal-care-count hidden text-[9px] font-mono font-black px-1.5 py-0.2 rounded-md bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 tabular-nums leading-tight"
+              >
+                0
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- Track interactivo 1..15 -->
         <div
           class="relative w-full flex items-center justify-between py-1 px-1 animal-target-track"
           data-animal={animal.animalId}
+          title={t("sfl.animals.card.targetHint")}
         >
           <div
             class="absolute left-2.5 right-2.5 top-1/2 -translate-y-1/2 h-1 bg-white/[0.08] rounded-full z-0"

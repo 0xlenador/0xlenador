@@ -10,11 +10,20 @@ import {
   ANIMAL_CONSUMABLES,
   BEETLES_LIST,
   calculateAnimalProgression,
+  solveOptimalCarePlan,
+  getTreatDurationCycles,
   getTreatUnitPrices,
   type AnimalId,
   type AnimalProgressionResult,
+  type AppliedAnimalTreat,
+  type OptimalCarePlanResult,
 } from "./animals"
-import { SflUserState, type AnimalTreatType, type AnimalUserConfig } from "./state"
+import {
+  SflUserState,
+  type AnimalTreatApplication,
+  type AnimalTreatType,
+  type AnimalUserConfig,
+} from "./state"
 import * as SflMarket from "./market"
 
 interface AnimalsBootPayload {
@@ -48,10 +57,16 @@ interface AnimalsBootPayload {
     honeyTreatBtn: string
     mudBtn: string
     mudShort: string
-    optimalFoodActive: string
-    resetOptimalFood: string
     optimalFoodTooltipActive: string
     resetOptimalFoodTooltip: string
+    optimalCareTooltipActive: string
+    optimalCareTooltipApply: string
+    optimalCareTooltipReset: string
+    optimalCareNone: string
+    treatMultiActive: string
+    treatClickToRemove: string
+    treatOverlapBlocked: string
+    treatActiveTag: string
   }
 }
 
@@ -121,14 +136,37 @@ export function initAnimalsView(): void {
     return
   }
 
-  // Cargar preferencias locales de SflUserState
+  // Cargar preferencias locales de SflUserState (con migración automática de treatMode legacy)
   const loadConfig = (): AnimalUserConfig => {
     const prefs = SflUserState.getPreferences()
+    const rawSchedules = prefs.animalConfig?.treatSchedules || {}
+    const treatSchedules: Record<string, AnimalTreatApplication[]> = {}
+    Object.entries(rawSchedules).forEach(([id, list]) => {
+      if (Array.isArray(list)) {
+        treatSchedules[id] = list
+          .filter((item) => item && typeof item.startLevel === "number")
+          .map((item) => ({ type: item.type, startLevel: Number(item.startLevel) }))
+      }
+    })
+
+    const treatMode = JSON.parse(JSON.stringify(prefs.animalConfig?.treatMode || {}))
+    ORDERED_ANIMAL_IDS.forEach((id) => {
+      if (!treatSchedules[id] && typeof treatMode[id]?.startLevel === "number") {
+        treatSchedules[id] = [
+          {
+            type: treatMode[id].type || "honey_treat",
+            startLevel: Number(treatMode[id].startLevel),
+          },
+        ]
+      }
+    })
+
     return {
       activeSpecies: prefs.animalConfig?.activeSpecies || "chicken",
       targetLevels: { ...(prefs.animalConfig?.targetLevels || {}) },
       selectedFoods: JSON.parse(JSON.stringify(prefs.animalConfig?.selectedFoods || {})),
-      treatMode: JSON.parse(JSON.stringify(prefs.animalConfig?.treatMode || {})),
+      treatMode,
+      treatSchedules,
       mudPigLevel:
         typeof prefs.animalConfig?.mudPigLevel === "number" ? prefs.animalConfig.mudPigLevel : null,
       profitDisplayMode: prefs.animalConfig?.profitDisplayMode === "avg" ? "avg" : "total",
@@ -140,6 +178,7 @@ export function initAnimalsView(): void {
   const treatPickerActive: Record<string, boolean> = {}
   let mudPickerActive = false
   const progressionsCache: Partial<Record<AnimalId, AnimalProgressionResult>> = {}
+  const optimalCareCache: Partial<Record<AnimalId, OptimalCarePlanResult>> = {}
 
   const saveConfig = () => {
     SflUserState.setPreferences({ animalConfig })
@@ -187,33 +226,6 @@ export function initAnimalsView(): void {
     activeTrigger = null
   }
 
-  // Buscador rápido
-  const applyAnimalSearch = () => {
-    const searchInput = document.getElementById("animalSearchInput") as HTMLInputElement | null
-    const query = (searchInput?.value || "").toLowerCase().trim()
-    const activePanel = document.querySelector<HTMLElement>(".animal-panel:not(.hidden)")
-    if (!activePanel) return
-
-    const rows = activePanel.querySelectorAll<HTMLElement>(".animal-level-row")
-    let visibleCount = 0
-    rows.forEach((row) => {
-      const lvl = row.getAttribute("data-level") || ""
-      const searchAttr = (row.getAttribute("data-search") || "").toLowerCase()
-      const text = (row.textContent || "").toLowerCase()
-      if (!query || lvl.includes(query) || searchAttr.includes(query) || text.includes(query)) {
-        row.style.display = ""
-        visibleCount++
-      } else {
-        row.style.display = "none"
-      }
-    })
-
-    const emptyState = activePanel.querySelector<HTMLElement>(".animal-empty-state")
-    if (emptyState) {
-      emptyState.classList.toggle("hidden", visibleCount > 0)
-    }
-  }
-
   const switchActiveTab = (animalId: AnimalId, persist = true) => {
     if (!ORDERED_ANIMAL_IDS.includes(animalId)) return
     animalConfig.activeSpecies = animalId
@@ -242,7 +254,6 @@ export function initAnimalsView(): void {
     })
 
     if (persist) saveConfig()
-    applyAnimalSearch()
     renderDashboard()
   }
 
@@ -342,17 +353,77 @@ export function initAnimalsView(): void {
     }
   }
 
+  const getTreatUiMeta = (type: AnimalTreatType) => {
+    if (type === "salt_lick") {
+      return {
+        img: "/img/sunflowerland/animals/salt_lick.webp",
+        name: boot.labels.treatSaltLabel,
+        short: boot.labels.treatSaltShort,
+        colorText: "text-cyan-400",
+        borderActive: "border-cyan-400",
+        bgActive: "bg-cyan-500/15",
+        dotBg: "bg-cyan-400",
+        switchActive: ["bg-cyan-500/20", "text-cyan-300"],
+        dotGradStart:
+          "from-cyan-300 via-cyan-400 to-cyan-500 border-cyan-100 ring-cyan-400/80 shadow-[0_0_14px_rgba(34,211,238,0.85)]",
+        dotGradTail:
+          "from-cyan-300/90 via-cyan-400/90 to-cyan-500/90 border-cyan-200/75 ring-cyan-400/60 shadow-[0_0_10px_rgba(34,211,238,0.6)]",
+      }
+    }
+    if (type === "truffle_seasoning") {
+      return {
+        img: "/img/sunflowerland/animals/truffle_seasoning.webp",
+        name: boot.labels.treatTruffleLabel,
+        short: boot.labels.treatTruffleShort,
+        colorText: "text-purple-400",
+        borderActive: "border-purple-400",
+        bgActive: "bg-purple-500/15",
+        dotBg: "bg-purple-400",
+        switchActive: ["bg-purple-500/20", "text-purple-300"],
+        dotGradStart:
+          "from-purple-300 via-purple-400 to-purple-500 border-purple-100 ring-purple-400/80 shadow-[0_0_14px_rgba(192,132,252,0.85)]",
+        dotGradTail:
+          "from-purple-300/90 via-purple-400/90 to-purple-500/90 border-purple-200/75 ring-purple-400/60 shadow-[0_0_10px_rgba(192,132,252,0.6)]",
+      }
+    }
+    return {
+      img: "/img/sunflowerland/animals/honey_treat.webp",
+      name: boot.labels.treatHoneyLabel,
+      short: boot.labels.honeyShort,
+      colorText: "text-amber-400",
+      borderActive: "border-amber-400",
+      bgActive: "bg-amber-500/15",
+      dotBg: "bg-amber-400",
+      switchActive: ["bg-amber-500/20", "text-amber-300"],
+      dotGradStart:
+        "from-amber-300 via-amber-400 to-amber-500 border-amber-100 ring-amber-400/80 shadow-[0_0_14px_rgba(251,191,36,0.85)]",
+      dotGradTail:
+        "from-amber-300/90 via-amber-400/90 to-amber-500/90 border-amber-200/75 ring-amber-400/60 shadow-[0_0_10px_rgba(251,191,36,0.6)]",
+    }
+  }
+
+  const formatTreatRange = (app: AppliedAnimalTreat): string =>
+    app.endLevel > app.startLevel ? `${app.startLevel}-${app.endLevel}` : `${app.startLevel}`
+
   const updateTreatControlsUI = (prog: AnimalProgressionResult) => {
     const animalId = prog.animalId
     const treatType = prog.treatType
     const isPicking = Boolean(treatPickerActive[animalId])
-    const startLvl = prog.treatStartLevel
+    const appliedTreats = prog.appliedTreats || []
+    const activeTypeApps = appliedTreats.filter((a) => a.type === treatType)
+    const meta = getTreatUiMeta(treatType)
+    const pickerDuration = getTreatDurationCycles(
+      treatType,
+      prog.modifiers.effective.vibraphoneMultiplier,
+    )
 
-    // Switch buttons (Honey / Salt Lick / Truffle)
+    // Switch buttons (Honey / Salt Lick / Truffle) + dots indicadores de tipos activos
     document
       .querySelectorAll<HTMLElement>(`.treat-type-btn[data-animal="${animalId}"]`)
       .forEach((btn) => {
-        const isCurrent = btn.dataset.treatType === treatType
+        const btnType = (btn.dataset.treatType || "honey_treat") as AnimalTreatType
+        const isCurrent = btnType === treatType
+        const btnMeta = getTreatUiMeta(btnType)
         btn.classList.toggle("active", isCurrent)
         btn.classList.remove(
           "bg-amber-500/20",
@@ -364,13 +435,24 @@ export function initAnimalsView(): void {
           "text-white/40",
         )
         if (isCurrent) {
-          if (treatType === "honey_treat") btn.classList.add("bg-amber-500/20", "text-amber-300")
-          else if (treatType === "salt_lick") btn.classList.add("bg-cyan-500/20", "text-cyan-300")
-          else btn.classList.add("bg-purple-500/20", "text-purple-300")
+          btn.classList.add(...btnMeta.switchActive)
         } else {
           btn.classList.add("text-white/40")
         }
+
+        const hasTypeApplied = appliedTreats.some((a) => a.type === btnType)
+        const switchDot = btn.querySelector<HTMLElement>(".treat-switch-dot")
+        if (switchDot) {
+          switchDot.classList.toggle("hidden", !hasTypeApplied)
+        }
       })
+
+    const clearTreatsBtn = document.querySelector<HTMLElement>(
+      `.clear-treats-btn[data-animal="${animalId}"]`,
+    )
+    if (clearTreatsBtn) {
+      clearTreatsBtn.classList.toggle("hidden", appliedTreats.length === 0)
+    }
 
     const btn = document.querySelector<HTMLElement>(
       `.honey-treat-toggle-btn[data-animal="${animalId}"]`,
@@ -380,37 +462,10 @@ export function initAnimalsView(): void {
       const nameEl = btn.querySelector<HTMLElement>(".treat-active-name")
       const indicatorEl = btn.querySelector<HTMLElement>(".honey-treat-indicator")
       const badgeEl = btn.querySelector<HTMLElement>(".honey-treat-badge")
-
-      const meta =
-        treatType === "salt_lick"
-          ? {
-              img: "/img/sunflowerland/animals/salt_lick.webp",
-              name: boot.labels.treatSaltLabel,
-              short: boot.labels.treatSaltShort,
-              colorText: "text-cyan-400",
-              borderActive: "border-cyan-400",
-              bgActive: "bg-cyan-500/15",
-              dotBg: "bg-cyan-400",
-            }
-          : treatType === "truffle_seasoning"
-            ? {
-                img: "/img/sunflowerland/animals/truffle_seasoning.webp",
-                name: boot.labels.treatTruffleLabel,
-                short: boot.labels.treatTruffleShort,
-                colorText: "text-purple-400",
-                borderActive: "border-purple-400",
-                bgActive: "bg-purple-500/15",
-                dotBg: "bg-purple-400",
-              }
-            : {
-                img: "/img/sunflowerland/animals/honey_treat.webp",
-                name: boot.labels.treatHoneyLabel,
-                short: boot.labels.honeyShort,
-                colorText: "text-amber-400",
-                borderActive: "border-amber-400",
-                bgActive: "bg-amber-500/15",
-                dotBg: "bg-amber-400",
-              }
+      const defaultTooltip = btn.dataset.defaultTooltip || btn.getAttribute("title") || ""
+      if (!btn.dataset.defaultTooltip && defaultTooltip) {
+        btn.dataset.defaultTooltip = defaultTooltip
+      }
 
       if (iconEl) iconEl.src = meta.img
       if (nameEl) {
@@ -447,17 +502,27 @@ export function initAnimalsView(): void {
           indicatorEl.textContent = boot.labels.honeyTreatPickLevel
           indicatorEl.className = `honey-treat-indicator text-[9px] font-mono font-bold ${meta.colorText} hidden sm:inline`
         }
-      } else if (startLvl !== null) {
-        const endLvl = Math.min(15, startLvl + prog.treatDurationCycles - 1)
-        const rangeLabel = endLvl > startLvl ? `${startLvl}-${endLvl}` : `${startLvl}`
+        btn.title = btn.dataset.defaultTooltip || defaultTooltip
+      } else if (activeTypeApps.length > 0) {
+        const rangesJoined = activeTypeApps.map(formatTreatRange).join(", ")
         btn.classList.add(meta.bgActive, meta.borderActive)
         btn.classList.remove("bg-terminal-bg")
         if (badgeEl)
           badgeEl.className = `honey-treat-badge ml-0.5 w-2 h-2 rounded-full ${meta.dotBg}`
         if (indicatorEl) {
-          indicatorEl.textContent = `${boot.labels.levelPrefix} ${rangeLabel} ${meta.short}`
+          if (activeTypeApps.length === 1) {
+            indicatorEl.textContent = `${boot.labels.levelPrefix} ${rangesJoined} ${meta.short}`
+          } else if (activeTypeApps.length === 2) {
+            indicatorEl.textContent = `${boot.labels.levelPrefix} ${rangesJoined}`
+          } else {
+            indicatorEl.textContent = boot.labels.treatMultiActive.replace(
+              "{count}",
+              String(activeTypeApps.length),
+            )
+          }
           indicatorEl.className = `honey-treat-indicator text-[9px] font-mono ${meta.colorText} hidden sm:inline`
         }
+        btn.title = `${meta.name}: ${boot.labels.levelPrefix} ${rangesJoined} ${meta.short}`
       } else {
         if (badgeEl)
           badgeEl.className = "honey-treat-badge ml-0.5 w-1.5 h-1.5 rounded-full bg-white/25"
@@ -466,6 +531,7 @@ export function initAnimalsView(): void {
           indicatorEl.className =
             "honey-treat-indicator text-[9px] font-mono text-white/50 hidden sm:inline"
         }
+        btn.title = btn.dataset.defaultTooltip || defaultTooltip
       }
     }
 
@@ -539,41 +605,76 @@ export function initAnimalsView(): void {
         const dLvl = Number(dot.dataset.targetLevel)
         const defaultTitle = dot.dataset.defaultTitle || ""
         const isMudModeHere = animalId === "pig" && mudPickerActive
-        const isBlockedHoneyLvl1 =
-          !isMudModeHere &&
-          isPicking &&
-          treatType === "honey_treat" &&
-          (dLvl === 1 || prog.modifiers.effective.isFreeFeed)
         const isTarget = dLvl === prog.targetLevel
         const isBeforeTarget = dLvl < prog.targetLevel
-        const isCovered =
-          startLvl !== null &&
-          dLvl >= startLvl &&
-          dLvl < startLvl + prog.treatDurationCycles &&
-          !(treatType === "honey_treat" && (dLvl === 1 || prog.modifiers.effective.isFreeFeed))
         const hasMudHere = animalId === "pig" && prog.mudLevel !== null && dLvl === prog.mudLevel
 
-        if (isBlockedHoneyLvl1) {
-          dot.title = boot.labels.honeyTreatNoLvl1
+        const appHere = appliedTreats.find((a) => dLvl >= a.startLevel && dLvl <= a.endLevel)
+        const appMeta = appHere ? getTreatUiMeta(appHere.type) : null
+
+        // En modo picker de treat, detectar niveles bloqueados por 0>1 o solapamiento
+        let blockedTitle: string | null = null
+        if (!isMudModeHere && isPicking) {
+          if (appHere) {
+            if (appHere.type !== treatType && appMeta) {
+              blockedTitle = boot.labels.treatOverlapBlocked
+                .replace("{treat}", appMeta.name)
+                .replace("{range}", formatTreatRange(appHere))
+            }
+          } else if (
+            treatType === "honey_treat" &&
+            (dLvl === 1 || prog.modifiers.effective.isFreeFeed)
+          ) {
+            blockedTitle = boot.labels.honeyTreatNoLvl1
+          } else {
+            const candidateEnd = Math.min(15, dLvl + pickerDuration - 1)
+            const overlap = appliedTreats.find(
+              (a) => a.startLevel <= candidateEnd && a.endLevel >= dLvl,
+            )
+            if (overlap) {
+              const overlapMeta = getTreatUiMeta(overlap.type)
+              blockedTitle = boot.labels.treatOverlapBlocked
+                .replace("{treat}", overlapMeta.name)
+                .replace("{range}", formatTreatRange(overlap))
+            }
+          }
+        }
+
+        if (blockedTitle) {
+          dot.title = blockedTitle
           dot.setAttribute("aria-disabled", "true")
-          dot.className = isTarget
-            ? "target-level-dot relative z-20 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full flex items-center justify-center font-mono text-[10px] font-black select-none cursor-not-allowed opacity-35 transition-all duration-150 focus:outline-none bg-emerald-400 text-black border-2 border-emerald-200"
-            : "target-level-dot relative z-10 w-5 h-5 rounded-full flex items-center justify-center font-mono text-[9px] font-semibold select-none cursor-not-allowed opacity-35 transition-all duration-150 focus:outline-none bg-terminal-bg text-white/30 border border-white/10"
+          if (appMeta) {
+            dot.className = isTarget
+              ? `target-level-dot relative z-20 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full flex items-center justify-center font-mono text-[10px] font-black select-none cursor-not-allowed opacity-45 transition-all duration-150 focus:outline-none bg-gradient-to-b text-black border-2 ${appMeta.dotGradTail}`
+              : `target-level-dot relative z-10 w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center font-mono text-[9px] font-black select-none cursor-not-allowed opacity-45 transition-all duration-150 focus:outline-none bg-gradient-to-b text-black border-2 ${appMeta.dotGradTail}`
+          } else {
+            dot.className = isTarget
+              ? "target-level-dot relative z-20 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full flex items-center justify-center font-mono text-[10px] font-black select-none cursor-not-allowed opacity-35 transition-all duration-150 focus:outline-none bg-emerald-400 text-black border-2 border-emerald-200"
+              : "target-level-dot relative z-10 w-5 h-5 rounded-full flex items-center justify-center font-mono text-[9px] font-semibold select-none cursor-not-allowed opacity-35 transition-all duration-150 focus:outline-none bg-terminal-bg text-white/30 border border-white/10"
+          }
           return
         }
 
-        if (defaultTitle) {
-          dot.title = hasMudHere ? `${defaultTitle} · Mud (+25% XP)` : defaultTitle
-        }
         dot.removeAttribute("aria-disabled")
 
-        if (isCovered) {
-          const grad =
-            treatType === "salt_lick"
-              ? "from-cyan-300 via-cyan-400 to-cyan-500 border-cyan-100 ring-cyan-400/80 shadow-[0_0_14px_rgba(34,211,238,0.85)]"
-              : treatType === "truffle_seasoning"
-                ? "from-purple-300 via-purple-400 to-purple-500 border-purple-100 ring-purple-400/80 shadow-[0_0_14px_rgba(192,132,252,0.85)]"
-                : "from-amber-300 via-amber-400 to-amber-500 border-amber-100 ring-amber-400/80 shadow-[0_0_14px_rgba(251,191,36,0.85)]"
+        if (appHere && appMeta) {
+          const rangeStr = formatTreatRange(appHere)
+          if (!isMudModeHere && isPicking && appHere.type === treatType) {
+            dot.title = boot.labels.treatClickToRemove
+              .replace("{treat}", appMeta.name)
+              .replace("{range}", rangeStr)
+          } else {
+            const activeTag = boot.labels.treatActiveTag
+              .replace("{treat}", appMeta.name)
+              .replace("{range}", rangeStr)
+            const extraTags = [activeTag, hasMudHere ? "Mud (+25% XP)" : ""]
+              .filter(Boolean)
+              .join(" · ")
+            dot.title = defaultTitle ? `${defaultTitle} · ${extraTags}` : extraTags
+          }
+
+          const isBlockStart = dLvl === appHere.startLevel
+          const grad = isBlockStart ? appMeta.dotGradStart : appMeta.dotGradTail
           const mudComboOutline = hasMudHere
             ? " outline outline-2 outline-orange-500 outline-offset-1"
             : ""
@@ -581,7 +682,14 @@ export function initAnimalsView(): void {
           dot.className = isTarget
             ? `target-level-dot relative z-20 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full flex items-center justify-center font-mono text-[10px] font-black select-none cursor-pointer transition-all duration-150 focus:outline-none bg-gradient-to-b text-black border-2 ring-2 scale-115 ${grad}${mudComboOutline}`
             : `target-level-dot relative z-10 w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center font-mono text-[9px] font-black select-none cursor-pointer transition-all duration-150 focus:outline-none bg-gradient-to-b text-black border-2 ring-2 scale-105 ${grad}${mudComboOutline}`
-        } else if (hasMudHere) {
+          return
+        }
+
+        if (defaultTitle) {
+          dot.title = hasMudHere ? `${defaultTitle} · Mud (+25% XP)` : defaultTitle
+        }
+
+        if (hasMudHere) {
           const mudGrad =
             "from-orange-300 via-amber-600 to-amber-700 border-amber-200 ring-orange-500/85 shadow-[0_0_12px_rgba(234,88,12,0.8)]"
           dot.className = isTarget
@@ -610,6 +718,7 @@ export function initAnimalsView(): void {
       selectedFoods[Number(k)] = v
     })
     const treat = animalConfig.treatMode?.[animalId]
+    const treatApplications = animalConfig.treatSchedules?.[animalId] || []
     const prog = calculateAnimalProgression(animalId, {
       marketPrices: snap.marketPrices,
       flowerPriceUsd: snap.flowerUsd,
@@ -618,7 +727,7 @@ export function initAnimalsView(): void {
       targetLevel: animalConfig.targetLevels?.[animalId] || 15,
       selectedFoods,
       treatType: treat?.type || "honey_treat",
-      treatStartLevel: treat?.startLevel ?? null,
+      treatApplications,
       mudPigLevel: animalId === "pig" ? (animalConfig.mudPigLevel ?? null) : null,
       manualBoosts: animalConfig.manualBoosts?.[animalId] || null,
     })
@@ -888,7 +997,7 @@ export function initAnimalsView(): void {
 
     updateTreatControlsUI(prog)
 
-    // Botón "Volver al óptimo" si el usuario cambió comida manualmente
+    // Botón "Alimento óptimo" si el usuario cambió comida manualmente
     const customFoodCount = Object.keys(selectedFoods).length
     const hasFoodOverrides = customFoodCount > 0
     document
@@ -919,17 +1028,103 @@ export function initAnimalsView(): void {
           iconEl.classList.toggle("text-emerald-400/60", !hasFoodOverrides)
         }
 
-        const labelEl = btn.querySelector<HTMLElement>(".reset-optimal-food-label")
-        if (labelEl) {
-          labelEl.textContent = hasFoodOverrides
-            ? boot.labels.resetOptimalFood
-            : boot.labels.optimalFoodActive
-        }
-
         const countEl = btn.querySelector<HTMLElement>(".reset-optimal-food-count")
         if (countEl) {
           countEl.textContent = String(customFoodCount)
           countEl.classList.toggle("hidden", !hasFoodOverrides)
+        }
+      })
+
+    // Botón "Cuidado óptimo" (Honey Treat, Salt Lick, Truffle Seasoning y Mud en cerdos)
+    const hasCustomCare =
+      prog.appliedTreats.length > 0 || (animalId === "pig" && prog.mudLevel !== null)
+    const optimalCare = solveOptimalCarePlan(animalId, {
+      marketPrices: snap.marketPrices,
+      flowerPriceUsd: snap.flowerUsd,
+      coinsPerFlower: snap.bettyRatio,
+      userState,
+      targetLevel: animalConfig.targetLevels?.[animalId] || 15,
+      selectedFoods,
+      manualBoosts: animalConfig.manualBoosts?.[animalId] || null,
+      precomputedBaseProgression: hasCustomCare ? undefined : prog,
+    })
+    optimalCareCache[animalId] = optimalCare
+
+    const sameMud = animalId !== "pig" || (prog.mudLevel ?? null) === (optimalCare.mudLevel ?? null)
+    const sameTreats =
+      prog.appliedTreats.length === optimalCare.appliedTreats.length &&
+      prog.appliedTreats.every((a, i) => {
+        const b = optimalCare.appliedTreats[i]
+        return b && a.type === b.type && a.startLevel === b.startLevel
+      })
+    const isOptimalCareActive = sameMud && sameTreats
+
+    const optCareCount = optimalCare.appliedTreats.length + (optimalCare.mudLevel !== null ? 1 : 0)
+    const curCareCount =
+      prog.appliedTreats.length + (animalId === "pig" && prog.mudLevel !== null ? 1 : 0)
+    const isPureUpgrade = !isOptimalCareActive && curCareCount === 0 && optCareCount > 0
+    const isCareOverrideReset = !isOptimalCareActive && !isPureUpgrade
+
+    const careParts = optimalCare.appliedTreats.map(
+      (a) => `${getTreatUiMeta(a.type).name} ${boot.labels.levelPrefix} ${formatTreatRange(a)}`,
+    )
+    if (animalId === "pig" && optimalCare.mudLevel !== null) {
+      careParts.push(`${boot.labels.mudBtn} ${boot.labels.levelPrefix} ${optimalCare.mudLevel}`)
+    }
+    const careSummaryText =
+      careParts.length > 0 ? careParts.join(", ") : boot.labels.optimalCareNone
+
+    document
+      .querySelectorAll<HTMLButtonElement>(`.apply-optimal-care-btn[data-animal="${animalId}"]`)
+      .forEach((btn) => {
+        btn.disabled = isOptimalCareActive
+        btn.title = isOptimalCareActive
+          ? boot.labels.optimalCareTooltipActive
+          : isPureUpgrade
+            ? boot.labels.optimalCareTooltipApply
+                .replace("{summary}", careSummaryText)
+                .replace("{delta}", formatSignedFlowerText(optimalCare.profitDeltaFlower))
+            : boot.labels.optimalCareTooltipReset.replace("{summary}", careSummaryText)
+
+        btn.classList.toggle("bg-emerald-500/15", isPureUpgrade)
+        btn.classList.toggle("hover:bg-emerald-500/25", isPureUpgrade)
+        btn.classList.toggle("border-emerald-400/50", isPureUpgrade)
+        btn.classList.toggle("hover:border-emerald-400", isPureUpgrade)
+        btn.classList.toggle("text-emerald-300", isPureUpgrade)
+        btn.classList.toggle("shadow-[0_0_12px_rgba(52,211,153,0.16)]", isPureUpgrade)
+
+        btn.classList.toggle("bg-amber-500/15", isCareOverrideReset)
+        btn.classList.toggle("hover:bg-amber-500/25", isCareOverrideReset)
+        btn.classList.toggle("border-amber-400/50", isCareOverrideReset)
+        btn.classList.toggle("hover:border-amber-400", isCareOverrideReset)
+        btn.classList.toggle("text-amber-300", isCareOverrideReset)
+        btn.classList.toggle("shadow-[0_0_12px_rgba(251,191,36,0.16)]", isCareOverrideReset)
+
+        btn.classList.toggle("cursor-pointer", !isOptimalCareActive)
+        btn.classList.toggle("bg-terminal-bg/60", isOptimalCareActive)
+        btn.classList.toggle("border-white/10", isOptimalCareActive)
+        btn.classList.toggle("text-white/40", isOptimalCareActive)
+        btn.classList.toggle("cursor-default", isOptimalCareActive)
+
+        const iconEl = btn.querySelector<SVGElement>(".apply-optimal-care-icon")
+        if (iconEl) {
+          iconEl.classList.toggle("text-emerald-300", isPureUpgrade)
+          iconEl.classList.toggle("text-amber-300", isCareOverrideReset)
+          iconEl.classList.toggle("text-emerald-400/60", isOptimalCareActive)
+          iconEl.classList.toggle("group-hover:scale-110", !isOptimalCareActive)
+        }
+
+        const countEl = btn.querySelector<HTMLElement>(".apply-optimal-care-count")
+        if (countEl) {
+          const showBadge = !isOptimalCareActive && optCareCount > 0
+          countEl.textContent = String(optCareCount)
+          countEl.classList.toggle("hidden", !showBadge)
+          countEl.classList.toggle("bg-emerald-500/25", isPureUpgrade)
+          countEl.classList.toggle("text-emerald-200", isPureUpgrade)
+          countEl.classList.toggle("border-emerald-400/40", isPureUpgrade)
+          countEl.classList.toggle("bg-amber-500/25", isCareOverrideReset)
+          countEl.classList.toggle("text-amber-200", isCareOverrideReset)
+          countEl.classList.toggle("border-amber-400/40", isCareOverrideReset)
         }
       })
   }
@@ -1035,10 +1230,6 @@ export function initAnimalsView(): void {
     handleInput(e: Event) {
       const target = e.target as HTMLElement | null
       if (!target) return
-      if (target.id === "animalSearchInput") {
-        applyAnimalSearch()
-        return
-      }
 
       const input = target.closest<HTMLInputElement>(".animal-boost-input")
       if (!input) return
@@ -1111,6 +1302,46 @@ export function initAnimalsView(): void {
         return
       }
 
+      const optimalCareBtn = target.closest<HTMLButtonElement>(".apply-optimal-care-btn")
+      if (optimalCareBtn) {
+        e.stopPropagation()
+        if (optimalCareBtn.disabled) return
+        const animalId = optimalCareBtn.dataset.animal as AnimalId | undefined
+        if (!animalId) return
+        const plan = optimalCareCache[animalId]
+        if (!plan) return
+
+        if (!animalConfig.treatSchedules) animalConfig.treatSchedules = {}
+        if (plan.treatApplications.length > 0) {
+          animalConfig.treatSchedules[animalId] = plan.treatApplications.map((a) => ({
+            type: a.type,
+            startLevel: a.startLevel,
+          }))
+        } else {
+          delete animalConfig.treatSchedules[animalId]
+        }
+
+        if (animalId === "pig") {
+          animalConfig.mudPigLevel = plan.mudLevel
+          mudPickerActive = false
+        }
+
+        if (!animalConfig.treatMode) animalConfig.treatMode = {}
+        animalConfig.treatMode[animalId] = {
+          type:
+            plan.treatApplications[0]?.type ||
+            animalConfig.treatMode[animalId]?.type ||
+            "honey_treat",
+          startLevel: null,
+        }
+        treatPickerActive[animalId] = false
+
+        saveConfig()
+        recalculateAnimal(animalId)
+        renderDashboard()
+        return
+      }
+
       const profitToggleBadge = target.closest<HTMLElement>(".animal-profit-card-btn")
       if (profitToggleBadge) {
         e.stopPropagation()
@@ -1127,11 +1358,28 @@ export function initAnimalsView(): void {
         const treatType = treatTypeBtn.dataset.treatType as AnimalTreatType | undefined
         if (!animalId || !treatType) return
         if (!animalConfig.treatMode) animalConfig.treatMode = {}
-        const prev = animalConfig.treatMode[animalId]
         animalConfig.treatMode[animalId] = {
           type: treatType,
-          startLevel: prev?.startLevel ?? null,
+          startLevel: null,
         }
+        saveConfig()
+        recalculateAnimal(animalId)
+        renderDashboard()
+        return
+      }
+
+      const clearTreatsBtn = target.closest<HTMLElement>(".clear-treats-btn")
+      if (clearTreatsBtn) {
+        e.stopPropagation()
+        const animalId = clearTreatsBtn.dataset.animal as AnimalId | undefined
+        if (!animalId) return
+        if (animalConfig.treatSchedules?.[animalId]) {
+          delete animalConfig.treatSchedules[animalId]
+        }
+        if (animalConfig.treatMode?.[animalId]) {
+          animalConfig.treatMode[animalId].startLevel = null
+        }
+        treatPickerActive[animalId] = false
         saveConfig()
         recalculateAnimal(animalId)
         renderDashboard()
@@ -1170,18 +1418,47 @@ export function initAnimalsView(): void {
 
         if (treatPickerActive[animalId]) {
           const treatType = animalConfig.treatMode?.[animalId]?.type || "honey_treat"
-          if (
-            treatType === "honey_treat" &&
-            (clickedLvl <= 1 || prog?.modifiers.effective.isFreeFeed)
-          ) {
-            return
+          const appliedTreats = prog?.appliedTreats || []
+          const appHere = appliedTreats.find(
+            (a) => clickedLvl >= a.startLevel && clickedLvl <= a.endLevel,
+          )
+
+          if (!animalConfig.treatSchedules) animalConfig.treatSchedules = {}
+          const currentSchedule = [...(animalConfig.treatSchedules[animalId] || [])]
+
+          if (appHere) {
+            // Clic en un bloque ya cubierto del mismo tipo lo elimina; de otro tipo se ignora
+            if (appHere.type !== treatType) return
+            animalConfig.treatSchedules[animalId] = currentSchedule.filter(
+              (item) => !(item.type === appHere.type && item.startLevel === appHere.startLevel),
+            )
+          } else {
+            if (
+              treatType === "honey_treat" &&
+              (clickedLvl <= 1 || prog?.modifiers.effective.isFreeFeed)
+            ) {
+              return
+            }
+            const dur = getTreatDurationCycles(
+              treatType,
+              prog?.modifiers.effective.vibraphoneMultiplier || 1,
+            )
+            const candidateEnd = Math.min(15, clickedLvl + dur - 1)
+            const overlaps = appliedTreats.some(
+              (a) => a.startLevel <= candidateEnd && a.endLevel >= clickedLvl,
+            )
+            if (overlaps) return
+
+            currentSchedule.push({ type: treatType, startLevel: clickedLvl })
+            currentSchedule.sort((a, b) => a.startLevel - b.startLevel)
+            animalConfig.treatSchedules[animalId] = currentSchedule
           }
-          if (!animalConfig.treatMode) animalConfig.treatMode = {}
-          const curStart = animalConfig.treatMode[animalId]?.startLevel ?? null
-          animalConfig.treatMode[animalId] = {
-            type: treatType,
-            startLevel: curStart === clickedLvl ? null : clickedLvl,
+
+          // Limpiar startLevel legacy si existía para evitar desfases
+          if (animalConfig.treatMode?.[animalId]) {
+            animalConfig.treatMode[animalId].startLevel = null
           }
+
           treatPickerActive[animalId] = false
           saveConfig()
           recalculateAnimal(animalId)
@@ -1243,6 +1520,26 @@ export function initAnimalsView(): void {
     handleClose() {
       closeDropdown()
     },
+    handleEscape() {
+      closeDropdown()
+      let pickerChanged = false
+      ORDERED_ANIMAL_IDS.forEach((id) => {
+        if (treatPickerActive[id]) {
+          treatPickerActive[id] = false
+          pickerChanged = true
+        }
+      })
+      if (mudPickerActive) {
+        mudPickerActive = false
+        pickerChanged = true
+      }
+      if (pickerChanged) {
+        ORDERED_ANIMAL_IDS.forEach((id) => {
+          const prog = progressionsCache[id]
+          if (prog) updateTreatControlsUI(prog)
+        })
+      }
+    },
   }
 
   ;(window as any).__animalsController = controller
@@ -1252,7 +1549,7 @@ export function initAnimalsView(): void {
     document.addEventListener("input", (e) => (window as any).__animalsController?.handleInput(e))
     document.addEventListener("click", (e) => (window as any).__animalsController?.handleClick(e))
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") (window as any).__animalsController?.handleClose()
+      if (e.key === "Escape") (window as any).__animalsController?.handleEscape()
     })
     window.addEventListener("scroll", () => (window as any).__animalsController?.handleClose(), {
       passive: true,

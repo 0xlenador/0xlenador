@@ -27,6 +27,7 @@ import {
   SflUserState,
   type SflUserGameState,
   type AnimalTreatType,
+  type AnimalTreatApplication,
   type AnimalManualBoosts,
 } from "./state"
 
@@ -302,6 +303,12 @@ export interface AnimalLevelCalculation {
   profitUsd: number
 }
 
+export interface AppliedAnimalTreat {
+  type: AnimalTreatType
+  startLevel: number
+  endLevel: number
+}
+
 export interface AnimalProgressionResult {
   animalId: AnimalId
   name: string
@@ -318,6 +325,7 @@ export interface AnimalProgressionResult {
   treatType: AnimalTreatType
   treatStartLevel: number | null
   treatDurationCycles: number
+  appliedTreats: AppliedAnimalTreat[]
   mudLevel: number | null
   levels: AnimalLevelCalculation[]
   totals: {
@@ -344,9 +352,11 @@ export interface AnimalCalculationContext {
   selectedFoods?: Record<number, string>
   treatType?: AnimalTreatType
   treatStartLevel?: number | null
+  treatApplications?: AnimalTreatApplication[]
   mudPigLevel?: number | null
   manualBoosts?: AnimalManualBoosts | null
   customUnitPriceResolver?: (name: string) => number
+  precomputedBaseProgression?: AnimalProgressionResult
 }
 
 // ---------------------------------------------------------------------------
@@ -415,6 +425,72 @@ export const SALT_LICK_YIELD_MULTIPLIER = 1.05
 export const HONEY_TREAT_FEED_MULTIPLIER = 0.75
 export const TRUFFLE_SEASONING_SLEEP_MULTIPLIER = 0.5
 export const PIG_ONESIE_XP_MULTIPLIER = 1.05
+
+/** Ciclos cubiertos por un treat según su tipo y el multiplicador de Vibraphone */
+export function getTreatDurationCycles(
+  treatType: AnimalTreatType,
+  vibraphoneMultiplier: number = 1,
+): number {
+  const baseCycles = treatType === "truffle_seasoning" ? 1 : 3
+  return baseCycles * Math.max(1, vibraphoneMultiplier)
+}
+
+/**
+ * Resuelve múltiples aplicaciones de treats (Honey / Salt Lick / Truffle) por nivel
+ * garantizando que no se solapen ni rompan las reglas del juego (0>1 o gratis).
+ */
+export function resolveTreatSchedule(
+  applications: AnimalTreatApplication[],
+  vibraphoneMultiplier: number = 1,
+  isFreeFeed: boolean = false,
+): {
+  appliedTreats: AppliedAnimalTreat[]
+  levelTreatMap: Map<number, AppliedAnimalTreat & { startsHere: boolean }>
+} {
+  const levelTreatMap = new Map<number, AppliedAnimalTreat & { startsHere: boolean }>()
+  const appliedTreats: AppliedAnimalTreat[] = []
+
+  const sorted = [...applications]
+    .filter((app) => app && Number.isFinite(Number(app.startLevel)))
+    .map((app) => ({
+      type: app.type,
+      startLevel: Math.trunc(Number(app.startLevel)),
+    }))
+    .sort((a, b) => a.startLevel - b.startLevel)
+
+  for (const app of sorted) {
+    if (app.startLevel < 1 || app.startLevel > 15) continue
+    if (app.type === "honey_treat" && (app.startLevel <= 1 || isFreeFeed)) continue
+
+    const dur = getTreatDurationCycles(app.type, vibraphoneMultiplier)
+    const endLevel = Math.min(15, app.startLevel + dur - 1)
+
+    let overlaps = false
+    for (let lvl = app.startLevel; lvl <= endLevel; lvl++) {
+      if (levelTreatMap.has(lvl)) {
+        overlaps = true
+        break
+      }
+    }
+    if (overlaps) continue
+
+    const entry: AppliedAnimalTreat = {
+      type: app.type,
+      startLevel: app.startLevel,
+      endLevel,
+    }
+    appliedTreats.push(entry)
+
+    for (let lvl = app.startLevel; lvl <= endLevel; lvl++) {
+      levelTreatMap.set(lvl, {
+        ...entry,
+        startsHere: lvl === app.startLevel,
+      })
+    }
+  }
+
+  return { appliedTreats, levelTreatMap }
+}
 
 // Tabla oficial ANIMAL_FOOD_EXPERIENCE por nivel (0..15)
 export function getBaseFoodXp(animalId: AnimalId, fromLevel: number, foodId: string): number {
@@ -1131,6 +1207,7 @@ export function getFoodOptionsForLevel(
     mudActive?: boolean
     userState?: SflUserGameState | null
     customUnitPriceResolver?: (name: string) => number
+    itemCostCache?: Map<string, { cost: number; priceSource: "p2p" | "craft" }>
   },
 ): { optimal: FoodCandidate; options: FoodCandidate[] } {
   const {
@@ -1142,6 +1219,7 @@ export function getFoodOptionsForLevel(
     mudActive = false,
     userState,
     customUnitPriceResolver,
+    itemCostCache,
   } = options
 
   const candidates: FoodCandidate[] = []
@@ -1168,14 +1246,19 @@ export function getFoodOptionsForLevel(
 
       let bestSlopCandidate: FoodCandidate | null = null
       for (const opt of slopOpts) {
-        const { cost: unitPrice, priceSource } = resolveAnimalItemCostFlower(
-          opt.name,
-          marketPrices,
-          flowerPriceUsd,
-          coinsPerFlower,
-          userState,
-          customUnitPriceResolver,
-        )
+        let resolved = itemCostCache?.get(opt.name)
+        if (!resolved) {
+          resolved = resolveAnimalItemCostFlower(
+            opt.name,
+            marketPrices,
+            flowerPriceUsd,
+            coinsPerFlower,
+            userState,
+            customUnitPriceResolver,
+          )
+          itemCostCache?.set(opt.name, resolved)
+        }
+        const { cost: unitPrice, priceSource } = resolved
         if (unitPrice <= 0) continue
 
         const unitSlopCost = unitPrice * opt.amount
@@ -1438,6 +1521,81 @@ interface PrecomputedLevelStep {
   mudCostFlower: number
 }
 
+/** Resultado económico y consumo de XP/unidades al aplicar un alimento en un nivel */
+function computeFoodStepOutcome(
+  xpReq: number,
+  affectionXp: number,
+  parentResidual: number,
+  cand: FoodCandidate,
+  isFreeFeedMode: boolean,
+) {
+  const neededFromFood = Math.max(0, roundExact(xpReq - parentResidual - affectionXp, 4))
+  const unitFoodXp = Math.max(0.01, cand.effectiveXp)
+  const neededFeeds = neededFromFood > 0 ? Math.ceil(neededFromFood / unitFoodXp - 1e-9) : 0
+  const effectiveUnitsPerFeed = cand.isBeetle ? (cand.isFree ? 0 : 1) : cand.effectivePerFeed
+  const foodUnits = roundExact(neededFeeds * effectiveUnitsPerFeed, 2)
+  const stepCost =
+    cand.isFree || isFreeFeedMode
+      ? 0
+      : cand.isBeetle
+        ? neededFeeds * cand.unitCostFlower
+        : neededFeeds * effectiveUnitsPerFeed * cand.unitCostFlower
+  const totalFoodXp = roundExact(neededFeeds * unitFoodXp, 2)
+  const totalXpObtained = roundExact(affectionXp + totalFoodXp, 2)
+  const totalAvailable = roundExact(parentResidual + totalXpObtained, 2)
+  const nextResidual = Math.max(0, roundExact(totalAvailable - xpReq, 2))
+
+  return {
+    neededFromFood,
+    unitFoodXp,
+    neededFeeds,
+    effectiveUnitsPerFeed,
+    foodUnits,
+    stepCost,
+    totalFoodXp,
+    totalXpObtained,
+    totalAvailable,
+    nextResidual,
+  }
+}
+
+/** Recursos obtenidos y revenue en $FLOWER de un nivel aplicando multiplicadores oficiales */
+function computeLevelDropsAndRevenue(
+  animalId: AnimalId,
+  toLvl: number,
+  eff: ResolvedAnimalModifiers["effective"],
+  hasSaltLick: boolean,
+  marketPrices: Record<string, number>,
+  customUnitPriceResolver?: (name: string) => number,
+): { resources: CalculatedDropItem[]; revenueFlower: number } {
+  const baseDrops = getDropsForAnimalLevel(animalId, toLvl)
+  let revenueFlower = 0
+  const resources: CalculatedDropItem[] = baseDrops.map((res) => {
+    const mult =
+      (res.isPrimary ? eff.primaryMultiplier : eff.secondaryMultiplier) *
+      (hasSaltLick ? SALT_LICK_YIELD_MULTIPLIER : 1)
+    const flat = res.isPrimary ? eff.primaryFlatBonus : eff.secondaryFlatBonus
+    const amount = Math.max(0, roundExact(res.amount * mult + flat, 2))
+    const unitPrice =
+      (customUnitPriceResolver ? customUnitPriceResolver(res.name) : 0) ||
+      marketPrices[res.name] ||
+      getItemPrice(res.name) ||
+      0
+
+    revenueFlower += amount * unitPrice
+    return {
+      name: res.name,
+      baseAmount: res.amount,
+      amount,
+      unitPrice,
+      image: res.image,
+      isPrimary: res.isPrimary,
+      isSecondary: res.isSecondary,
+    }
+  })
+  return { resources, revenueFlower }
+}
+
 interface DpRouteNode {
   residualXp: number
   totalCost: number
@@ -1481,24 +1639,7 @@ function solveOptimalFoodRoute(
     step: PrecomputedLevelStep,
     parentResidual: number,
     cand: FoodCandidate,
-  ) => {
-    const neededFromFood = Math.max(
-      0,
-      roundExact(step.xpReq - parentResidual - step.affectionXp, 4),
-    )
-    const unitFoodXp = Math.max(0.01, cand.effectiveXp)
-    const neededFeeds = neededFromFood > 0 ? Math.ceil(neededFromFood / unitFoodXp - 1e-9) : 0
-    const stepCost =
-      cand.isFree || isFreeFeedMode
-        ? 0
-        : cand.isBeetle
-          ? neededFeeds * cand.unitCostFlower
-          : neededFeeds * cand.effectivePerFeed * cand.unitCostFlower
-    const totalFoodXp = roundExact(neededFeeds * unitFoodXp, 2)
-    const totalAvailable = roundExact(parentResidual + step.affectionXp + totalFoodXp, 2)
-    const nextResidual = Math.max(0, roundExact(totalAvailable - step.xpReq, 2))
-    return { stepCost, nextResidual, neededFeeds }
-  }
+  ) => computeFoodStepOutcome(step.xpReq, step.affectionXp, parentResidual, cand, isFreeFeedMode)
 
   for (let idx = startIdx; idx <= endIdx; idx++) {
     const step = steps[idx]
@@ -1622,34 +1763,37 @@ export function calculateAnimalProgression(
     mudLevel = null
   }
 
-  // Reglas de duración de treat (Honey Treat / Salt Lick: 3 cosechas × Vibraphone; Truffle Seasoning: 1 sueño × Vibraphone)
-  const treatDurationCycles =
-    treatType === "truffle_seasoning" ? 1 * eff.vibraphoneMultiplier : 3 * eff.vibraphoneMultiplier
+  // Reglas de duración y programación multi-treat sin solapamiento
+  const treatDurationCycles = getTreatDurationCycles(treatType, eff.vibraphoneMultiplier)
+  const rawTreatApplications: AnimalTreatApplication[] =
+    ctx.treatApplications !== undefined
+      ? ctx.treatApplications
+      : ctx.treatStartLevel !== undefined && ctx.treatStartLevel !== null
+        ? [{ type: treatType, startLevel: Number(ctx.treatStartLevel) }]
+        : []
 
-  // Honey Treat no puede aplicarse en 0 > 1 ni sobre animales con Golden asset gratis
-  let treatStartLevel =
-    ctx.treatStartLevel !== undefined && ctx.treatStartLevel !== null
-      ? Number(ctx.treatStartLevel)
-      : null
-  if (treatStartLevel !== null) {
-    if (treatType === "honey_treat" && (treatStartLevel <= 1 || eff.isFreeFeed)) {
-      treatStartLevel = null
-    } else if (treatStartLevel < 1 || treatStartLevel > 15) {
-      treatStartLevel = null
-    }
-  }
+  const { appliedTreats, levelTreatMap } = resolveTreatSchedule(
+    rawTreatApplications,
+    eff.vibraphoneMultiplier,
+    eff.isFreeFeed,
+  )
+
+  const treatStartLevel =
+    appliedTreats.find((a) => a.type === treatType)?.startLevel ??
+    appliedTreats[0]?.startLevel ??
+    null
 
   const treatPrices = getTreatUnitPrices(marketPrices, flowerUsd, bettyRatio, ctx.userState)
-  const treatUnitPrice =
-    treatType === "honey_treat"
-      ? treatPrices.honeyTreatFlower
-      : treatType === "salt_lick"
-        ? treatPrices.saltLickFlower
-        : treatPrices.truffleSeasoningFlower
+  const treatPriceMap: Record<AnimalTreatType, number> = {
+    honey_treat: treatPrices.honeyTreatFlower,
+    salt_lick: treatPrices.saltLickFlower,
+    truffle_seasoning: treatPrices.truffleSeasoningFlower,
+  }
 
   const purchaseCostFlower = bettyRatio > 0 ? rawAnimal.purchaseCost.coins / bettyRatio : 0
   const hasFoodManualOverride = Boolean(modifiers.hasOverrides?.food)
   const isFreeFeedMode = Boolean(modifiers.isFreeFeed && !hasFoodManualOverride)
+  const itemCostCache = new Map<string, { cost: number; priceSource: "p2p" | "craft" }>()
 
   // Fase 1: Precomputar parámetros y opciones por cada nivel 1..15
   const precomputedSteps: PrecomputedLevelStep[] = rawAnimal.levels.map((lvlObj) => {
@@ -1659,14 +1803,10 @@ export function calculateAnimalProgression(
     const isInstant = fromLvl === 0
 
     // ¿Qué treat cubre este salto?
-    const isTreatWindow =
-      treatStartLevel !== null &&
-      toLvl >= treatStartLevel &&
-      toLvl < treatStartLevel + treatDurationCycles &&
-      !(treatType === "honey_treat" && (isInstant || eff.isFreeFeed))
-
-    const activeTreatHere: AnimalTreatType | null = isTreatWindow ? treatType : null
-    const treatStartsHere = isTreatWindow && toLvl === treatStartLevel
+    const treatHere = levelTreatMap.get(toLvl)
+    const activeTreatHere: AnimalTreatType | null = treatHere ? treatHere.type : null
+    const treatStartsHere = Boolean(treatHere?.startsHere)
+    const treatUnitPrice = activeTreatHere ? treatPriceMap[activeTreatHere] : 0
     const hasHoneyTreat = activeTreatHere === "honey_treat"
     const hasSaltLick = activeTreatHere === "salt_lick"
     const hasTruffleSeasoning = activeTreatHere === "truffle_seasoning"
@@ -1743,6 +1883,7 @@ export function calculateAnimalProgression(
       mudActive: mudAppliesHere,
       userState: ctx.userState,
       customUnitPriceResolver: ctx.customUnitPriceResolver,
+      itemCostCache,
     })
 
     const requestedFoodId = ctx.selectedFoods?.[toLvl]
@@ -1831,12 +1972,24 @@ export function calculateAnimalProgression(
     const chosenFood =
       step.forcedFood || step.rawOptions.find((o) => o.id === dpSelectedId) || step.rawOptions[0]
 
-    const neededFromFood = Math.max(
-      0,
-      roundExact(step.xpReq - receivedResidual - step.affectionXp, 4),
+    const outcome = computeFoodStepOutcome(
+      step.xpReq,
+      step.affectionXp,
+      receivedResidual,
+      chosenFood,
+      isFreeFeedMode,
     )
-    const unitFoodXp = Math.max(0.01, chosenFood.effectiveXp)
-    const neededFeeds = neededFromFood > 0 ? Math.ceil(neededFromFood / unitFoodXp - 1e-9) : 0
+    const {
+      neededFromFood,
+      unitFoodXp,
+      neededFeeds,
+      foodUnits,
+      stepCost: foodCostFlower,
+      totalFoodXp,
+      totalXpObtained,
+      totalAvailable,
+      nextResidual: residualGenerated,
+    } = outcome
 
     // Ordenar opciones del desplegable: óptimo real primero, luego por costo total para este nivel
     const sortedOptions: FoodCandidate[] = step.rawOptions
@@ -1859,56 +2012,19 @@ export function calculateAnimalProgression(
         return a.costPerXp - b.costPerXp
       })
 
-    // Escarabajos no reciben Honey Treat ni multiplicadores de comida
-    const effectiveUnitsPerFeed = chosenFood.isBeetle
-      ? chosenFood.isFree
-        ? 0
-        : 1
-      : chosenFood.effectivePerFeed
-
-    const foodUnits = roundExact(neededFeeds * effectiveUnitsPerFeed, 2)
-    const foodCostFlower =
-      chosenFood.isFree || isFreeFeedMode
-        ? 0
-        : chosenFood.isBeetle
-          ? neededFeeds * chosenFood.unitCostFlower
-          : neededFeeds * effectiveUnitsPerFeed * chosenFood.unitCostFlower
-
     const totalCycleCostFlower = foodCostFlower + step.treatCostFlower + step.mudCostFlower
     const totalCycleCostUsd = totalCycleCostFlower * flowerUsd
-
-    const totalFoodXp = roundExact(neededFeeds * unitFoodXp, 2)
-    const totalXpObtained = roundExact(step.affectionXp + totalFoodXp, 2)
-    const totalAvailable = roundExact(receivedResidual + totalXpObtained, 2)
-    const residualGenerated = Math.max(0, roundExact(totalAvailable - step.xpReq, 2))
     currentCarryover = residualGenerated
 
     // Recursos obtenidos (orden oficial: base * mult_salt_lick + bonos_planos)
-    const baseDrops = getDropsForAnimalLevel(animalId, step.toLvl)
-    let revenueFlower = 0
-    const resources: CalculatedDropItem[] = baseDrops.map((res) => {
-      const mult =
-        (res.isPrimary ? eff.primaryMultiplier : eff.secondaryMultiplier) *
-        (step.hasSaltLick ? SALT_LICK_YIELD_MULTIPLIER : 1)
-      const flat = res.isPrimary ? eff.primaryFlatBonus : eff.secondaryFlatBonus
-      const amount = Math.max(0, roundExact(res.amount * mult + flat, 2))
-      const unitPrice =
-        (ctx.customUnitPriceResolver ? ctx.customUnitPriceResolver(res.name) : 0) ||
-        marketPrices[res.name] ||
-        getItemPrice(res.name) ||
-        0
-
-      revenueFlower += amount * unitPrice
-      return {
-        name: res.name,
-        baseAmount: res.amount,
-        amount,
-        unitPrice,
-        image: res.image,
-        isPrimary: res.isPrimary,
-        isSecondary: res.isSecondary,
-      }
-    })
+    const { resources, revenueFlower } = computeLevelDropsAndRevenue(
+      animalId,
+      step.toLvl,
+      eff,
+      step.hasSaltLick,
+      marketPrices,
+      ctx.customUnitPriceResolver,
+    )
 
     const revenueUsd = revenueFlower * flowerUsd
     const profitFlower = revenueFlower - totalCycleCostFlower
@@ -1995,6 +2111,7 @@ export function calculateAnimalProgression(
     treatType,
     treatStartLevel,
     treatDurationCycles,
+    appliedTreats,
     mudLevel,
     levels,
     totals: {
@@ -2010,6 +2127,389 @@ export function calculateAnimalProgression(
       totalXp: roundExact(totalXp, 2),
       roiPercent: roundExact(roiPercent, 1),
     },
+  }
+}
+
+export interface OptimalCarePlanResult {
+  treatApplications: AnimalTreatApplication[]
+  appliedTreats: AppliedAnimalTreat[]
+  mudLevel: number | null
+  baseProfitFlower: number
+  optimalProfitFlower: number
+  profitDeltaFlower: number
+  baseHours: number
+  optimalHours: number
+}
+
+interface CareDpState {
+  residualXp: number
+  netProfit: number
+  savedHours: number
+  treatCount: number
+  schedule: AnimalTreatApplication[]
+}
+
+/**
+ * Calcula la programación óptima de cuidados (Honey Treat, Salt Lick, Truffle Seasoning
+ * y Mud en cerdos) maximizando el profit neto acumulado hasta `targetLevel` sin solapamientos.
+ */
+export function solveOptimalCarePlan(
+  animalId: AnimalId,
+  ctx: AnimalCalculationContext = {},
+): OptimalCarePlanResult {
+  const baseProg =
+    ctx.precomputedBaseProgression ||
+    calculateAnimalProgression(animalId, {
+      ...ctx,
+      treatApplications: [],
+      mudPigLevel: null,
+    })
+  const baseProfit = baseProg.totals.totalProfitFlower
+  const baseHours = baseProg.totals.totalHours
+
+  const marketState = getState()
+  const marketPrices = ctx.marketPrices || {}
+  const flowerUsd = ctx.flowerPriceUsd || marketState.flowerPrice || 0.144
+  const bettyRatio = ctx.coinsPerFlower || marketState.bettyRatio || OFFICIAL_COINS_PER_FLOWER
+  const modifiers = baseProg.modifiers
+  const eff = modifiers.effective
+  const targetLevel = baseProg.targetLevel
+  const hasFoodManualOverride = Boolean(modifiers.hasOverrides?.food)
+  const isFreeFeedMode = Boolean(modifiers.isFreeFeed && !hasFoodManualOverride)
+
+  const treatPrices = getTreatUnitPrices(marketPrices, flowerUsd, bettyRatio, ctx.userState)
+  const honeyDur = getTreatDurationCycles("honey_treat", eff.vibraphoneMultiplier)
+  const saltDur = getTreatDurationCycles("salt_lick", eff.vibraphoneMultiplier)
+  const truffleDur = getTreatDurationCycles("truffle_seasoning", eff.vibraphoneMultiplier)
+
+  const filterForced = (opts: FoodCandidate[], toLvl: number) => {
+    const forcedId = ctx.selectedFoods?.[toLvl]
+    if (!forcedId) return opts
+    const f = opts.find((o) => o.id === forcedId)
+    return f ? [f] : opts
+  }
+
+  // Elimina variantes duplicadas con idéntica XP y mayor costo por comida
+  const pruneDominatedFood = (opts: FoodCandidate[]): FoodCandidate[] => {
+    if (opts.length <= 1) return opts
+    const byXp = new Map<number, FoodCandidate>()
+    for (const c of opts) {
+      const xpKey = roundExact(c.effectiveXp, 4)
+      const prev = byXp.get(xpKey)
+      if (
+        !prev ||
+        c.costPerFeed < prev.costPerFeed - 1e-8 ||
+        (Math.abs(c.costPerFeed - prev.costPerFeed) <= 1e-8 && c.isFav && !prev.isFav)
+      ) {
+        byXp.set(xpKey, c)
+      }
+    }
+    return Array.from(byXp.values()).sort((a, b) => a.costPerXp - b.costPerXp)
+  }
+
+  const deriveHoneyOpts = (opts: FoodCandidate[]): FoodCandidate[] =>
+    pruneDominatedFood(
+      opts.map((c) => {
+        if (c.isBeetle || c.isFree || eff.isFreeFeed) return c
+        const effectivePerFeed = roundExact(
+          c.requiredPerFeed * eff.foodMultiplier * HONEY_TREAT_FEED_MULTIPLIER,
+          4,
+        )
+        const costPerFeed = c.unitCostFlower * effectivePerFeed
+        return {
+          ...c,
+          effectivePerFeed,
+          costPerFeed,
+          costPerXp: c.effectiveXp > 0 ? costPerFeed / c.effectiveXp : Infinity,
+        }
+      }),
+    )
+
+  const deriveMudOpts = (opts: FoodCandidate[]): FoodCandidate[] =>
+    pruneDominatedFood(
+      opts.map((c) => {
+        const xpMult = (c.isBeetle ? 1 : eff.foodXpMultiplier) * MUD_XP_MULTIPLIER
+        const effectiveXp = roundExact(c.baseXp * xpMult, 4)
+        return {
+          ...c,
+          effectiveXp,
+          xp: effectiveXp,
+          costPerXp: effectiveXp > 0 ? c.costPerFeed / effectiveXp : Infinity,
+        }
+      }),
+    )
+
+  // Reutilizar niveles base ya computados sin re-llamar resolveCost ni getFoodOptionsForLevel
+  const rawSteps = baseProg.levels.slice(0, targetLevel).map((lvl) => {
+    const { revenueFlower: saltRev } = computeLevelDropsAndRevenue(
+      animalId,
+      lvl.toLevel,
+      eff,
+      true,
+      marketPrices,
+      ctx.customUnitPriceResolver,
+    )
+
+    const rawNormal = filterForced(lvl.options, lvl.toLevel)
+    const optsNormal = pruneDominatedFood(rawNormal)
+    const optsHoney = lvl.isInstant || eff.isFreeFeed ? optsNormal : deriveHoneyOpts(rawNormal)
+    const rawMud = animalId === "pig" ? deriveMudOpts(rawNormal) : optsNormal
+    const optsMud = rawMud
+    const optsMudHoney =
+      animalId === "pig" && !lvl.isInstant && !eff.isFreeFeed ? deriveHoneyOpts(rawMud) : optsMud
+
+    return {
+      toLvl: lvl.toLevel,
+      xpReq: lvl.xpRequired,
+      affectionXp: lvl.affectionXp,
+      isInstant: lvl.isInstant,
+      sleepBase: lvl.isInstant ? 0 : eff.sleepHoursBase,
+      baseRev: lvl.revenueFlower,
+      saltGain: saltRev - lvl.revenueFlower,
+      baseLevelCost: lvl.food.costFlower,
+      optsNormal,
+      optsHoney,
+      optsMud,
+      optsMudHoney,
+    }
+  })
+
+  const isBetterCareState = (a: CareDpState, b: CareDpState): boolean => {
+    if (a.netProfit > b.netProfit + 1e-7) return true
+    if (b.netProfit > a.netProfit + 1e-7) return false
+    if (a.savedHours > b.savedHours + 1e-4) return true
+    if (b.savedHours > a.savedHours + 1e-4) return false
+    return a.treatCount < b.treatCount
+  }
+
+  const pruneCareFrontier = (candidates: CareDpState[]): CareDpState[] => {
+    const byRes = new Map<number, CareDpState>()
+    for (const s of candidates) {
+      const prev = byRes.get(s.residualXp)
+      if (!prev || isBetterCareState(s, prev)) {
+        byRes.set(s.residualXp, s)
+      }
+    }
+    const sorted = Array.from(byRes.values()).sort((a, b) => {
+      if (b.residualXp !== a.residualXp) return b.residualXp - a.residualXp
+      if (b.netProfit !== a.netProfit) return b.netProfit - a.netProfit
+      if (b.savedHours !== a.savedHours) return b.savedHours - a.savedHours
+      return a.treatCount - b.treatCount
+    })
+    const pruned: CareDpState[] = []
+    let bestSeen: CareDpState | null = null
+    for (const node of sorted) {
+      if (!bestSeen || isBetterCareState(node, bestSeen)) {
+        pruned.push(node)
+        bestSeen = node
+      }
+    }
+    if (pruned.length <= 24) return pruned
+    return pruned
+      .sort((a, b) => b.netProfit - a.netProfit || b.residualXp - a.residualXp)
+      .slice(0, 24)
+  }
+
+  const advanceFrontier = (
+    frontier: CareDpState[],
+    stepIdx: number,
+    options: FoodCandidate[],
+  ): CareDpState[] => {
+    const st = rawSteps[stepIdx]
+    const nextList: CareDpState[] = []
+
+    for (const parent of frontier) {
+      for (const cand of options) {
+        const outcome = computeFoodStepOutcome(
+          st.xpReq,
+          st.affectionXp,
+          parent.residualXp,
+          cand,
+          isFreeFeedMode,
+        )
+        nextList.push({
+          residualXp: outcome.nextResidual,
+          netProfit: parent.netProfit + st.baseRev - outcome.stepCost,
+          savedHours: parent.savedHours,
+          treatCount: parent.treatCount,
+          schedule: parent.schedule,
+        })
+      }
+    }
+
+    return pruneCareFrontier(nextList)
+  }
+
+  const runDpForMud = (mudLevelCandidate: number | null): CareDpState & { mudLevel: number | null } => {
+    const layers: CareDpState[][] = Array.from({ length: targetLevel + 1 }, () => [])
+    layers[0] = [
+      {
+        residualXp: 0,
+        netProfit: -(mudLevelCandidate !== null ? treatPrices.mudBathFlower : 0),
+        savedHours: 0,
+        treatCount: 0,
+        schedule: [],
+      },
+    ]
+
+    const getStepOpts = (idx: number, useHoney: boolean) => {
+      const st = rawSteps[idx]
+      const hasMud = mudLevelCandidate !== null && st.toLvl === mudLevelCandidate
+      if (useHoney) return hasMud ? st.optsMudHoney : st.optsHoney
+      return hasMud ? st.optsMud : st.optsNormal
+    }
+
+    const pushToLayer = (destIdx: number, candidates: CareDpState[]) => {
+      layers[destIdx] = pruneCareFrontier([...layers[destIdx], ...candidates])
+    }
+
+    for (let idx = 0; idx < targetLevel; idx++) {
+      const currentFrontier = layers[idx]
+      if (!currentFrontier.length) continue
+      const toLvl = idx + 1
+
+      // 1. Avance 1 nivel sin treat
+      pushToLayer(idx + 1, advanceFrontier(currentFrontier, idx, getStepOpts(idx, false)))
+
+      // 2. Salt Lick si el +5% de drops supera su costo
+      const saltEndIdx = Math.min(targetLevel - 1, idx + saltDur - 1)
+      let saltExtraGain = -treatPrices.saltLickFlower
+      for (let j = idx; j <= saltEndIdx; j++) {
+        saltExtraGain += rawSteps[j].saltGain
+      }
+      if (saltExtraGain > 1e-7) {
+        let blockFrontier = currentFrontier.map((s) => ({
+          ...s,
+          netProfit: s.netProfit + saltExtraGain,
+          treatCount: s.treatCount + 1,
+          schedule: [...s.schedule, { type: "salt_lick" as const, startLevel: toLvl }],
+        }))
+        for (let j = idx; j <= saltEndIdx; j++) {
+          blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, false))
+        }
+        pushToLayer(saltEndIdx + 1, blockFrontier)
+      }
+
+      // 3. Truffle Seasoning solo si es gratis (costo <= 0) y reduce sueño
+      const truffleEndIdx = Math.min(targetLevel - 1, idx + truffleDur - 1)
+      let truffleHoursGain = 0
+      for (let j = idx; j <= truffleEndIdx; j++) {
+        truffleHoursGain += rawSteps[j].sleepBase * (1 - TRUFFLE_SEASONING_SLEEP_MULTIPLIER)
+      }
+      if (treatPrices.truffleSeasoningFlower <= 1e-7 && truffleHoursGain > 1e-4) {
+        let blockFrontier = currentFrontier.map((s) => ({
+          ...s,
+          netProfit: s.netProfit - treatPrices.truffleSeasoningFlower,
+          savedHours: s.savedHours + truffleHoursGain,
+          treatCount: s.treatCount + 1,
+          schedule: [...s.schedule, { type: "truffle_seasoning" as const, startLevel: toLvl }],
+        }))
+        for (let j = idx; j <= truffleEndIdx; j++) {
+          blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, false))
+        }
+        pushToLayer(truffleEndIdx + 1, blockFrontier)
+      }
+
+      // 4. Honey Treat si la ventana >= 2 tiene margen para amortizar el costo
+      if (toLvl >= 2 && !eff.isFreeFeed && !isFreeFeedMode) {
+        const honeyEndIdx = Math.min(targetLevel - 1, idx + honeyDur - 1)
+        let roughGrossFoodCost = 0
+        for (let j = idx; j <= honeyEndIdx; j++) {
+          const st = rawSteps[j]
+          const normBest = getStepOpts(j, false)[0]
+          const zeroCost = normBest
+            ? computeFoodStepOutcome(st.xpReq, st.affectionXp, 0, normBest, false).stepCost
+            : 0
+          roughGrossFoodCost += Math.max(zeroCost, st.baseLevelCost)
+        }
+        if (
+          roughGrossFoodCost > treatPrices.honeyTreatFlower * 0.5 ||
+          treatPrices.honeyTreatFlower <= 1e-7
+        ) {
+          let blockFrontier = currentFrontier.map((s) => ({
+            ...s,
+            netProfit: s.netProfit - treatPrices.honeyTreatFlower,
+            treatCount: s.treatCount + 1,
+            schedule: [...s.schedule, { type: "honey_treat" as const, startLevel: toLvl }],
+          }))
+          for (let j = idx; j <= honeyEndIdx; j++) {
+            blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, true))
+          }
+          pushToLayer(honeyEndIdx + 1, blockFrontier)
+        }
+      }
+    }
+
+    const finalStates = layers[targetLevel]
+    if (!finalStates.length) {
+      return {
+        residualXp: 0,
+        netProfit: -Infinity,
+        savedHours: 0,
+        treatCount: 0,
+        schedule: [],
+        mudLevel: mudLevelCandidate,
+      }
+    }
+    let best = finalStates[0]
+    for (let i = 1; i < finalStates.length; i++) {
+      if (isBetterCareState(finalStates[i], best)) best = finalStates[i]
+    }
+    return { ...best, mudLevel: mudLevelCandidate }
+  }
+
+  let bestDpCandidate = runDpForMud(null)
+
+  if (animalId === "pig") {
+    for (let m = 1; m <= targetLevel; m++) {
+      const st = rawSteps[m - 1]
+      if (
+        st.baseLevelCost >= treatPrices.mudBathFlower * 0.35 ||
+        treatPrices.mudBathFlower <= 1e-7
+      ) {
+        const cand = runDpForMud(m)
+        if (isBetterCareState(cand, bestDpCandidate)) {
+          bestDpCandidate = cand
+        }
+      }
+    }
+  }
+
+  // Verificación exacta final con el motor principal solo para el ganador del DP
+  let bestProg = baseProg
+  if (bestDpCandidate.schedule.length > 0 || bestDpCandidate.mudLevel !== null) {
+    const tested = calculateAnimalProgression(animalId, {
+      ...ctx,
+      treatApplications: bestDpCandidate.schedule,
+      mudPigLevel: bestDpCandidate.mudLevel,
+    })
+
+    const profitDiff = tested.totals.totalProfitFlower - bestProg.totals.totalProfitFlower
+    const hoursDiff = bestProg.totals.totalHours - tested.totals.totalHours
+    const curCount = bestProg.appliedTreats.length + (bestProg.mudLevel !== null ? 1 : 0)
+    const testCount = tested.appliedTreats.length + (tested.mudLevel !== null ? 1 : 0)
+
+    if (
+      profitDiff > 1e-7 ||
+      (Math.abs(profitDiff) <= 1e-7 &&
+        (hoursDiff > 1e-4 || (Math.abs(hoursDiff) <= 1e-4 && testCount < curCount)))
+    ) {
+      bestProg = tested
+    }
+  }
+
+  return {
+    treatApplications: bestProg.appliedTreats.map((a) => ({
+      type: a.type,
+      startLevel: a.startLevel,
+    })),
+    appliedTreats: bestProg.appliedTreats,
+    mudLevel: bestProg.mudLevel,
+    baseProfitFlower: baseProfit,
+    optimalProfitFlower: bestProg.totals.totalProfitFlower,
+    profitDeltaFlower: bestProg.totals.totalProfitFlower - baseProfit,
+    baseHours,
+    optimalHours: bestProg.totals.totalHours,
   }
 }
 
@@ -2195,8 +2695,11 @@ export const SflAnimals = {
   resolveAnimalModifiers,
   resolveAnimalItemCostFlower,
   getTreatUnitPrices,
+  getTreatDurationCycles,
+  resolveTreatSchedule,
   getFoodOptionsForLevel,
   calculateAnimalProgression,
+  solveOptimalCarePlan,
   calculateBuildingUpgradeCost,
   getCheapestSlopOption,
   calculateXpNeeded,
