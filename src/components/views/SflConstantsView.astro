@@ -299,20 +299,79 @@ const fishMarketTabs: CatalogTab[] = [
   },
 ]
 
-import { getAnimalBuildings } from "../../lib/sfl/animals"
+import {
+  getAnimalBuildings,
+  getAnimals,
+  getAnimalKillBountiesTable,
+  formatSflCompactCount,
+  PIG_BRISTLES_PER_LEVEL,
+  type AnimalId,
+} from "../../lib/sfl/animals"
 import { caveData } from "../../content/data/sfl/cave_mining"
 const mudMixData = caveData.mixes.find((m) => m.id === "mud_mix")
 const mudMixOptions = mudMixData?.requirement.options || []
 
 const animalBuildings = getAnimalBuildings()
+const animalsById = getAnimals().reduce<Record<string, ReturnType<typeof getAnimals>[number]>>(
+  (acc, item) => {
+    acc[item.id] = item
+    return acc
+  },
+  {},
+)
+
+const animalTabLabelMap: Record<AnimalId, string> = {
+  chicken: t("sfl.animals.tabs.chickens"),
+  cow: t("sfl.animals.tabs.cows"),
+  sheep: t("sfl.animals.tabs.sheep"),
+  pig: t("sfl.animals.tabs.pigs"),
+}
+
+const buildKillTables = (allowed: AnimalId[]) =>
+  allowed.map((animalId) => {
+    const bountyTable = getAnimalKillBountiesTable(animalId)
+    return {
+      animalId,
+      label: animalTabLabelMap[animalId] || animalId,
+      icon: animalsById[animalId]?.icon || `/img/sunflowerland/123/${animalId}.png`,
+      isPig: animalId === "pig",
+      rows: Array.from({ length: 15 }, (_, idx) => {
+        const level = idx + 1
+        const entry = bountyTable[level]
+        return {
+          level,
+          coins: entry?.coins ?? null,
+          gems: entry?.gems ?? null,
+          tickets: animalId === "pig" ? null : (entry?.tickets ?? null),
+          bristles: animalId === "pig" ? PIG_BRISTLES_PER_LEVEL[level] || 0 : 0,
+        }
+      }),
+    }
+  })
+
 const henHouse = animalBuildings.find((b) => b.id === "hen_house")
 const barn = animalBuildings.find((b) => b.id === "barn")
 const pigpen = animalBuildings.find((b) => b.id === "pigpen")
 
 const animalBuildingsList = [
-  { building: henHouse, prefix: "henhouse", icon: "/img/sunflowerland/123/Chicken.png" },
-  { building: barn, prefix: "barn", icon: "/img/sunflowerland/powerups/baby_cow.webp" },
-  { building: pigpen, prefix: "pigpen", icon: "/img/sunflowerland/123/Pig.png" },
+  {
+    building: henHouse,
+    prefix: "henhouse",
+    icon: "/img/sunflowerland/123/Chicken.png",
+    killTables: buildKillTables(henHouse?.allowedAnimals || ["chicken"]),
+  },
+  {
+    building: barn,
+    prefix: "barn",
+    icon: "/img/sunflowerland/powerups/baby_cow.webp",
+    killTables: buildKillTables(barn?.allowedAnimals || ["cow", "sheep"]),
+  },
+  {
+    building: pigpen,
+    prefix: "pigpen",
+    icon: "/img/sunflowerland/123/Pig.png",
+    killTables: buildKillTables(pigpen?.allowedAnimals || ["pig"]),
+  },
 ]
 ---
 
@@ -932,7 +991,7 @@ const animalBuildingsList = [
 
     <!-- BLOQUES DE ANIMALES (Hen House, Barn, Pigpen) reutilizando CatalogCard -->
     {
-      animalBuildingsList.map(({ building, prefix, icon }) => (
+      animalBuildingsList.map(({ building, prefix, icon, killTables }) => (
         <CatalogCard
           id={prefix}
           title={t(`sfl.constants.building.${building?.id || prefix}`)}
@@ -982,7 +1041,7 @@ const animalBuildingsList = [
                 </div>
 
                 <div class="bg-black/40 border border-white/5 rounded-xl p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 shadow-sm">
-                  <!-- Slot Monedas -->
+                  {/* Slot Monedas */}
                   <div class="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-black/60 border border-white/5 font-mono text-[11px]">
                     <div class="flex items-center gap-1.5 min-w-0">
                       <img
@@ -1009,7 +1068,7 @@ const animalBuildingsList = [
                     </div>
                   </div>
 
-                  <!-- Slots Ingredientes -->
+                  {/* Slots Ingredientes */}
                   {lvl.ingredients.map((ing) => (
                     <div
                       class="animal-ingredient-item flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-black/60 border border-white/5 font-mono text-[11px]"
@@ -1176,6 +1235,91 @@ const animalBuildingsList = [
                   </div>
                 </div>
               ))}
+
+              {/* Recompensas Base por Nivel (1..15) desde bounties.json */}
+              <div class="mt-3 pt-2.5 border-t border-white/10">
+                <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted">
+                    {t("sfl.constants.bounties.baseByLevelTitle")}
+                  </span>
+                  {killTables.length > 1 && (
+                    <div class="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg p-0.5">
+                      {killTables.map((kt, ktIdx) => (
+                        <button
+                          type="button"
+                          class:list={[
+                            `${prefix}-kill-species-btn flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-all cursor-pointer`,
+                            ktIdx === 0
+                              ? "active bg-amber-500/20 text-amber-300 border border-amber-400/40"
+                              : "text-white/50 hover:text-white border border-transparent",
+                          ]}
+                          data-prefix={prefix}
+                          data-species={kt.animalId}
+                        >
+                          <img src={kt.icon} alt={kt.label} class="w-3 h-3 object-contain shrink-0" />
+                          <span>{kt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {killTables.map((kt, ktIdx) => (
+                  <div
+                    class:list={[
+                      `${prefix}-kill-table rounded-xl bg-black/35 border border-white/5 overflow-hidden`,
+                      ktIdx === 0 ? "" : "hidden",
+                    ]}
+                    data-prefix={prefix}
+                    data-species={kt.animalId}
+                  >
+                    <div class="grid grid-cols-4 gap-1 px-2.5 py-1 bg-white/[0.03] border-b border-white/5 text-[9.5px] font-mono uppercase tracking-wider text-terminal-muted">
+                      <span>{t("sfl.constants.bounties.lvl")}</span>
+                      {kt.isPig ? (
+                        <span class="flex items-center justify-end gap-1 text-purple-300/90">
+                          <img src="/img/sunflowerland/pig_bristles.webp" alt="Bristles" class="w-3 h-3 object-contain" />
+                          {t("sfl.constants.bounties.bristles")}
+                        </span>
+                      ) : (
+                        <span class="flex items-center justify-end gap-1 text-emerald-400/90">
+                          <img src="/img/sunflowerland/others/beetle_wing.webp" alt="Tickets" class="w-3 h-3 object-contain [image-rendering:pixelated]" />
+                          {t("sfl.constants.bounties.tickets")}
+                        </span>
+                      )}
+                      <span class="flex items-center justify-end gap-1 text-amber-300/90">
+                        <img src="/img/sunflowerland/123/coins.png" alt="Coins" class="w-3 h-3 object-contain" />
+                        {t("sfl.constants.bounties.coins")}
+                      </span>
+                      <span class="flex items-center justify-end gap-1 text-cyan-300/90">
+                        <img src="/img/sunflowerland/123/Gem.png" alt="Gems" class="w-3 h-3 object-contain" />
+                        {t("sfl.constants.bounties.gems")}
+                      </span>
+                    </div>
+                    <div class="divide-y divide-white/[0.04]">
+                      {kt.rows.map((r) => (
+                        <div class="grid grid-cols-4 gap-1 px-2.5 py-[3px] text-[10.5px] font-mono tabular-nums hover:bg-white/[0.03] transition-colors">
+                          <span class="text-white/60 font-semibold">{r.level}</span>
+                          {kt.isPig ? (
+                            <span class:list={["text-right font-bold", r.bristles > 0 ? "text-purple-300" : "text-white/25"]}>
+                              {r.bristles > 0 ? r.bristles : "—"}
+                            </span>
+                          ) : (
+                            <span class:list={["text-right font-bold", r.tickets !== null ? "text-emerald-400" : "text-white/25"]}>
+                              {r.tickets !== null ? formatSflCompactCount(r.tickets) : "—"}
+                            </span>
+                          )}
+                          <span class:list={["text-right font-bold", r.coins !== null ? "text-amber-300" : "text-white/25"]}>
+                            {r.coins !== null ? formatSflCompactCount(r.coins) : "—"}
+                          </span>
+                          <span class:list={["text-right font-bold", r.gems !== null ? "text-cyan-300" : "text-white/25"]}>
+                            {r.gems !== null ? formatSflCompactCount(r.gems) : "—"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div class="mt-3 pt-2.5 border-t border-white/10 text-[10px] font-mono text-terminal-muted text-center">
@@ -1597,6 +1741,32 @@ const animalBuildingsList = [
     initBuildingLevelSync("henhouse")
     initBuildingLevelSync("barn")
     initBuildingLevelSync("pigpen")
+
+    function initKillTableSpeciesTabs(prefix) {
+      const buttons = document.querySelectorAll(`.${prefix}-kill-species-btn`)
+      const tables = document.querySelectorAll(`.${prefix}-kill-table`)
+      if (!buttons.length || !tables.length) return
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const species = btn.getAttribute("data-species")
+          buttons.forEach((b) => {
+            const active = b === btn
+            b.classList.toggle("active", active)
+            b.classList.toggle("bg-amber-500/20", active)
+            b.classList.toggle("text-amber-300", active)
+            b.classList.toggle("border-amber-400/40", active)
+            b.classList.toggle("text-white/50", !active)
+            b.classList.toggle("border-transparent", !active)
+          })
+          tables.forEach((tbl) => {
+            tbl.classList.toggle("hidden", tbl.getAttribute("data-species") !== species)
+          })
+        })
+      })
+    }
+
+    initKillTableSpeciesTabs("barn")
 
     // --- CÁLCULO DE COSTO PROMEDIO DE CEBOS DEL FISH MARKET (4 ESTACIONES) ---
     function updateFishMarketAverages() {

@@ -12,10 +12,12 @@
 import buildingsDataRaw from "../../content/data/sfl/animals/buildings.json"
 import animalsDataRaw from "../../content/data/sfl/animals/animals.json"
 import consumablesDataRaw from "../../content/data/sfl/animals/consumables.json"
+import killBountiesDataRaw from "../../content/data/sfl/animals/bounties.json"
 import skillsDataRaw from "../../content/data/sfl/skills.json"
 import { getItemPrice, getState, getFlowerPrice, getBettyRatio } from "./market"
 import {
   calculateGemCostUsd,
+  calculateGems,
   getHoneyTreatPrice,
   getSaltLickPrice,
   getTruffleSeasoningPrice,
@@ -28,6 +30,7 @@ import {
   type SflUserGameState,
   type AnimalTreatType,
   type AnimalTreatApplication,
+  type AnimalKillMode,
   type AnimalManualBoosts,
 } from "./state"
 
@@ -210,6 +213,9 @@ export interface ResolvedAnimalModifiers {
     primaryFlatBonus: number
     secondaryMultiplier: number
     secondaryFlatBonus: number
+    bristlesMultiplier: number
+    bristlesFlatBonus: number
+    bountyCoinsMultiplier: number
     sleepSubtractHours: number
     sleepMultiplier: number
     shrineSpeedMultiplier: number
@@ -227,6 +233,9 @@ export interface ResolvedAnimalModifiers {
     primaryFlatBonus: number
     secondaryMultiplier: number
     secondaryFlatBonus: number
+    bristlesMultiplier: number
+    bristlesFlatBonus: number
+    bountyCoinsMultiplier: number
     sleepHoursBase: number
     isFreeFeed: boolean
     freeFeedSource: string | null
@@ -309,6 +318,46 @@ export interface AppliedAnimalTreat {
   endLevel: number
 }
 
+export interface AnimalLevelKillBounty {
+  coins: number | null
+  gems: number | null
+  tickets: number | null
+}
+
+export interface AnimalKillCalculation {
+  mode: AnimalKillMode
+  targetLevel: number
+  coins: {
+    base: number | null
+    effective: number | null
+    multiplier: number
+    flowerValue: number
+    usdValue: number
+  }
+  gems: {
+    available: boolean
+    base: number | null
+    flowerValue: number
+    usdValue: number
+  }
+  tickets: {
+    available: boolean
+    base: number | null
+  }
+  bristles: {
+    available: boolean
+    baseAmount: number
+    effectiveAmount: number
+    unitPriceFlower: number
+    flowerValue: number
+    usdValue: number
+    image: string
+  }
+  activeBountyFlower: number
+  totalRevenueFlower: number
+  totalRevenueUsd: number
+}
+
 export interface AnimalProgressionResult {
   animalId: AnimalId
   name: string
@@ -327,11 +376,15 @@ export interface AnimalProgressionResult {
   treatDurationCycles: number
   appliedTreats: AppliedAnimalTreat[]
   mudLevel: number | null
+  killMode: AnimalKillMode
+  kill: AnimalKillCalculation
   levels: AnimalLevelCalculation[]
   totals: {
     targetLevel: number
     totalCostFlower: number
     totalCostUsd: number
+    dropsRevenueFlower: number
+    killRevenueFlower: number
     totalRevenueFlower: number
     totalRevenueUsd: number
     totalProfitFlower: number
@@ -354,6 +407,7 @@ export interface AnimalCalculationContext {
   treatStartLevel?: number | null
   treatApplications?: AnimalTreatApplication[]
   mudPigLevel?: number | null
+  killMode?: AnimalKillMode
   manualBoosts?: AnimalManualBoosts | null
   customUnitPriceResolver?: (name: string) => number
   precomputedBaseProgression?: AnimalProgressionResult
@@ -425,6 +479,181 @@ export const SALT_LICK_YIELD_MULTIPLIER = 1.05
 export const HONEY_TREAT_FEED_MULTIPLIER = 0.75
 export const TRUFFLE_SEASONING_SLEEP_MULTIPLIER = 0.5
 export const PIG_ONESIE_XP_MULTIPLIER = 1.05
+
+/** Pig Bristles base pagados al retirar/canjear un Cerdo según su nivel objetivo */
+export const PIG_BRISTLES_PER_LEVEL: Record<number, number> = {
+  0: 0,
+  1: 0,
+  2: 0,
+  3: 1,
+  4: 1,
+  5: 2,
+  6: 3,
+  7: 3,
+  8: 4,
+  9: 5,
+  10: 6,
+  11: 6,
+  12: 7,
+  13: 8,
+  14: 9,
+  15: 12,
+}
+
+/**
+ * Formatea cifras grandes estilo Sunflower Land (`formatNumber.ts`):
+ * ej. `9500 -> "9.5k"`, `9900 -> "9.9k"`, `14850 -> "14.8k"`, `950 -> "950"`.
+ */
+export function formatSflCompactCount(value: number): string {
+  if (!Number.isFinite(value)) return "0"
+  const sign = value < 0 ? "-" : ""
+  const abs = Math.abs(value)
+  if (abs < 0.01) return "0"
+  if (abs < 1000) {
+    if (Number.isInteger(abs)) return `${sign}${abs}`
+    return `${sign}${Number((Math.floor(abs * 100 + 1e-9) / 100).toString())}`
+  }
+  const units = ["k", "m", "b", "t"]
+  const tier = Math.min(units.length - 1, Math.floor(Math.log10(abs) / 3) - 1)
+  const divisor = 1000 ** (tier + 1)
+  const scaled = abs / divisor
+  const decimals = scaled < 100 ? 1 : 0
+  const factor = 10 ** decimals
+  const floored = Math.floor(scaled * factor + 1e-9) / factor
+  return `${sign}${floored}${units[tier]}`
+}
+
+/**
+ * Devuelve la tabla base de bounties por nivel (`1..15`) para una especie
+ * desde `src/content/data/sfl/animals/bounties.json` (`null` = pendiente por confirmar).
+ */
+export function getAnimalKillBountiesTable(
+  animalId: AnimalId,
+): Record<number, AnimalLevelKillBounty> {
+  const rawAnimalBounties =
+    ((killBountiesDataRaw as Record<string, Record<string, Partial<AnimalLevelKillBounty>>>)[
+      animalId
+    ] as Record<string, Partial<AnimalLevelKillBounty>> | undefined) || {}
+
+  const table: Record<number, AnimalLevelKillBounty> = {}
+  for (let lvl = 1; lvl <= 15; lvl++) {
+    const entry = rawAnimalBounties[String(lvl)]
+    table[lvl] = {
+      coins: typeof entry?.coins === "number" ? entry.coins : null,
+      gems: typeof entry?.gems === "number" ? entry.gems : null,
+      tickets:
+        animalId === "pig" ? null : typeof entry?.tickets === "number" ? entry.tickets : null,
+    }
+  }
+  return table
+}
+
+/** Obtiene la recompensa base oficial de Kill/Bounty para una especie y nivel (`1..15`). */
+export function getBaseAnimalKillBounty(animalId: AnimalId, level: number): AnimalLevelKillBounty {
+  const clamped = Math.max(1, Math.min(15, Math.round(level)))
+  return (
+    getAnimalKillBountiesTable(animalId)[clamped] || {
+      coins: null,
+      gems: null,
+      tickets: null,
+    }
+  )
+}
+
+function computePigBristlesReward(
+  animalId: AnimalId,
+  level: number,
+  eff: Pick<ResolvedAnimalModifiers["effective"], "bristlesMultiplier" | "bristlesFlatBonus">,
+  hasSaltLickAtTarget: boolean,
+  resolveUnitPrice: (name: string) => number,
+  flowerUsd: number,
+) {
+  const available = animalId === "pig"
+  const baseAmount = available ? PIG_BRISTLES_PER_LEVEL[level] || 0 : 0
+  const mult = eff.bristlesMultiplier * (hasSaltLickAtTarget ? SALT_LICK_YIELD_MULTIPLIER : 1)
+  const effectiveAmount =
+    available && baseAmount > 0
+      ? Math.max(0, roundExact(baseAmount * mult + eff.bristlesFlatBonus, 2))
+      : 0
+  const unitPriceFlower = available ? resolveUnitPrice("Pig Bristles") : 0
+  const flowerValue = effectiveAmount * unitPriceFlower
+  return {
+    available,
+    baseAmount,
+    effectiveAmount,
+    unitPriceFlower,
+    flowerValue,
+    usdValue: flowerValue * flowerUsd,
+    image: "/img/sunflowerland/pig_bristles.webp",
+  }
+}
+
+function computeAnimalKillSummary(
+  animalId: AnimalId,
+  targetLevel: number,
+  requestedMode: AnimalKillMode,
+  eff: ResolvedAnimalModifiers["effective"],
+  hasSaltLickAtTarget: boolean,
+  bettyRatio: number,
+  flowerUsd: number,
+  resolveUnitPrice: (name: string) => number,
+): AnimalKillCalculation {
+  const mode: AnimalKillMode =
+    animalId === "pig" && requestedMode === "tickets" ? "coins" : requestedMode
+  const baseBounty = getBaseAnimalKillBounty(animalId, targetLevel)
+
+  const coinsBase = baseBounty.coins
+  const coinsEffective =
+    coinsBase !== null ? roundExact(coinsBase * eff.bountyCoinsMultiplier, 2) : null
+  const coinsFlowerValue =
+    coinsEffective !== null && bettyRatio > 0 ? coinsEffective / bettyRatio : 0
+
+  const gemsBase = baseBounty.gems
+  const gemsFlowerValue =
+    gemsBase !== null && gemsBase > 0 ? calculateGems(gemsBase, null, flowerUsd).totalFlower : 0
+
+  const ticketsAvailable = animalId !== "pig"
+  const ticketsBase = ticketsAvailable ? baseBounty.tickets : null
+
+  const bristles = computePigBristlesReward(
+    animalId,
+    targetLevel,
+    eff,
+    hasSaltLickAtTarget,
+    resolveUnitPrice,
+    flowerUsd,
+  )
+
+  const activeBountyFlower =
+    mode === "coins" ? coinsFlowerValue : mode === "gems" ? gemsFlowerValue : 0
+  const totalRevenueFlower = activeBountyFlower + bristles.flowerValue
+
+  return {
+    mode,
+    targetLevel,
+    coins: {
+      base: coinsBase,
+      effective: coinsEffective,
+      multiplier: eff.bountyCoinsMultiplier,
+      flowerValue: coinsFlowerValue,
+      usdValue: coinsFlowerValue * flowerUsd,
+    },
+    gems: {
+      available: true,
+      base: gemsBase,
+      flowerValue: gemsFlowerValue,
+      usdValue: gemsFlowerValue * flowerUsd,
+    },
+    tickets: {
+      available: ticketsAvailable,
+      base: ticketsBase,
+    },
+    bristles,
+    activeBountyFlower,
+    totalRevenueFlower,
+    totalRevenueUsd: totalRevenueFlower * flowerUsd,
+  }
+}
 
 /** Ciclos cubiertos por un treat según su tipo y el multiplicador de Vibraphone */
 export function getTreatDurationCycles(
@@ -884,16 +1113,21 @@ export function resolveAnimalModifiers(
   let primaryFlatBonus = 0
   let secondaryMultiplier = 1
   let secondaryFlatBonus = 0
+  let bristlesMultiplier = 1
+  let bristlesFlatBonus = 0
+  let bountyCoinsMultiplier = 1
 
-  // Bonos universales de producción animal
+  // Bonos universales de producción animal (y Pig Bristles al retirar cerdo)
   if (hasActiveBuff(state, "Cattlegrim", "164")) {
     primaryFlatBonus += 0.25
-    if (!isPig) secondaryFlatBonus += 0.25
+    if (isPig) bristlesFlatBonus += 0.25
+    else secondaryFlatBonus += 0.25
     activeBoosts.push({ name: "Cattlegrim", value: "+0.25", source: "wearable" })
   }
   if (hasActiveBuff(state, "Barn Manager", "9030")) {
     primaryFlatBonus += 0.1
-    if (!isPig) secondaryFlatBonus += 0.1
+    if (isPig) bristlesFlatBonus += 0.1
+    else secondaryFlatBonus += 0.1
     activeBoosts.push({ name: "Barn Manager", value: "+0.1", source: "other" })
   }
 
@@ -1055,6 +1289,24 @@ export function resolveAnimalModifiers(
       primaryMultiplier *= val
       activeBoosts.push({ name: "Truffle Yield", value: `x${val}`, source: "skill" })
     }
+    const bristleRank = getSkillRankFromState(state, "Bristle Payout")
+    if (bristleRank > 0) {
+      const val = getSkillRankValues("Bristle Payout")[bristleRank - 1] ?? 1.1
+      bristlesMultiplier *= val
+      activeBoosts.push({ name: "Bristle Payout", value: `x${val} Bristles`, source: "skill" })
+    }
+  }
+
+  // 5. Recompensas de Bounties / Kill (Bountiful Bounties aplica exclusivamente a Coins)
+  const bountyCoinsRank = getSkillRankFromState(state, "Bountiful Bounties")
+  if (bountyCoinsRank > 0) {
+    const pct = getSkillRankValues("Bountiful Bounties")[bountyCoinsRank - 1] ?? 0.5
+    bountyCoinsMultiplier = roundExact(1 + pct, 4)
+    activeBoosts.push({
+      name: "Bountiful Bounties",
+      value: `+${Math.round(pct * 100)}% Coins`,
+      source: "skill",
+    })
   }
 
   // Vibraphone (2x cosechas por treat / Mud)
@@ -1078,6 +1330,9 @@ export function resolveAnimalModifiers(
     primaryFlatBonus: roundExact(primaryFlatBonus, 2),
     secondaryMultiplier: roundExact(secondaryMultiplier, 4),
     secondaryFlatBonus: roundExact(secondaryFlatBonus, 2),
+    bristlesMultiplier: roundExact(bristlesMultiplier, 4),
+    bristlesFlatBonus: roundExact(bristlesFlatBonus, 2),
+    bountyCoinsMultiplier,
     sleepSubtractHours,
     sleepMultiplier: roundExact(sleepMultiplier, 4),
     shrineSpeedMultiplier,
@@ -1119,6 +1374,9 @@ export function resolveAnimalModifiers(
       secondaryFlatBonus: hasOverrides.secondaryDrop
         ? Number(manualBoosts!.secondaryDrop)
         : auto.secondaryFlatBonus,
+      bristlesMultiplier: auto.bristlesMultiplier,
+      bristlesFlatBonus: auto.bristlesFlatBonus,
+      bountyCoinsMultiplier: auto.bountyCoinsMultiplier,
       sleepHoursBase,
       isFreeFeed: hasOverrides.food ? Number(manualBoosts!.food) === 0 : auto.isFreeFeed,
       freeFeedSource: hasOverrides.food ? null : auto.freeFeedSource,
@@ -1568,6 +1826,12 @@ function computeLevelDropsAndRevenue(
   marketPrices: Record<string, number>,
   customUnitPriceResolver?: (name: string) => number,
 ): { resources: CalculatedDropItem[]; revenueFlower: number } {
+  const resolveUnitPrice = (name: string) =>
+    (customUnitPriceResolver ? customUnitPriceResolver(name) : 0) ||
+    marketPrices[name] ||
+    getItemPrice(name) ||
+    0
+
   const baseDrops = getDropsForAnimalLevel(animalId, toLvl)
   let revenueFlower = 0
   const resources: CalculatedDropItem[] = baseDrops.map((res) => {
@@ -1576,11 +1840,7 @@ function computeLevelDropsAndRevenue(
       (hasSaltLick ? SALT_LICK_YIELD_MULTIPLIER : 1)
     const flat = res.isPrimary ? eff.primaryFlatBonus : eff.secondaryFlatBonus
     const amount = Math.max(0, roundExact(res.amount * mult + flat, 2))
-    const unitPrice =
-      (customUnitPriceResolver ? customUnitPriceResolver(res.name) : 0) ||
-      marketPrices[res.name] ||
-      getItemPrice(res.name) ||
-      0
+    const unitPrice = resolveUnitPrice(res.name)
 
     revenueFlower += amount * unitPrice
     return {
@@ -1593,6 +1853,7 @@ function computeLevelDropsAndRevenue(
       isSecondary: res.isSecondary,
     }
   })
+
   return { resources, revenueFlower }
 }
 
@@ -2090,6 +2351,28 @@ export function calculateAnimalProgression(
     }
   })
 
+  const targetStep = levels[targetLevel - 1]
+  const resolveUnitPrice = (name: string) =>
+    (ctx.customUnitPriceResolver ? ctx.customUnitPriceResolver(name) : 0) ||
+    marketPrices[name] ||
+    getItemPrice(name) ||
+    0
+  const kill = computeAnimalKillSummary(
+    animalId,
+    targetLevel,
+    ctx.killMode || "coins",
+    eff,
+    Boolean(targetStep?.treatApplied === "salt_lick"),
+    bettyRatio,
+    flowerUsd,
+    resolveUnitPrice,
+  )
+
+  const dropsRevenueFlower = totalRevenueFlower
+  const killRevenueFlower = kill.totalRevenueFlower
+  totalRevenueFlower += killRevenueFlower
+  totalProfitFlower += killRevenueFlower
+
   const totalCostUsd = totalCostFlower * flowerUsd
   const totalRevenueUsd = totalRevenueFlower * flowerUsd
   const totalProfitUsd = totalProfitFlower * flowerUsd
@@ -2113,11 +2396,15 @@ export function calculateAnimalProgression(
     treatDurationCycles,
     appliedTreats,
     mudLevel,
+    killMode: kill.mode,
+    kill,
     levels,
     totals: {
       targetLevel,
       totalCostFlower,
       totalCostUsd,
+      dropsRevenueFlower,
+      killRevenueFlower,
       totalRevenueFlower,
       totalRevenueUsd,
       totalProfitFlower,
@@ -2239,6 +2526,12 @@ export function solveOptimalCarePlan(
       }),
     )
 
+  const resolveUnitPrice = (name: string) =>
+    (ctx.customUnitPriceResolver ? ctx.customUnitPriceResolver(name) : 0) ||
+    marketPrices[name] ||
+    getItemPrice(name) ||
+    0
+
   // Reutilizar niveles base ya computados sin re-llamar resolveCost ni getFoodOptionsForLevel
   const rawSteps = baseProg.levels.slice(0, targetLevel).map((lvl) => {
     const { revenueFlower: saltRev } = computeLevelDropsAndRevenue(
@@ -2249,6 +2542,13 @@ export function solveOptimalCarePlan(
       marketPrices,
       ctx.customUnitPriceResolver,
     )
+    const bristlesSaltGain =
+      animalId === "pig" && lvl.toLevel === targetLevel
+        ? computePigBristlesReward(animalId, targetLevel, eff, true, resolveUnitPrice, flowerUsd)
+            .flowerValue -
+          computePigBristlesReward(animalId, targetLevel, eff, false, resolveUnitPrice, flowerUsd)
+            .flowerValue
+        : 0
 
     const rawNormal = filterForced(lvl.options, lvl.toLevel)
     const optsNormal = pruneDominatedFood(rawNormal)
@@ -2265,7 +2565,7 @@ export function solveOptimalCarePlan(
       isInstant: lvl.isInstant,
       sleepBase: lvl.isInstant ? 0 : eff.sleepHoursBase,
       baseRev: lvl.revenueFlower,
-      saltGain: saltRev - lvl.revenueFlower,
+      saltGain: saltRev - lvl.revenueFlower + bristlesSaltGain,
       baseLevelCost: lvl.food.costFlower,
       optsNormal,
       optsHoney,
@@ -2340,7 +2640,9 @@ export function solveOptimalCarePlan(
     return pruneCareFrontier(nextList)
   }
 
-  const runDpForMud = (mudLevelCandidate: number | null): CareDpState & { mudLevel: number | null } => {
+  const runDpForMud = (
+    mudLevelCandidate: number | null,
+  ): CareDpState & { mudLevel: number | null } => {
     const layers: CareDpState[][] = Array.from({ length: targetLevel + 1 }, () => [])
     layers[0] = [
       {
@@ -2677,12 +2979,16 @@ export function calculateXpNeeded(
 export const SflAnimals = {
   ORDERED_ANIMAL_IDS,
   REQUIRED_FOOD_QTY,
+  PIG_BRISTLES_PER_LEVEL,
   LOVE_ITEM_XP,
   LOVE_REQUESTS,
   BEETLES_LIST,
   ANIMAL_BUILDINGS,
   ANIMALS,
   ANIMAL_CONSUMABLES,
+  formatSflCompactCount,
+  getAnimalKillBountiesTable,
+  getBaseAnimalKillBounty,
   getAnimalBuildings,
   getAnimalBuilding,
   getAnimals,

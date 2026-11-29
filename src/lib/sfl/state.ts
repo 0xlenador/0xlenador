@@ -26,6 +26,8 @@ export interface AnimalManualBoosts {
 
 export type AnimalTreatType = "honey_treat" | "salt_lick" | "truffle_seasoning"
 
+export type AnimalKillMode = "coins" | "gems" | "tickets"
+
 export interface AnimalTreatApplication {
   type: AnimalTreatType
   startLevel: number
@@ -44,6 +46,8 @@ export interface AnimalUserConfig {
   truffleSeasoningLevels?: Record<string, number | null>
   /** Nivel único (1..15) donde se aplica Mud al Cerdo (+25% XP, sin Vibraphone, acumulable con treats) */
   mudPigLevel?: number | null
+  /** Método activo de retiro/kill por especie (coins por defecto; pig no usa tickets) */
+  killModes?: Record<string, AnimalKillMode>
   /** Modo de visualización de la caja de Profit en la tarjeta (total acumulado o promedio por nivel) */
   profitDisplayMode?: "total" | "avg"
   vibraphoneActive?: boolean

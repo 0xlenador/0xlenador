@@ -8,7 +8,7 @@
 // - Total acumulado de Profit hasta Nivel Objetivo
 // ============================================================
 import { getLangFromUrl, useTranslations } from "../../../i18n/utils"
-import type { AnimalProgressionResult } from "../../../lib/sfl/animals"
+import { formatSflCompactCount, type AnimalProgressionResult } from "../../../lib/sfl/animals"
 
 interface Props {
   animal: AnimalProgressionResult
@@ -54,6 +54,36 @@ const secondaryDrop =
   (animal.animalId === "chicken"
     ? { name: "Feather", image: "/img/sunflowerland/Feather.png" }
     : undefined)
+
+const kill = animal.kill
+const coinsValStr =
+  kill.coins.effective !== null ? formatSflCompactCount(kill.coins.effective) : "—"
+const gemsValStr = kill.gems.base !== null ? formatSflCompactCount(kill.gems.base) : "—"
+const ticketsValStr = kill.tickets.base !== null ? formatSflCompactCount(kill.tickets.base) : "—"
+const killCoinsTitle =
+  kill.coins.effective !== null
+    ? t("sfl.animals.card.killCoinsTooltip")
+        .replace("{lvl}", String(animal.targetLevel))
+        .replace("{amt}", coinsValStr)
+        .replace("{flower}", kill.coins.flowerValue.toFixed(4))
+    : t("sfl.animals.card.killMissingData").replace("{lvl}", String(animal.targetLevel))
+const killGemsTitle =
+  kill.gems.base !== null
+    ? t("sfl.animals.card.killGemsTooltip")
+        .replace("{lvl}", String(animal.targetLevel))
+        .replace("{amt}", String(kill.gems.base))
+        .replace("{flower}", kill.gems.flowerValue.toFixed(4))
+    : t("sfl.animals.card.killMissingData").replace("{lvl}", String(animal.targetLevel))
+const killTicketsTitle =
+  kill.tickets.base !== null
+    ? t("sfl.animals.card.killTicketsTooltip")
+        .replace("{lvl}", String(animal.targetLevel))
+        .replace("{amt}", String(kill.tickets.base))
+    : t("sfl.animals.card.killMissingData").replace("{lvl}", String(animal.targetLevel))
+const killBristlesTitle = t("sfl.animals.card.killBristlesTooltip")
+  .replace("{lvl}", String(animal.targetLevel))
+  .replace("{amt}", String(kill.bristles.effectiveAmount))
+  .replace("{flower}", kill.bristles.flowerValue.toFixed(4))
 ---
 
 <div
@@ -130,9 +160,9 @@ const secondaryDrop =
     <div
       class="flex-1 w-full min-w-0 flex flex-col justify-between gap-2.5 xl:self-stretch border-t xl:border-t-0 pt-2.5 xl:pt-0 border-white/5"
     >
-      <!-- Banda 1: Barra unificada de Modificadores (Alimento | Afecto | Drops) -->
+      <!-- Banda 1: Barra unificada de Modificadores (Alimento | Afecto | Drops | Kill) -->
       <div
-        class="w-full bg-black/35 border border-white/10 rounded-xl px-2.5 sm:px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-center sm:justify-between gap-x-3 gap-y-1.5"
+        class="w-full bg-black/35 border border-white/10 rounded-xl px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-center sm:justify-between gap-x-2.5 gap-y-1.5"
       >
         <!-- Grupo 1: Feeding -->
         <div class="flex items-center gap-1.5 flex-wrap justify-center">
@@ -166,8 +196,10 @@ const secondaryDrop =
                 class="animal-boost-reset-btn hidden ml-0.5 text-[10px] font-mono text-amber-300/80 hover:text-white px-0.5 cursor-pointer"
                 data-animal={animal.animalId}
                 data-boost-type="food"
-                title={t("sfl.animals.card.resetAutoTooltip")}>↺</button
+                title={t("sfl.animals.card.resetAutoTooltip")}
               >
+                ↺
+              </button>
             </div>
           </div>
 
@@ -196,8 +228,10 @@ const secondaryDrop =
                 class="animal-boost-reset-btn hidden ml-0.5 text-[10px] font-mono text-amber-300/80 hover:text-white px-0.5 cursor-pointer"
                 data-animal={animal.animalId}
                 data-boost-type="foodXp"
-                title={t("sfl.animals.card.resetAutoTooltip")}>↺</button
+                title={t("sfl.animals.card.resetAutoTooltip")}
               >
+                ↺
+              </button>
             </div>
           </div>
         </div>
@@ -341,6 +375,126 @@ const secondaryDrop =
                   </div>
                 </div>
               </>
+            )
+          }
+        </div>
+
+        <div class="hidden xl:block w-px h-4 bg-white/10 shrink-0"></div>
+
+        <!-- Grupo 4: Kill (Retiro / Bounty al alcanzar Nivel Objetivo) -->
+        <div class="flex items-center gap-1.5 flex-wrap justify-center shrink-0">
+          <span
+            class="text-[9px] font-mono uppercase tracking-wider text-emerald-400/80 font-bold select-none"
+          >
+            {t("sfl.animals.card.groupKill")}
+          </span>
+          <div class="w-px h-3 bg-white/10"></div>
+
+          {
+            kill.bristles.available && (
+              <>
+                <div
+                  class="kill-bristles-badge flex items-center gap-1 bg-purple-500/15 border border-purple-400/40 rounded-md px-1.5 py-0.5 select-none"
+                  data-animal={animal.animalId}
+                  title={killBristlesTitle}
+                >
+                  <img
+                    src="/img/sunflowerland/pig_bristles.webp"
+                    alt="Pig Bristles"
+                    class="w-3.5 h-3.5 object-contain shrink-0"
+                  />
+                  <span
+                    class:list={[
+                      "kill-bristles-val text-[11px] font-mono font-bold tabular-nums",
+                      kill.bristles.effectiveAmount > 0 ? "text-purple-200" : "text-white/30",
+                    ]}
+                  >
+                    {kill.bristles.effectiveAmount > 0 ? kill.bristles.effectiveAmount : "—"}
+                  </span>
+                </div>
+                <div class="w-px h-2.5 bg-white/10" />
+              </>
+            )
+          }
+
+          <button
+            type="button"
+            class:list={[
+              "kill-mode-btn flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-mono font-bold transition-all cursor-pointer tabular-nums",
+              kill.mode === "coins"
+                ? "active bg-amber-500/15 border-amber-400/55 text-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.18)]"
+                : "bg-black/50 border-white/10 text-white/50 hover:text-white hover:border-white/25",
+            ]}
+            data-animal={animal.animalId}
+            data-kill-mode="coins"
+            aria-pressed={kill.mode === "coins" ? "true" : "false"}
+            title={killCoinsTitle}
+          >
+            <img
+              src="/img/sunflowerland/123/coins.png"
+              alt="Coins"
+              class="w-3.5 h-3.5 object-contain shrink-0"
+            />
+            <span class:list={["kill-mode-val", kill.coins.effective === null && "opacity-45"]}>
+              {coinsValStr}
+            </span>
+            <span
+              class:list={[
+                "kill-coins-boost-bolt text-[9px] leading-none",
+                !(kill.coins.effective !== null && kill.coins.multiplier > 1) && "hidden",
+              ]}
+            >
+              ⚡
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class:list={[
+              "kill-mode-btn flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-mono font-bold transition-all cursor-pointer tabular-nums",
+              kill.mode === "gems"
+                ? "active bg-cyan-500/15 border-cyan-400/55 text-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.18)]"
+                : "bg-black/50 border-white/10 text-white/50 hover:text-white hover:border-white/25",
+            ]}
+            data-animal={animal.animalId}
+            data-kill-mode="gems"
+            aria-pressed={kill.mode === "gems" ? "true" : "false"}
+            title={killGemsTitle}
+          >
+            <img
+              src="/img/sunflowerland/123/Gem.png"
+              alt="Gems"
+              class="w-3.5 h-3.5 object-contain shrink-0"
+            />
+            <span class:list={["kill-mode-val", kill.gems.base === null && "opacity-45"]}>
+              {gemsValStr}
+            </span>
+          </button>
+
+          {
+            kill.tickets.available && (
+              <button
+                type="button"
+                class:list={[
+                  "kill-mode-btn flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-mono font-bold transition-all cursor-pointer tabular-nums",
+                  kill.mode === "tickets"
+                    ? "active bg-emerald-500/15 border-emerald-400/55 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.18)]"
+                    : "bg-black/50 border-white/10 text-white/50 hover:text-white hover:border-white/25",
+                ]}
+                data-animal={animal.animalId}
+                data-kill-mode="tickets"
+                aria-pressed={kill.mode === "tickets" ? "true" : "false"}
+                title={killTicketsTitle}
+              >
+                <img
+                  src="/img/sunflowerland/others/beetle_wing.webp"
+                  alt="Tickets"
+                  class="w-3.5 h-3.5 object-contain shrink-0 [image-rendering:pixelated]"
+                />
+                <span class:list={["kill-mode-val", kill.tickets.base === null && "opacity-45"]}>
+                  {ticketsValStr}
+                </span>
+              </button>
             )
           }
         </div>

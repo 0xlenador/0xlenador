@@ -13,6 +13,7 @@ import {
   solveOptimalCarePlan,
   getTreatDurationCycles,
   getTreatUnitPrices,
+  formatSflCompactCount,
   type AnimalId,
   type AnimalProgressionResult,
   type AppliedAnimalTreat,
@@ -22,6 +23,7 @@ import {
   SflUserState,
   type AnimalTreatApplication,
   type AnimalTreatType,
+  type AnimalKillMode,
   type AnimalUserConfig,
 } from "./state"
 import * as SflMarket from "./market"
@@ -67,6 +69,11 @@ interface AnimalsBootPayload {
     treatClickToRemove: string
     treatOverlapBlocked: string
     treatActiveTag: string
+    killCoinsTooltip: string
+    killGemsTooltip: string
+    killTicketsTooltip: string
+    killBristlesTooltip: string
+    killMissingData: string
   }
 }
 
@@ -78,6 +85,7 @@ const ALL_MARKET_NAMES_EXTRA = [
   "Milk",
   "Leather",
   "Truffle",
+  "Pig Bristles",
   "Corn",
   "Wheat",
   "Barley",
@@ -169,6 +177,7 @@ export function initAnimalsView(): void {
       treatSchedules,
       mudPigLevel:
         typeof prefs.animalConfig?.mudPigLevel === "number" ? prefs.animalConfig.mudPigLevel : null,
+      killModes: { ...(prefs.animalConfig?.killModes || {}) },
       profitDisplayMode: prefs.animalConfig?.profitDisplayMode === "avg" ? "avg" : "total",
       manualBoosts: JSON.parse(JSON.stringify(prefs.animalConfig?.manualBoosts || {})),
     }
@@ -404,6 +413,120 @@ export function initAnimalsView(): void {
 
   const formatTreatRange = (app: AppliedAnimalTreat): string =>
     app.endLevel > app.startLevel ? `${app.startLevel}-${app.endLevel}` : `${app.startLevel}`
+
+  const KILL_MODE_ACTIVE_CLASSES: Record<AnimalKillMode, string[]> = {
+    coins: [
+      "bg-amber-500/15",
+      "border-amber-400/55",
+      "text-amber-300",
+      "shadow-[0_0_8px_rgba(251,191,36,0.18)]",
+    ],
+    gems: [
+      "bg-cyan-500/15",
+      "border-cyan-400/55",
+      "text-cyan-300",
+      "shadow-[0_0_8px_rgba(34,211,238,0.18)]",
+    ],
+    tickets: [
+      "bg-emerald-500/15",
+      "border-emerald-400/55",
+      "text-emerald-300",
+      "shadow-[0_0_8px_rgba(16,185,129,0.18)]",
+    ],
+  }
+  const KILL_MODE_INACTIVE_CLASSES = [
+    "bg-black/50",
+    "border-white/10",
+    "text-white/50",
+    "hover:text-white",
+    "hover:border-white/25",
+  ]
+
+  const updateKillControlsUI = (prog: AnimalProgressionResult) => {
+    const animalId = prog.animalId
+    const kill = prog.kill
+
+    const bristlesBadge = document.querySelector<HTMLElement>(
+      `.kill-bristles-badge[data-animal="${animalId}"]`,
+    )
+    if (bristlesBadge && kill.bristles.available) {
+      const bristlesValEl = bristlesBadge.querySelector<HTMLElement>(".kill-bristles-val")
+      const effAmt = kill.bristles.effectiveAmount
+      if (bristlesValEl) {
+        bristlesValEl.textContent = effAmt > 0 ? String(effAmt) : "—"
+        bristlesValEl.classList.toggle("text-purple-200", effAmt > 0)
+        bristlesValEl.classList.toggle("text-white/30", effAmt <= 0)
+      }
+      bristlesBadge.title = boot.labels.killBristlesTooltip
+        .replace("{lvl}", String(prog.targetLevel))
+        .replace("{amt}", String(effAmt))
+        .replace("{flower}", kill.bristles.flowerValue.toFixed(4))
+    }
+
+    document
+      .querySelectorAll<HTMLButtonElement>(`.kill-mode-btn[data-animal="${animalId}"]`)
+      .forEach((btn) => {
+        const mode = (btn.dataset.killMode || "coins") as AnimalKillMode
+        const isActive = kill.mode === mode
+        btn.classList.toggle("active", isActive)
+        btn.setAttribute("aria-pressed", isActive ? "true" : "false")
+
+        Object.values(KILL_MODE_ACTIVE_CLASSES).forEach((clsList) =>
+          btn.classList.remove(...clsList),
+        )
+        btn.classList.remove(...KILL_MODE_INACTIVE_CLASSES)
+        if (isActive) {
+          btn.classList.add(...KILL_MODE_ACTIVE_CLASSES[mode])
+        } else {
+          btn.classList.add(...KILL_MODE_INACTIVE_CLASSES)
+        }
+
+        const valEl = btn.querySelector<HTMLElement>(".kill-mode-val")
+        const boltEl = btn.querySelector<HTMLElement>(".kill-coins-boost-bolt")
+        let hasData = false
+
+        if (mode === "coins") {
+          hasData = kill.coins.effective !== null
+          if (valEl) {
+            valEl.textContent = hasData ? formatSflCompactCount(kill.coins.effective!) : "—"
+          }
+          if (boltEl) {
+            boltEl.classList.toggle("hidden", !(hasData && kill.coins.multiplier > 1))
+          }
+          btn.title = hasData
+            ? boot.labels.killCoinsTooltip
+                .replace("{lvl}", String(prog.targetLevel))
+                .replace("{amt}", formatSflCompactCount(kill.coins.effective!))
+                .replace("{flower}", kill.coins.flowerValue.toFixed(4))
+            : boot.labels.killMissingData.replace("{lvl}", String(prog.targetLevel))
+        } else if (mode === "gems") {
+          hasData = kill.gems.base !== null
+          if (valEl) {
+            valEl.textContent = hasData ? formatSflCompactCount(kill.gems.base!) : "—"
+          }
+          btn.title = hasData
+            ? boot.labels.killGemsTooltip
+                .replace("{lvl}", String(prog.targetLevel))
+                .replace("{amt}", String(kill.gems.base))
+                .replace("{flower}", kill.gems.flowerValue.toFixed(4))
+            : boot.labels.killMissingData.replace("{lvl}", String(prog.targetLevel))
+        } else {
+          hasData = kill.tickets.base !== null
+          if (valEl) {
+            valEl.textContent = hasData ? formatSflCompactCount(kill.tickets.base!) : "—"
+          }
+          btn.title = hasData
+            ? boot.labels.killTicketsTooltip
+                .replace("{lvl}", String(prog.targetLevel))
+                .replace("{amt}", String(kill.tickets.base))
+            : boot.labels.killMissingData.replace("{lvl}", String(prog.targetLevel))
+        }
+
+        if (valEl) {
+          valEl.classList.toggle("opacity-45", !hasData)
+        }
+      })
+  }
 
   const updateTreatControlsUI = (prog: AnimalProgressionResult) => {
     const animalId = prog.animalId
@@ -719,6 +842,9 @@ export function initAnimalsView(): void {
     })
     const treat = animalConfig.treatMode?.[animalId]
     const treatApplications = animalConfig.treatSchedules?.[animalId] || []
+    const rawKillMode = (animalConfig.killModes?.[animalId] || "coins") as AnimalKillMode
+    const killMode: AnimalKillMode =
+      animalId === "pig" && rawKillMode === "tickets" ? "coins" : rawKillMode
     const prog = calculateAnimalProgression(animalId, {
       marketPrices: snap.marketPrices,
       flowerPriceUsd: snap.flowerUsd,
@@ -729,6 +855,7 @@ export function initAnimalsView(): void {
       treatType: treat?.type || "honey_treat",
       treatApplications,
       mudPigLevel: animalId === "pig" ? (animalConfig.mudPigLevel ?? null) : null,
+      killMode,
       manualBoosts: animalConfig.manualBoosts?.[animalId] || null,
     })
 
@@ -894,14 +1021,15 @@ export function initAnimalsView(): void {
 
         row.querySelectorAll<HTMLElement>(".row-resources-wrap").forEach((wrap) => {
           wrap.innerHTML = lvl.resources
-            .map(
-              (r) => `
-              <div class="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/5">
+            .map((r) => {
+              const titleText = `${r.name} · ${(r.amount * r.unitPrice).toFixed(4)} $FLOWER`
+              return `
+              <div class="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/5" title="${escapeHtml(titleText)}">
                 <img src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" class="w-3.5 h-3.5 object-contain" />
                 <span class="text-[11px] font-mono font-bold text-white">${r.amount}x</span>
               </div>
-            `,
-            )
+            `
+            })
             .join("")
         })
 
@@ -996,6 +1124,7 @@ export function initAnimalsView(): void {
     }
 
     updateTreatControlsUI(prog)
+    updateKillControlsUI(prog)
 
     // Botón "Alimento óptimo" si el usuario cambió comida manualmente
     const customFoodCount = Object.keys(selectedFoods).length
@@ -1045,6 +1174,7 @@ export function initAnimalsView(): void {
       userState,
       targetLevel: animalConfig.targetLevels?.[animalId] || 15,
       selectedFoods,
+      killMode,
       manualBoosts: animalConfig.manualBoosts?.[animalId] || null,
       precomputedBaseProgression: hasCustomCare ? undefined : prog,
     })
@@ -1336,6 +1466,21 @@ export function initAnimalsView(): void {
         }
         treatPickerActive[animalId] = false
 
+        saveConfig()
+        recalculateAnimal(animalId)
+        renderDashboard()
+        return
+      }
+
+      const killModeBtn = target.closest<HTMLElement>(".kill-mode-btn")
+      if (killModeBtn) {
+        e.stopPropagation()
+        const animalId = killModeBtn.dataset.animal as AnimalId | undefined
+        const mode = killModeBtn.dataset.killMode as AnimalKillMode | undefined
+        if (!animalId || !mode) return
+        if (animalId === "pig" && mode === "tickets") return
+        if (!animalConfig.killModes) animalConfig.killModes = {}
+        animalConfig.killModes[animalId] = mode
         saveConfig()
         recalculateAnimal(animalId)
         renderDashboard()
