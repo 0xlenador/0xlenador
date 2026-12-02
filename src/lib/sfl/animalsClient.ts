@@ -7,8 +7,10 @@
 
 import {
   ORDERED_ANIMAL_IDS,
+  ANIMAL_MAX_QUANTITIES,
   ANIMAL_CONSUMABLES,
   BEETLES_LIST,
+  clampAnimalQuantity,
   calculateAnimalProgression,
   solveOptimalCarePlan,
   getTreatDurationCycles,
@@ -169,6 +171,12 @@ export function initAnimalsView(): void {
       }
     })
 
+    const rawQuantities = prefs.animalConfig?.quantities || {}
+    const quantities: Record<string, number> = {}
+    ORDERED_ANIMAL_IDS.forEach((id) => {
+      quantities[id] = clampAnimalQuantity(id, rawQuantities[id])
+    })
+
     return {
       activeSpecies: prefs.animalConfig?.activeSpecies || "chicken",
       targetLevels: { ...(prefs.animalConfig?.targetLevels || {}) },
@@ -179,11 +187,14 @@ export function initAnimalsView(): void {
         typeof prefs.animalConfig?.mudPigLevel === "number" ? prefs.animalConfig.mudPigLevel : null,
       killModes: { ...(prefs.animalConfig?.killModes || {}) },
       profitDisplayMode: prefs.animalConfig?.profitDisplayMode === "avg" ? "avg" : "total",
+      quantities,
       manualBoosts: JSON.parse(JSON.stringify(prefs.animalConfig?.manualBoosts || {})),
     }
   }
 
   let animalConfig = loadConfig()
+  const getAnimalQuantity = (animalId: AnimalId): number =>
+    clampAnimalQuantity(animalId, animalConfig.quantities?.[animalId])
   const treatPickerActive: Record<string, boolean> = {}
   let mudPickerActive = false
   const progressionsCache: Partial<Record<AnimalId, AnimalProgressionResult>> = {}
@@ -872,6 +883,14 @@ export function initAnimalsView(): void {
     )
     if (freeBadge) freeBadge.classList.toggle("hidden", !prog.modifiers.effective.isFreeFeed)
 
+    const quantity = getAnimalQuantity(animalId)
+    const qtyInput = document.querySelector<HTMLInputElement>(
+      `.animal-quantity-input[data-animal="${animalId}"]`,
+    )
+    if (qtyInput && document.activeElement !== qtyInput) {
+      qtyInput.value = String(quantity)
+    }
+
     // Sincronizar inputs numéricos (respetando overrides y foco actual)
     const fieldValues: Record<string, { val: number; isOverride: boolean }> = {
       food: {
@@ -1063,11 +1082,20 @@ export function initAnimalsView(): void {
       })
     })
 
-    // 3. Profit acumulado / promedio por nivel de la tarjeta
+    // 3. Profit acumulado / promedio por nivel de la tarjeta (multiplicado por cantidad de animales)
     const isAvgMode = animalConfig.profitDisplayMode === "avg"
     const profitDivisor = isAvgMode ? Math.max(1, prog.targetLevel) : 1
-    const displayProfitFlower = prog.totals.totalProfitFlower / profitDivisor
-    const displayProfitUsd = prog.totals.totalProfitUsd / profitDivisor
+    const displayProfitFlower = (prog.totals.totalProfitFlower * quantity) / profitDivisor
+    const displayProfitUsd = (prog.totals.totalProfitUsd * quantity) / profitDivisor
+
+    const qtyBadgeEl = document.querySelector<HTMLElement>(
+      `.animal-profit-qty-badge[data-animal="${animalId}"]`,
+    )
+    if (qtyBadgeEl) {
+      qtyBadgeEl.textContent = `×${quantity}`
+      qtyBadgeEl.classList.toggle("text-emerald-300", quantity > 1)
+      qtyBadgeEl.classList.toggle("text-emerald-400/75", quantity <= 1)
+    }
 
     const totalFlEl = document.querySelector(
       `.animal-total-profit-flower[data-animal="${animalId}"]`,
@@ -1360,6 +1388,31 @@ export function initAnimalsView(): void {
     handleInput(e: Event) {
       const target = e.target as HTMLElement | null
       if (!target) return
+
+      const qtyInput = target.closest<HTMLInputElement>(".animal-quantity-input")
+      if (qtyInput) {
+        const animalId = qtyInput.dataset.animal as AnimalId | undefined
+        if (!animalId) return
+        const maxQty = ANIMAL_MAX_QUANTITIES[animalId] || 35
+        const rawStr = qtyInput.value.trim()
+        if (!animalConfig.quantities) animalConfig.quantities = {}
+        if (rawStr === "") {
+          animalConfig.quantities[animalId] = 1
+          saveConfig()
+          recalculateAnimal(animalId)
+          return
+        }
+        const parsed = Math.floor(Number(rawStr))
+        if (!Number.isFinite(parsed)) return
+        const clamped = clampAnimalQuantity(animalId, parsed)
+        if (parsed > maxQty) {
+          qtyInput.value = String(maxQty)
+        }
+        animalConfig.quantities[animalId] = clamped
+        saveConfig()
+        recalculateAnimal(animalId)
+        return
+      }
 
       const input = target.closest<HTMLInputElement>(".animal-boost-input")
       if (!input) return
@@ -1662,6 +1715,24 @@ export function initAnimalsView(): void {
       animalConfig = loadConfig()
       recalculateAll()
     },
+    handleQuantityCommit(e: Event) {
+      const target = e.target as HTMLElement | null
+      const qtyInput = target?.closest<HTMLInputElement>(".animal-quantity-input")
+      if (!qtyInput) return
+      const animalId = qtyInput.dataset.animal as AnimalId | undefined
+      if (!animalId) return
+      const clamped = clampAnimalQuantity(animalId, qtyInput.value.trim())
+      const prev = getAnimalQuantity(animalId)
+      if (qtyInput.value.trim() !== String(clamped)) {
+        qtyInput.value = String(clamped)
+      }
+      if (prev !== clamped) {
+        if (!animalConfig.quantities) animalConfig.quantities = {}
+        animalConfig.quantities[animalId] = clamped
+        saveConfig()
+        recalculateAnimal(animalId)
+      }
+    },
     handleClose() {
       closeDropdown()
     },
@@ -1692,6 +1763,12 @@ export function initAnimalsView(): void {
   if (!(window as any).__animalsUiListenersBound) {
     ;(window as any).__animalsUiListenersBound = true
     document.addEventListener("input", (e) => (window as any).__animalsController?.handleInput(e))
+    document.addEventListener("change", (e) =>
+      (window as any).__animalsController?.handleQuantityCommit(e),
+    )
+    document.addEventListener("focusout", (e) =>
+      (window as any).__animalsController?.handleQuantityCommit(e),
+    )
     document.addEventListener("click", (e) => (window as any).__animalsController?.handleClick(e))
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") (window as any).__animalsController?.handleEscape()

@@ -419,6 +419,20 @@ export interface AnimalCalculationContext {
 
 export const ORDERED_ANIMAL_IDS = ["chicken", "sheep", "cow", "pig"] as const
 
+export const ANIMAL_MAX_QUANTITIES: Record<AnimalId, number> = {
+  chicken: 35,
+  sheep: 35,
+  cow: 35,
+  pig: 9,
+}
+
+export function clampAnimalQuantity(animalId: AnimalId, raw: unknown): number {
+  const max = ANIMAL_MAX_QUANTITIES[animalId] || 35
+  const parsed = Math.floor(Number(raw))
+  if (!Number.isFinite(parsed) || parsed < 1) return 1
+  return Math.min(max, parsed)
+}
+
 export const REQUIRED_FOOD_QTY: Record<AnimalId, number> = {
   chicken: 1,
   sheep: 3,
@@ -2978,6 +2992,8 @@ export function calculateXpNeeded(
 
 export const SflAnimals = {
   ORDERED_ANIMAL_IDS,
+  ANIMAL_MAX_QUANTITIES,
+  clampAnimalQuantity,
   REQUIRED_FOOD_QTY,
   PIG_BRISTLES_PER_LEVEL,
   LOVE_ITEM_XP,

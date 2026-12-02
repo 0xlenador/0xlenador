@@ -8,7 +8,11 @@
 // - Total acumulado de Profit hasta Nivel Objetivo
 // ============================================================
 import { getLangFromUrl, useTranslations } from "../../../i18n/utils"
-import { formatSflCompactCount, type AnimalProgressionResult } from "../../../lib/sfl/animals"
+import {
+  ANIMAL_MAX_QUANTITIES,
+  formatSflCompactCount,
+  type AnimalProgressionResult,
+} from "../../../lib/sfl/animals"
 
 interface Props {
   animal: AnimalProgressionResult
@@ -84,6 +88,9 @@ const killBristlesTitle = t("sfl.animals.card.killBristlesTooltip")
   .replace("{lvl}", String(animal.targetLevel))
   .replace("{amt}", String(kill.bristles.effectiveAmount))
   .replace("{flower}", kill.bristles.flowerValue.toFixed(4))
+
+const maxQuantity = ANIMAL_MAX_QUANTITIES[animal.animalId] || 35
+const qtyTooltip = t("sfl.animals.card.qtyTooltip").replace("{max}", String(maxQuantity))
 ---
 
 <div
@@ -121,8 +128,8 @@ const killBristlesTitle = t("sfl.animals.card.killBristlesTooltip")
         </div>
       </div>
 
-      <!-- Cuerpo: Imagen del animal -->
-      <div class="flex items-center justify-center">
+      <!-- Cuerpo: Imagen del animal (izq) + Cantidad editable (der) -->
+      <div class="flex items-center justify-between gap-2 w-full px-1">
         <div
           class="w-12 h-12 bg-white/[0.04] border border-white/10 rounded-xl p-1.5 flex items-center justify-center shrink-0 shadow-sm"
         >
@@ -134,6 +141,31 @@ const killBristlesTitle = t("sfl.animals.card.killBristlesTooltip")
             decoding="async"
           />
         </div>
+
+        <label class="flex flex-col items-end gap-0.5 cursor-text shrink-0" title={qtyTooltip}>
+          <span
+            class="text-[9px] font-mono uppercase tracking-wider text-white/45 leading-none select-none"
+          >
+            {t("sfl.animals.card.qtyLabel")}
+          </span>
+          <div
+            class="flex items-center gap-0.5 bg-black/60 border border-white/10 focus-within:border-emerald-400/80 rounded-md px-1.5 py-0.5 transition-all"
+          >
+            <span class="text-[9px] font-mono text-emerald-500/70 select-none font-bold">×</span>
+            <input
+              type="number"
+              min="1"
+              max={maxQuantity}
+              step="1"
+              value="1"
+              inputmode="numeric"
+              aria-label={t("sfl.animals.card.qtyLabel")}
+              class="animal-quantity-input w-8 bg-transparent text-[11px] font-mono font-bold text-emerald-400 text-center focus:outline-none tabular-nums"
+              data-animal={animal.animalId}
+              data-max={maxQuantity}
+            />
+          </div>
+        </label>
       </div>
 
       <!-- Pie: Costo inicial y Sueño -->
@@ -767,12 +799,20 @@ const killBristlesTitle = t("sfl.animals.card.killBristlesTooltip")
       title={t("sfl.animals.card.toggleProfitModeTooltip")}
     >
       <div class="flex items-center justify-between gap-1.5 w-full">
-        <span
-          class="animal-total-profit-title text-[9px] font-mono font-bold uppercase tracking-wider text-white/55 truncate"
-          data-animal={animal.animalId}
-        >
-          {t("sfl.animals.card.totalProfit")}
-        </span>
+        <div class="flex items-center gap-1 min-w-0">
+          <span
+            class="animal-total-profit-title text-[9px] font-mono font-bold uppercase tracking-wider text-white/55 truncate"
+            data-animal={animal.animalId}
+          >
+            {t("sfl.animals.card.totalProfit")}
+          </span>
+          <span
+            class="animal-profit-qty-badge text-[9px] font-mono font-bold text-emerald-400/75 tabular-nums shrink-0"
+            data-animal={animal.animalId}
+          >
+            ×1
+          </span>
+        </div>
         <svg
           class="animal-profit-mode-icon w-3 h-3 text-white/40 group-hover:text-emerald-400 transition-colors shrink-0"
           viewBox="0 0 24 24"

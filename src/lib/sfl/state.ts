@@ -50,6 +50,8 @@ export interface AnimalUserConfig {
   killModes?: Record<string, AnimalKillMode>
   /** Modo de visualización de la caja de Profit en la tarjeta (total acumulado o promedio por nivel) */
   profitDisplayMode?: "total" | "avg"
+  /** Cantidad de animales configurada por especie para escalar el Total Profit en la tarjeta */
+  quantities?: Record<string, number>
   vibraphoneActive?: boolean
   manualBoosts?: Record<string, AnimalManualBoosts>
 }
