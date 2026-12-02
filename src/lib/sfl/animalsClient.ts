@@ -11,6 +11,8 @@ import {
   ANIMAL_CONSUMABLES,
   BEETLES_LIST,
   clampAnimalQuantity,
+  computeTimeScaledProfit,
+  formatCompactSignedFlower,
   calculateAnimalProgression,
   solveOptimalCarePlan,
   getTreatDurationCycles,
@@ -76,6 +78,8 @@ interface AnimalsBootPayload {
     killTicketsTooltip: string
     killBristlesTooltip: string
     killMissingData: string
+    timeProfitTooltip: string
+    timeProfitInstantTooltip: string
   }
 }
 
@@ -1139,6 +1143,38 @@ export function initAnimalsView(): void {
       divisorLabelEl.classList.toggle("text-emerald-400/80", isAvgMode)
       divisorLabelEl.classList.toggle("text-white/50", !isAvgMode)
     }
+
+    const timeProfit = computeTimeScaledProfit(
+      prog.totals.totalProfitFlower,
+      prog.totals.totalProfitUsd,
+      prog.totals.totalHours,
+      quantity,
+    )
+    const timeBarEl = document.querySelector<HTMLElement>(
+      `.animal-time-profit-bar[data-animal="${animalId}"]`,
+    )
+    if (timeBarEl) {
+      timeBarEl.title =
+        timeProfit.dailyFlower !== null && timeProfit.monthlyFlower !== null
+          ? boot.labels.timeProfitTooltip
+              .replace("{hours}", String(timeProfit.totalHours))
+              .replace("{days}", String(timeProfit.totalDays))
+              .replace("{dailyFlower}", formatSignedNumber(timeProfit.dailyFlower))
+              .replace("{dailyUsd}", formatSignedUsd(timeProfit.dailyUsd || 0))
+              .replace("{monthlyFlower}", formatSignedNumber(timeProfit.monthlyFlower))
+              .replace("{monthlyUsd}", formatSignedUsd(timeProfit.monthlyUsd || 0))
+          : boot.labels.timeProfitInstantTooltip
+    }
+    const updateTimeVal = (selector: string, val: number | null) => {
+      const el = document.querySelector<HTMLElement>(`${selector}[data-animal="${animalId}"]`)
+      if (!el) return
+      el.textContent = formatCompactSignedFlower(val)
+      el.classList.toggle("text-white/40", val === null)
+      el.classList.toggle("text-emerald-400", val !== null && val >= 0)
+      el.classList.toggle("text-rose-400", val !== null && val < 0)
+    }
+    updateTimeVal(".animal-daily-profit", timeProfit.dailyFlower)
+    updateTimeVal(".animal-monthly-profit", timeProfit.monthlyFlower)
     const targetNumEl = document.querySelector(`.target-level-number[data-animal="${animalId}"]`)
     if (targetNumEl) {
       targetNumEl.textContent = `${boot.labels.levelPrefix} ${prog.targetLevel}`

@@ -2431,6 +2431,62 @@ export function calculateAnimalProgression(
   }
 }
 
+export interface AnimalTimeProfitSummary {
+  totalHours: number
+  totalDays: number
+  dailyFlower: number | null
+  dailyUsd: number | null
+  monthlyFlower: number | null
+  monthlyUsd: number | null
+}
+
+/**
+ * Proyecta el profit acumulado (para `quantity` animales) a ritmo diario (24h)
+ * y mensual (30 días = 720h) usando las horas reales totales del ciclo (`totalHours`).
+ */
+export function computeTimeScaledProfit(
+  totalProfitFlower: number,
+  totalProfitUsd: number,
+  totalHours: number,
+  quantity = 1,
+): AnimalTimeProfitSummary {
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 1))
+  if (!Number.isFinite(totalHours) || totalHours <= 0) {
+    return {
+      totalHours: 0,
+      totalDays: 0,
+      dailyFlower: null,
+      dailyUsd: null,
+      monthlyFlower: null,
+      monthlyUsd: null,
+    }
+  }
+  const totalDays = totalHours / 24
+  const scaledFlower = totalProfitFlower * safeQty
+  const scaledUsd = totalProfitUsd * safeQty
+  const dailyFlower = scaledFlower / totalDays
+  const dailyUsd = scaledUsd / totalDays
+  return {
+    totalHours: roundExact(totalHours, 2),
+    totalDays: roundExact(totalDays, 2),
+    dailyFlower,
+    dailyUsd,
+    monthlyFlower: dailyFlower * 30,
+    monthlyUsd: dailyUsd * 30,
+  }
+}
+
+/**
+ * Formatea valores compactos de profit diario/mensual en una sola línea dentro de la tarjeta.
+ */
+export function formatCompactSignedFlower(val: number | null): string {
+  if (val === null || !Number.isFinite(val)) return "—"
+  const abs = Math.abs(val)
+  const decimals = abs >= 1000 ? 1 : abs > 0 && abs < 0.01 ? 3 : 2
+  const sign = val >= 0 ? "+" : "-"
+  return `${sign}${abs.toFixed(decimals)}`
+}
+
 export interface OptimalCarePlanResult {
   treatApplications: AnimalTreatApplication[]
   appliedTreats: AppliedAnimalTreat[]
@@ -3022,6 +3078,8 @@ export const SflAnimals = {
   getFoodOptionsForLevel,
   calculateAnimalProgression,
   solveOptimalCarePlan,
+  computeTimeScaledProfit,
+  formatCompactSignedFlower,
   calculateBuildingUpgradeCost,
   getCheapestSlopOption,
   calculateXpNeeded,
