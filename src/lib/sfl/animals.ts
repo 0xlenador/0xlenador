@@ -2487,6 +2487,18 @@ export function formatCompactSignedFlower(val: number | null): string {
   return `${sign}${abs.toFixed(decimals)}`
 }
 
+export function formatCycleDaysLabel(
+  totalHours: number,
+  daySingular: string,
+  dayPlural: string,
+): string {
+  if (!Number.isFinite(totalHours) || totalHours <= 0) {
+    return `0 ${dayPlural}`
+  }
+  const days = roundExact(totalHours / 24, 1)
+  return `${days} ${days === 1 ? daySingular : dayPlural}`
+}
+
 export interface OptimalCarePlanResult {
   treatApplications: AnimalTreatApplication[]
   appliedTreats: AppliedAnimalTreat[]
@@ -3080,6 +3092,7 @@ export const SflAnimals = {
   solveOptimalCarePlan,
   computeTimeScaledProfit,
   formatCompactSignedFlower,
+  formatCycleDaysLabel,
   calculateBuildingUpgradeCost,
   getCheapestSlopOption,
   calculateXpNeeded,

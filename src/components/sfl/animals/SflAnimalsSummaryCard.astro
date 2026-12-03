@@ -12,7 +12,9 @@ import {
   ANIMAL_MAX_QUANTITIES,
   computeTimeScaledProfit,
   formatCompactSignedFlower,
+  formatCycleDaysLabel,
   formatSflCompactCount,
+  type AnimalId,
   type AnimalProgressionResult,
 } from "../../../lib/sfl/animals"
 
@@ -93,6 +95,20 @@ const killBristlesTitle = t("sfl.animals.card.killBristlesTooltip")
 
 const maxQuantity = ANIMAL_MAX_QUANTITIES[animal.animalId] || 35
 const qtyTooltip = t("sfl.animals.card.qtyTooltip").replace("{max}", String(maxQuantity))
+
+const singularSpeciesMap: Record<AnimalId, string> = {
+  chicken: t("sfl.animals.card.speciesSingular.chicken"),
+  sheep: t("sfl.animals.card.speciesSingular.sheep"),
+  cow: t("sfl.animals.card.speciesSingular.cow"),
+  pig: t("sfl.animals.card.speciesSingular.pig"),
+}
+const initialQtyCountLabel = `1 ${singularSpeciesMap[animal.animalId] || animal.animalId}`
+const initialDaysLabel = formatCycleDaysLabel(
+  animal.totals.totalHours,
+  t("sfl.animals.card.daySingular"),
+  t("sfl.animals.card.dayPlural"),
+)
+const initialRoiLabel = `ROI ${animal.totals.roiPercent >= 0 ? "+" : ""}${animal.totals.roiPercent}%`
 
 const timeProfit = computeTimeScaledProfit(
   animal.totals.totalProfitFlower,
@@ -820,20 +836,12 @@ const timeProfitTitle =
       title={t("sfl.animals.card.toggleProfitModeTooltip")}
     >
       <div class="flex items-center justify-between gap-1.5 w-full">
-        <div class="flex items-center gap-1 min-w-0">
-          <span
-            class="animal-total-profit-title text-[9px] font-mono font-bold uppercase tracking-wider text-white/55 truncate"
-            data-animal={animal.animalId}
-          >
-            {t("sfl.animals.card.totalProfit")}
-          </span>
-          <span
-            class="animal-profit-qty-badge text-[9px] font-mono font-bold text-emerald-400/75 tabular-nums shrink-0"
-            data-animal={animal.animalId}
-          >
-            ×1
-          </span>
-        </div>
+        <span
+          class="animal-total-profit-title text-[9px] font-mono font-bold uppercase tracking-wider text-white/55 truncate"
+          data-animal={animal.animalId}
+        >
+          {t("sfl.animals.card.totalProfit")}
+        </span>
         <svg
           class="animal-profit-mode-icon w-3 h-3 text-white/40 group-hover:text-emerald-400 transition-colors shrink-0"
           viewBox="0 0 24 24"
@@ -886,8 +894,30 @@ const timeProfitTitle =
         </span>
       </div>
 
+      <!-- Barrita contexto (Modo Total): Ciclo + Duración en días -->
       <div
-        class="animal-time-profit-bar w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/5 text-[9px] font-mono tabular-nums"
+        class="animal-total-context-bar w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/5 text-[9px] font-mono tabular-nums"
+        data-animal={animal.animalId}
+      >
+        <span
+          class="animal-cycle-range-label text-white/65 font-semibold whitespace-nowrap"
+          data-animal={animal.animalId}
+        >
+          {t("sfl.animals.card.cyclePrefix")} 1 → {animal.targetLevel}
+        </span>
+        <span class="w-px h-2.5 bg-white/10 shrink-0"></span>
+        <span
+          class="animal-cycle-days-label font-semibold text-white/75 whitespace-nowrap"
+          data-animal={animal.animalId}
+          title={`${animal.totals.totalHours}h`}
+        >
+          {initialDaysLabel}
+        </span>
+      </div>
+
+      <!-- Barrita temporal (Modo Promedio): Diario + Mensual -->
+      <div
+        class="animal-time-profit-bar hidden w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/5 text-[9px] font-mono tabular-nums"
         data-animal={animal.animalId}
         title={timeProfitTitle}
       >
@@ -927,16 +957,22 @@ const timeProfitTitle =
       </div>
 
       <div
-        class="flex items-center justify-between gap-1.5 w-full text-[9px] font-mono text-white/40 pt-0.5 border-t border-white/5"
+        class="flex items-center justify-between gap-1.5 w-full text-[9px] font-mono text-white/45 pt-0.5 border-t border-white/5 tabular-nums"
       >
-        <span class="animal-profit-range-label" data-animal={animal.animalId}>
-          {t("sfl.animals.card.levelPrefix")} 1-{animal.targetLevel}
-        </span>
         <span
-          class="animal-profit-divisor-label font-semibold text-white/50"
+          class="animal-profit-footer-left font-semibold text-emerald-300/90 whitespace-nowrap truncate"
           data-animal={animal.animalId}
         >
-          1 → {animal.targetLevel}
+          {initialQtyCountLabel}
+        </span>
+        <span
+          class:list={[
+            "animal-profit-footer-right font-semibold whitespace-nowrap",
+            animal.totals.roiPercent >= 0 ? "text-emerald-400/90" : "text-rose-400/90",
+          ]}
+          data-animal={animal.animalId}
+        >
+          {initialRoiLabel}
         </span>
       </div>
     </button>

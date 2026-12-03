@@ -13,6 +13,7 @@ import {
   clampAnimalQuantity,
   computeTimeScaledProfit,
   formatCompactSignedFlower,
+  formatCycleDaysLabel,
   calculateAnimalProgression,
   solveOptimalCarePlan,
   getTreatDurationCycles,
@@ -80,6 +81,12 @@ interface AnimalsBootPayload {
     killMissingData: string
     timeProfitTooltip: string
     timeProfitInstantTooltip: string
+    cyclePrefix: string
+    daySingular: string
+    dayPlural: string
+    avgDivUnit: string
+    speciesSingular: Record<AnimalId, string>
+    speciesPlural: Record<AnimalId, string>
   }
 }
 
@@ -1091,15 +1098,11 @@ export function initAnimalsView(): void {
     const profitDivisor = isAvgMode ? Math.max(1, prog.targetLevel) : 1
     const displayProfitFlower = (prog.totals.totalProfitFlower * quantity) / profitDivisor
     const displayProfitUsd = (prog.totals.totalProfitUsd * quantity) / profitDivisor
-
-    const qtyBadgeEl = document.querySelector<HTMLElement>(
-      `.animal-profit-qty-badge[data-animal="${animalId}"]`,
-    )
-    if (qtyBadgeEl) {
-      qtyBadgeEl.textContent = `×${quantity}`
-      qtyBadgeEl.classList.toggle("text-emerald-300", quantity > 1)
-      qtyBadgeEl.classList.toggle("text-emerald-400/75", quantity <= 1)
-    }
+    const speciesWord =
+      quantity === 1
+        ? boot.labels.speciesSingular?.[animalId] || animalId
+        : boot.labels.speciesPlural?.[animalId] || animalId
+    const qtyCountText = `${quantity} ${speciesWord}`
 
     const totalFlEl = document.querySelector(
       `.animal-total-profit-flower[data-animal="${animalId}"]`,
@@ -1129,19 +1132,28 @@ export function initAnimalsView(): void {
     if (titleEl) {
       titleEl.textContent = isAvgMode ? boot.labels.avgProfitLabel : boot.labels.totalProfitLabel
     }
-    const rangeLabelEl = document.querySelector(
-      `.animal-profit-range-label[data-animal="${animalId}"]`,
+
+    const totalContextBar = document.querySelector<HTMLElement>(
+      `.animal-total-context-bar[data-animal="${animalId}"]`,
     )
-    if (rangeLabelEl) {
-      rangeLabelEl.textContent = `${boot.labels.levelPrefix} 1-${prog.targetLevel}`
+    if (totalContextBar) totalContextBar.classList.toggle("hidden", isAvgMode)
+
+    const cycleRangeEl = document.querySelector<HTMLElement>(
+      `.animal-cycle-range-label[data-animal="${animalId}"]`,
+    )
+    if (cycleRangeEl) {
+      cycleRangeEl.textContent = `${boot.labels.cyclePrefix} 1 → ${prog.targetLevel}`
     }
-    const divisorLabelEl = document.querySelector(
-      `.animal-profit-divisor-label[data-animal="${animalId}"]`,
+    const cycleDaysEl = document.querySelector<HTMLElement>(
+      `.animal-cycle-days-label[data-animal="${animalId}"]`,
     )
-    if (divisorLabelEl) {
-      divisorLabelEl.textContent = isAvgMode ? `÷ ${prog.targetLevel}` : `1 → ${prog.targetLevel}`
-      divisorLabelEl.classList.toggle("text-emerald-400/80", isAvgMode)
-      divisorLabelEl.classList.toggle("text-white/50", !isAvgMode)
+    if (cycleDaysEl) {
+      cycleDaysEl.textContent = formatCycleDaysLabel(
+        prog.totals.totalHours,
+        boot.labels.daySingular,
+        boot.labels.dayPlural,
+      )
+      cycleDaysEl.title = `${prog.totals.totalHours}h`
     }
 
     const timeProfit = computeTimeScaledProfit(
@@ -1154,6 +1166,7 @@ export function initAnimalsView(): void {
       `.animal-time-profit-bar[data-animal="${animalId}"]`,
     )
     if (timeBarEl) {
+      timeBarEl.classList.toggle("hidden", !isAvgMode)
       timeBarEl.title =
         timeProfit.dailyFlower !== null && timeProfit.monthlyFlower !== null
           ? boot.labels.timeProfitTooltip
@@ -1175,6 +1188,31 @@ export function initAnimalsView(): void {
     }
     updateTimeVal(".animal-daily-profit", timeProfit.dailyFlower)
     updateTimeVal(".animal-monthly-profit", timeProfit.monthlyFlower)
+
+    const footerLeftEl = document.querySelector<HTMLElement>(
+      `.animal-profit-footer-left[data-animal="${animalId}"]`,
+    )
+    const footerRightEl = document.querySelector<HTMLElement>(
+      `.animal-profit-footer-right[data-animal="${animalId}"]`,
+    )
+    if (footerLeftEl) {
+      footerLeftEl.textContent = qtyCountText
+      footerLeftEl.classList.toggle("text-emerald-300", quantity > 1)
+      footerLeftEl.classList.toggle("text-emerald-300/90", quantity <= 1)
+    }
+    if (footerRightEl) {
+      if (isAvgMode) {
+        footerRightEl.textContent = `÷ ${prog.targetLevel} ${boot.labels.avgDivUnit}`
+        footerRightEl.classList.add("text-emerald-400/80")
+        footerRightEl.classList.remove("text-emerald-400/90", "text-rose-400/90")
+      } else {
+        const roi = prog.totals.roiPercent
+        footerRightEl.textContent = `ROI ${roi >= 0 ? "+" : ""}${roi}%`
+        footerRightEl.classList.remove("text-emerald-400/80")
+        footerRightEl.classList.toggle("text-emerald-400/90", roi >= 0)
+        footerRightEl.classList.toggle("text-rose-400/90", roi < 0)
+      }
+    }
     const targetNumEl = document.querySelector(`.target-level-number[data-animal="${animalId}"]`)
     if (targetNumEl) {
       targetNumEl.textContent = `${boot.labels.levelPrefix} ${prog.targetLevel}`
