@@ -116,6 +116,23 @@ const initialDaysLabel = formatCycleDaysLabel(
 )
 const initialRoiLabel = `ROI ${animal.totals.roiPercent >= 0 ? "+" : ""}${animal.totals.roiPercent}%`
 
+const initialSleepTooltip =
+  animal.totals.truffleSavedHours > 0
+    ? t("sfl.animals.card.sleepTruffleTooltip")
+        .replace("{base}", String(animal.effectiveSleepHours))
+        .replace("{lvl}", String(animal.targetLevel))
+        .replace("{total}", String(animal.totals.totalHours))
+        .replace("{saved}", String(animal.totals.truffleSavedHours))
+    : t("sfl.animals.card.sleepBaseTooltip")
+        .replace("{base}", String(animal.effectiveSleepHours))
+        .replace("{lvl}", String(animal.targetLevel))
+        .replace("{total}", String(animal.totals.totalHours))
+const initialPurchaseTotalTooltip = t("sfl.animals.card.purchaseTotalTooltip")
+  .replace("{unitCoins}", String(animal.costCoins))
+  .replace("{qty}", "1")
+  .replace("{totalCoins}", String(animal.costCoins))
+  .replace("{flower}", animal.purchaseCostFlower.toFixed(4))
+
 const timeProfit = computeTimeScaledProfit(
   animal.totals.totalProfitFlower,
   animal.totals.totalProfitUsd,
@@ -147,7 +164,7 @@ const timeProfitTitle =
   >
     <!-- Bloque Izquierdo: Especie, Edificio, Costo inicial y Sueño (Alto completo) -->
     <div
-      class="w-full xl:w-[196px] shrink-0 self-center xl:self-stretch bg-black/35 border border-white/10 rounded-xl p-2.5 flex flex-col justify-between gap-2"
+      class="w-full xl:w-[196px] shrink-0 self-center xl:self-stretch bg-black/35 border border-white/10 rounded-xl px-2.5 py-2 flex flex-col justify-between gap-1.5"
     >
       <!-- Cabecera: Nombre + Edificio -->
       <div class="flex items-center justify-between gap-1.5 w-full">
@@ -177,7 +194,7 @@ const timeProfitTitle =
       <!-- Cuerpo: Imagen del animal (izq) + Cantidad editable (der) -->
       <div class="flex items-center justify-between gap-2 w-full px-1">
         <div
-          class="w-12 h-12 bg-white/[0.04] border border-white/10 rounded-xl p-1.5 flex items-center justify-center shrink-0 shadow-sm"
+          class="w-11 h-11 bg-white/[0.04] border border-white/10 rounded-xl p-1.5 flex items-center justify-center shrink-0 shadow-sm"
         >
           <img
             src={animal.icon}
@@ -214,23 +231,61 @@ const timeProfitTitle =
         </label>
       </div>
 
-      <!-- Pie: Costo inicial y Sueño -->
-      <div
-        class="flex items-center justify-between gap-1.5 w-full text-[10px] font-mono text-white/55"
-      >
-        <span class="truncate">
-          {t("sfl.animals.card.cost")}:{" "}
-          <strong class="text-emerald-400 font-semibold tabular-nums">{animal.costCoins}</strong>
-        </span>
-        <span class="shrink-0">
-          {t("sfl.animals.card.sleep")}:{" "}
-          <strong
-            class="animal-sleep-hours-val text-white font-semibold tabular-nums"
-            data-animal={animal.animalId}
+      <!-- Pie organizado: Costo total en Coins (izq) y Sueño + ahorro Truffle (der) -->
+      <div class="border-t border-white/5 pt-1.5 grid grid-cols-[auto_1fr] items-end gap-2 w-full">
+        <div
+          class="animal-purchase-cost-wrap flex flex-col gap-0.5 min-w-0"
+          data-animal={animal.animalId}
+          title={initialPurchaseTotalTooltip}
+        >
+          <span class="text-[8.5px] font-mono uppercase tracking-wider text-white/45 leading-none">
+            {t("sfl.animals.card.cost")}
+          </span>
+          <div class="flex items-center gap-1 font-mono text-[10.5px] font-semibold leading-tight">
+            <img
+              src="/img/sunflowerland/123/coins.png"
+              alt="Coins"
+              width="11"
+              height="11"
+              class="w-2.5 h-2.5 object-contain shrink-0"
+            />
+            <strong
+              class="animal-purchase-coins-val text-amber-300 font-bold tabular-nums"
+              data-animal={animal.animalId}
+            >
+              {formatSflCompactCount(animal.costCoins)}
+            </strong>
+          </div>
+        </div>
+
+        <div
+          class="animal-sleep-wrap flex flex-col items-end gap-0.5 min-w-0"
+          data-animal={animal.animalId}
+          title={initialSleepTooltip}
+        >
+          <span class="text-[8.5px] font-mono uppercase tracking-wider text-white/45 leading-none">
+            {t("sfl.animals.card.sleep")}
+          </span>
+          <div
+            class="flex items-center justify-end gap-1 font-mono text-[10.5px] leading-tight whitespace-nowrap"
           >
-            {animal.effectiveSleepHours}h
-          </strong>
-        </span>
+            <strong
+              class="animal-sleep-hours-val text-white font-semibold tabular-nums"
+              data-animal={animal.animalId}
+            >
+              {animal.effectiveSleepHours}h
+            </strong>
+            <span
+              class:list={[
+                "animal-sleep-truffle-delta text-[9.5px] font-bold text-purple-300 tabular-nums",
+                animal.totals.truffleSavedHours > 0 ? "" : "hidden",
+              ]}
+              data-animal={animal.animalId}
+            >
+              (-{animal.totals.truffleSavedHours}h)
+            </span>
+          </div>
+        </div>
       </div>
     </div>
 

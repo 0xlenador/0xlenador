@@ -308,6 +308,7 @@ export interface AnimalLevelCalculation {
   treatCostFlower: number
   mudActive: boolean
   mudCostFlower: number
+  purchaseCostFlower: number
   profitFlower: number
   profitUsd: number
 }
@@ -390,6 +391,7 @@ export interface AnimalProgressionResult {
     totalProfitFlower: number
     totalProfitUsd: number
     totalHours: number
+    truffleSavedHours: number
     totalFeeds: number
     totalXp: number
     roiPercent: number
@@ -1339,7 +1341,7 @@ export function resolveAnimalModifiers(
   )
 
   const auto = {
-    foodMultiplier: roundExact(foodMultiplier, 4),
+    foodMultiplier: isFreeFeed ? 0 : roundExact(foodMultiplier, 4),
     foodXpMultiplier: roundExact(foodXpMultiplier, 4),
     affectionMultiplier: roundExact(affectionMultiplier, 4),
     affectionFlatBonus: roundExact(affectionFlatBonus, 2),
@@ -2069,8 +2071,7 @@ export function calculateAnimalProgression(
   }
 
   const purchaseCostFlower = bettyRatio > 0 ? rawAnimal.purchaseCost.coins / bettyRatio : 0
-  const hasFoodManualOverride = Boolean(modifiers.hasOverrides?.food)
-  const isFreeFeedMode = Boolean(modifiers.isFreeFeed && !hasFoodManualOverride)
+  const isFreeFeedMode = Boolean(eff.isFreeFeed)
   const itemCostCache = new Map<string, { cost: number; priceSource: "p2p" | "craft" }>()
 
   // Fase 1: Precomputar parámetros y opciones por cada nivel 1..15
@@ -2213,6 +2214,7 @@ export function calculateAnimalProgression(
   let totalRevenueFlower = 0
   let totalProfitFlower = 0
   let totalHours = 0
+  let totalBaseSleepHours = 0
   let totalFeeds = 0
   let totalXp = 0
 
@@ -2290,7 +2292,9 @@ export function calculateAnimalProgression(
         return a.costPerXp - b.costPerXp
       })
 
-    const totalCycleCostFlower = foodCostFlower + step.treatCostFlower + step.mudCostFlower
+    const stepPurchaseCostFlower = step.isInstant ? purchaseCostFlower : 0
+    const totalCycleCostFlower =
+      foodCostFlower + step.treatCostFlower + step.mudCostFlower + stepPurchaseCostFlower
     const totalCycleCostUsd = totalCycleCostFlower * flowerUsd
     currentCarryover = residualGenerated
 
@@ -2313,6 +2317,7 @@ export function calculateAnimalProgression(
       totalRevenueFlower += revenueFlower
       totalProfitFlower += profitFlower
       totalHours += step.sleepHours
+      totalBaseSleepHours += step.isInstant ? 0 : eff.sleepHoursBase
       totalFeeds += neededFeeds
       totalXp += totalXpObtained
     }
@@ -2363,6 +2368,7 @@ export function calculateAnimalProgression(
       treatCostFlower: step.treatCostFlower,
       mudActive: step.mudAppliesHere,
       mudCostFlower: step.mudCostFlower,
+      purchaseCostFlower: stepPurchaseCostFlower,
       profitFlower,
       profitUsd,
     }
@@ -2427,6 +2433,7 @@ export function calculateAnimalProgression(
       totalProfitFlower,
       totalProfitUsd,
       totalHours: roundExact(totalHours, 2),
+      truffleSavedHours: roundExact(Math.max(0, totalBaseSleepHours - totalHours), 2),
       totalFeeds,
       totalXp: roundExact(totalXp, 2),
       roiPercent: roundExact(roiPercent, 1),
@@ -2558,8 +2565,7 @@ export function solveOptimalCarePlan(
   const modifiers = baseProg.modifiers
   const eff = modifiers.effective
   const targetLevel = baseProg.targetLevel
-  const hasFoodManualOverride = Boolean(modifiers.hasOverrides?.food)
-  const isFreeFeedMode = Boolean(modifiers.isFreeFeed && !hasFoodManualOverride)
+  const isFreeFeedMode = Boolean(eff.isFreeFeed)
 
   const treatPrices = getTreatUnitPrices(marketPrices, flowerUsd, bettyRatio, ctx.userState)
   const honeyDur = getTreatDurationCycles("honey_treat", eff.vibraphoneMultiplier)
@@ -2663,7 +2669,7 @@ export function solveOptimalCarePlan(
       sleepBase: lvl.isInstant ? 0 : eff.sleepHoursBase,
       baseRev: lvl.revenueFlower,
       saltGain: saltRev - lvl.revenueFlower + bristlesSaltGain,
-      baseLevelCost: lvl.food.costFlower,
+      baseLevelCost: Math.max(0, lvl.food.costFlower - lvl.purchaseCostFlower),
       optsNormal,
       optsHoney,
       optsMud,
@@ -2757,6 +2763,7 @@ export function solveOptimalCarePlan(
   const requestedObjective: OptimalCareObjective = ctx.optimalCareObjective || "total"
   const useDailyObjective = requestedObjective === "daily" && baseHours > 0
   const baseKillRevenueFlower = baseProg.kill.totalRevenueFlower
+  const basePurchaseCostFlower = baseProg.purchaseCostFlower
 
   const runDpForMud = (
     mudLevelCandidate: number | null,
@@ -2767,7 +2774,9 @@ export function solveOptimalCarePlan(
       {
         residualXp: 0,
         netProfit:
-          baseKillRevenueFlower - (mudLevelCandidate !== null ? treatPrices.mudBathFlower : 0),
+          baseKillRevenueFlower -
+          basePurchaseCostFlower -
+          (mudLevelCandidate !== null ? treatPrices.mudBathFlower : 0),
         savedHours: 0,
         treatCount: 0,
         schedule: [],

@@ -150,6 +150,25 @@ const formatFoodUnitsPrefix = (units: number, isFree: boolean) => {
                       {formatFoodUnitsPrefix(lvl.food.units, lvl.food.isFree)}
                       {lvl.food.name}
                     </span>
+                    {
+                      lvl.isInstant && (
+                        <span
+                          class="row-purchase-badge inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[9px] font-mono border border-emerald-500/30 shrink-0"
+                          title={t("sfl.animals.table.purchaseCostTooltip")
+                            .replace("{coins}", String(animal.costCoins))
+                            .replace("{flower}", animal.purchaseCostFlower.toFixed(4))}
+                        >
+                          <img
+                            src="/img/sunflowerland/123/coins.png"
+                            alt="Coins"
+                            width="10"
+                            height="10"
+                            class="w-2.5 h-2.5 object-contain shrink-0"
+                          />
+                          +{animal.costCoins}
+                        </span>
+                      )
+                    }
                     <span
                       class="row-honey-badge hidden items-center gap-0.5 px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono border border-amber-500/30 shrink-0"
                       title={t("sfl.animals.table.honeyActiveTooltip")}
@@ -223,7 +242,9 @@ const formatFoodUnitsPrefix = (units: number, isFree: boolean) => {
                       title={`${res.name} · ${(res.amount * res.unitPrice).toFixed(4)} $FLOWER`}
                     >
                       <img src={res.image} alt={res.name} class="w-3.5 h-3.5 object-contain" />
-                      <span class="text-[11px] font-mono font-bold text-white">{res.amount}x</span>
+                      <span class="text-[11px] font-mono font-bold text-white">
+                        {res.amount}x
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -347,6 +368,25 @@ const formatFoodUnitsPrefix = (units: number, isFree: boolean) => {
                   {formatFoodUnitsPrefix(lvl.food.units, lvl.food.isFree)}
                   {lvl.food.name}
                 </span>
+                {
+                  lvl.isInstant && (
+                    <span
+                      class="row-purchase-badge inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[9px] font-mono border border-emerald-500/30 shrink-0"
+                      title={t("sfl.animals.table.purchaseCostTooltip")
+                        .replace("{coins}", String(animal.costCoins))
+                        .replace("{flower}", animal.purchaseCostFlower.toFixed(4))}
+                    >
+                      <img
+                        src="/img/sunflowerland/123/coins.png"
+                        alt="Coins"
+                        width="10"
+                        height="10"
+                        class="w-2.5 h-2.5 object-contain shrink-0"
+                      />
+                      +{animal.costCoins}
+                    </span>
+                  )
+                }
                 <span
                   class="row-honey-badge hidden items-center gap-0.5 px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono border border-amber-500/30 shrink-0"
                   title={t("sfl.animals.table.honeyActiveTooltip")}

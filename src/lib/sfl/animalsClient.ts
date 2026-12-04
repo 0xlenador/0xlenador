@@ -92,6 +92,10 @@ interface AnimalsBootPayload {
     levelSingular: string
     levelPlural: string
     avgPerLevelTooltip: string
+    purchaseCostTooltip: string
+    purchaseTotalTooltip: string
+    sleepTruffleTooltip: string
+    sleepBaseTooltip: string
     speciesSingular: Record<AnimalId, string>
     speciesPlural: Record<AnimalId, string>
   }
@@ -891,17 +895,60 @@ export function initAnimalsView(): void {
     progressionsCache[animalId] = prog
 
     // 1. Header Card stats + manual inputs + reset buttons
+    const quantity = getAnimalQuantity(animalId)
     const sleepHeader = document.querySelector<HTMLElement>(
       `.animal-sleep-hours-val[data-animal="${animalId}"]`,
     )
     if (sleepHeader) sleepHeader.textContent = `${prog.effectiveSleepHours}h`
+
+    const savedTruffleHours = prog.totals.truffleSavedHours || 0
+    const sleepDeltaEl = document.querySelector<HTMLElement>(
+      `.animal-sleep-truffle-delta[data-animal="${animalId}"]`,
+    )
+    if (sleepDeltaEl) {
+      sleepDeltaEl.classList.toggle("hidden", savedTruffleHours <= 0)
+      sleepDeltaEl.textContent = `(-${savedTruffleHours}h)`
+    }
+    const sleepWrap = document.querySelector<HTMLElement>(
+      `.animal-sleep-wrap[data-animal="${animalId}"]`,
+    )
+    if (sleepWrap) {
+      sleepWrap.title =
+        savedTruffleHours > 0
+          ? boot.labels.sleepTruffleTooltip
+              .replace("{base}", String(prog.effectiveSleepHours))
+              .replace("{lvl}", String(prog.targetLevel))
+              .replace("{total}", String(prog.totals.totalHours))
+              .replace("{saved}", String(savedTruffleHours))
+          : boot.labels.sleepBaseTooltip
+              .replace("{base}", String(prog.effectiveSleepHours))
+              .replace("{lvl}", String(prog.targetLevel))
+              .replace("{total}", String(prog.totals.totalHours))
+    }
+
+    const totalCoinsScaled = prog.costCoins * quantity
+    const purchaseCoinsEl = document.querySelector<HTMLElement>(
+      `.animal-purchase-coins-val[data-animal="${animalId}"]`,
+    )
+    if (purchaseCoinsEl) {
+      purchaseCoinsEl.textContent = formatSflCompactCount(totalCoinsScaled)
+    }
+    const purchaseWrap = document.querySelector<HTMLElement>(
+      `.animal-purchase-cost-wrap[data-animal="${animalId}"]`,
+    )
+    if (purchaseWrap) {
+      purchaseWrap.title = boot.labels.purchaseTotalTooltip
+        .replace("{unitCoins}", String(prog.costCoins))
+        .replace("{qty}", String(quantity))
+        .replace("{totalCoins}", totalCoinsScaled.toLocaleString())
+        .replace("{flower}", (prog.purchaseCostFlower * quantity).toFixed(4))
+    }
 
     const freeBadge = document.querySelector<HTMLElement>(
       `.animal-free-feed-badge[data-animal="${animalId}"]`,
     )
     if (freeBadge) freeBadge.classList.toggle("hidden", !prog.modifiers.effective.isFreeFeed)
 
-    const quantity = getAnimalQuantity(animalId)
     const qtyInput = document.querySelector<HTMLInputElement>(
       `.animal-quantity-input[data-animal="${animalId}"]`,
     )
@@ -1035,6 +1082,14 @@ export function initAnimalsView(): void {
           b.classList.toggle("hidden", !on)
           b.classList.toggle("inline-flex", on)
         })
+        if (lvl.isInstant) {
+          const purchaseTitle = boot.labels.purchaseCostTooltip
+            .replace("{coins}", String(prog.costCoins))
+            .replace("{flower}", prog.purchaseCostFlower.toFixed(4))
+          row.querySelectorAll<HTMLElement>(".row-purchase-badge").forEach((b) => {
+            b.title = purchaseTitle
+          })
+        }
 
         row.querySelectorAll(".row-food-flower").forEach((el) => {
           el.textContent = lvl.food.costFlower.toFixed(4)
