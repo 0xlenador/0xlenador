@@ -12,6 +12,7 @@ import {
   ANIMAL_MAX_QUANTITIES,
   computeTimeScaledProfit,
   formatCompactSignedFlower,
+  formatCompactSignedUsd,
   formatCycleDaysLabel,
   formatSflCompactCount,
   type AnimalId,
@@ -103,6 +104,11 @@ const singularSpeciesMap: Record<AnimalId, string> = {
   pig: t("sfl.animals.card.speciesSingular.pig"),
 }
 const initialQtyCountLabel = `1 ${singularSpeciesMap[animal.animalId] || animal.animalId}`
+const initialLevelWord =
+  animal.targetLevel === 1 ? t("sfl.animals.card.levelSingular") : t("sfl.animals.card.levelPlural")
+const initialAvgQtyLevelsLabel = `${initialQtyCountLabel} / ${animal.targetLevel} ${initialLevelWord}`
+const initialAvgFlowerVal = animal.totals.totalProfitFlower / Math.max(1, animal.targetLevel)
+const initialAvgUsdVal = animal.totals.totalProfitUsd / Math.max(1, animal.targetLevel)
 const initialDaysLabel = formatCycleDaysLabel(
   animal.totals.totalHours,
   t("sfl.animals.card.daySingular"),
@@ -118,6 +124,9 @@ const timeProfit = computeTimeScaledProfit(
 )
 const formatSignedFlower4 = (val: number) => `${val >= 0 ? "+" : ""}${val.toFixed(4)}`
 const formatSignedUsd4 = (val: number) => `${val >= 0 ? "+" : "-"}$${Math.abs(val).toFixed(4)} USD`
+const initialAvgTooltip = t("sfl.animals.card.avgPerLevelTooltip")
+  .replace("{flower}", `${formatSignedFlower4(initialAvgFlowerVal)} $FLOWER`)
+  .replace("{usd}", formatSignedUsd4(initialAvgUsdVal))
 const timeProfitTitle =
   timeProfit.dailyFlower !== null && timeProfit.monthlyFlower !== null
     ? t("sfl.animals.card.timeProfitTooltip")
@@ -861,37 +870,107 @@ const timeProfitTitle =
 
       <div
         class:list={[
-          "animal-total-profit-badge w-full flex flex-col items-center xl:items-end justify-center px-2.5 py-1 rounded-lg border font-mono transition-colors",
+          "animal-total-profit-badge w-full flex flex-col items-center xl:items-end justify-center px-2 py-1 rounded-lg border font-mono transition-colors",
           animal.totals.totalProfitFlower >= 0
             ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
             : "bg-rose-500/10 border-rose-500/20 text-rose-400",
         ]}
         data-animal={animal.animalId}
       >
-        <div class="flex items-center gap-1.5">
-          <img
-            src="/img/sunflowerland/flower.jpg"
-            alt="$FLOWER"
-            class="w-3.5 h-3.5 rounded-full object-cover shrink-0"
-            loading="lazy"
-          />
-          <span
-            class="animal-total-profit-flower font-black text-sm sm:text-base leading-tight tabular-nums"
-            data-animal={animal.animalId}
-          >
-            {animal.totals.totalProfitFlower >= 0 ? "+" : ""}{
-              animal.totals.totalProfitFlower.toFixed(4)
-            }
-          </span>
-        </div>
-        <span
-          class="animal-total-profit-usd text-[10px] font-mono font-medium opacity-80 tabular-nums"
+        <!-- Vista badge (Modo Total): Profit Total en $FLOWER y USD -->
+        <div
+          class="profit-badge-total-view w-full flex flex-col items-center xl:items-end justify-center"
           data-animal={animal.animalId}
         >
-          {animal.totals.totalProfitUsd >= 0 ? "+" : "-"}${
-            Math.abs(animal.totals.totalProfitUsd).toFixed(4)
-          } USD
-        </span>
+          <div class="flex items-center gap-1.5">
+            <img
+              src="/img/sunflowerland/flower.jpg"
+              alt="$FLOWER"
+              class="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+              loading="lazy"
+            />
+            <span
+              class="animal-total-profit-flower font-black text-sm sm:text-base leading-tight tabular-nums"
+              data-animal={animal.animalId}
+            >
+              {animal.totals.totalProfitFlower >= 0 ? "+" : ""}{
+                animal.totals.totalProfitFlower.toFixed(4)
+              }
+            </span>
+          </div>
+          <span
+            class="animal-total-profit-usd text-[10px] font-mono font-medium opacity-80 tabular-nums"
+            data-animal={animal.animalId}
+          >
+            {animal.totals.totalProfitUsd >= 0 ? "+" : "-"}${
+              Math.abs(animal.totals.totalProfitUsd).toFixed(4)
+            } USD
+          </span>
+        </div>
+
+        <!-- Vista badge (Modo Promedio): Día [$flower] +val (izq) | USD atenuado (der), y Mes igual -->
+        <div
+          class="profit-badge-daily-view hidden w-full flex flex-col gap-0.5"
+          data-animal={animal.animalId}
+          title={timeProfitTitle}
+        >
+          <div class="flex items-center justify-between gap-1 w-full">
+            <span class="flex items-center gap-1 min-w-0">
+              <span class="text-[9.5px] font-semibold opacity-75 leading-none">
+                {t("sfl.animals.card.dailyLabel")}
+              </span>
+              <img
+                src="/img/sunflowerland/flower.jpg"
+                alt="$FLOWER"
+                class="w-3 h-3 rounded-full object-cover shrink-0"
+                loading="lazy"
+              />
+              <span
+                class:list={[
+                  "animal-daily-profit font-black text-[13px] leading-tight tabular-nums",
+                  timeProfit.dailyFlower === null ? "text-white/40" : "",
+                ]}
+                data-animal={animal.animalId}
+              >
+                {formatCompactSignedFlower(timeProfit.dailyFlower)}
+              </span>
+            </span>
+            <span
+              class="animal-daily-usd text-[9px] font-mono font-medium opacity-55 tabular-nums shrink-0"
+              data-animal={animal.animalId}
+            >
+              {formatCompactSignedUsd(timeProfit.dailyUsd)}
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-1 w-full leading-tight">
+            <span class="flex items-center gap-1 min-w-0">
+              <span class="text-[9.5px] font-semibold opacity-75 leading-none">
+                {t("sfl.animals.card.monthlyLabel")}
+              </span>
+              <img
+                src="/img/sunflowerland/flower.jpg"
+                alt="$FLOWER"
+                class="w-3 h-3 rounded-full object-cover shrink-0"
+                loading="lazy"
+              />
+              <strong
+                class:list={[
+                  "animal-monthly-profit font-bold text-xs tabular-nums",
+                  timeProfit.monthlyFlower === null ? "text-white/40" : "",
+                ]}
+                data-animal={animal.animalId}
+              >
+                {formatCompactSignedFlower(timeProfit.monthlyFlower)}
+              </strong>
+            </span>
+            <span
+              class="animal-monthly-usd text-[9px] font-mono font-medium opacity-55 tabular-nums shrink-0"
+              data-animal={animal.animalId}
+            >
+              {formatCompactSignedUsd(timeProfit.monthlyUsd)}
+            </span>
+          </div>
+        </div>
       </div>
 
       <!-- Barrita contexto (Modo Total): Ciclo + Duración en días -->
@@ -915,49 +994,23 @@ const timeProfitTitle =
         </span>
       </div>
 
-      <!-- Barrita temporal (Modo Promedio): Diario + Mensual -->
+      <!-- Franja centrada (Modo Promedio): Cantidad de animales / niveles -->
       <div
-        class="animal-time-profit-bar hidden w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/5 text-[9px] font-mono tabular-nums"
+        class="animal-avg-context-bar hidden w-full flex items-center justify-center px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/5 text-[9px] font-mono tabular-nums"
         data-animal={animal.animalId}
-        title={timeProfitTitle}
       >
-        <span class="flex items-center gap-1 min-w-0">
-          <span class="text-white/45">{t("sfl.animals.card.dailyLabel")}</span>
-          <strong
-            class:list={[
-              "animal-daily-profit font-bold",
-              timeProfit.dailyFlower === null
-                ? "text-white/40"
-                : timeProfit.dailyFlower < 0
-                  ? "text-rose-400"
-                  : "text-emerald-400",
-            ]}
-            data-animal={animal.animalId}
-          >
-            {formatCompactSignedFlower(timeProfit.dailyFlower)}
-          </strong>
-        </span>
-        <span class="w-px h-2.5 bg-white/10 shrink-0"></span>
-        <span class="flex items-center gap-1 min-w-0">
-          <span class="text-white/45">{t("sfl.animals.card.monthlyLabel")}</span>
-          <strong
-            class:list={[
-              "animal-monthly-profit font-bold",
-              timeProfit.monthlyFlower === null
-                ? "text-white/40"
-                : timeProfit.monthlyFlower < 0
-                  ? "text-rose-400"
-                  : "text-emerald-400",
-            ]}
-            data-animal={animal.animalId}
-          >
-            {formatCompactSignedFlower(timeProfit.monthlyFlower)}
-          </strong>
+        <span
+          class="animal-avg-qty-levels-label font-semibold text-emerald-300/90 whitespace-nowrap truncate"
+          data-animal={animal.animalId}
+        >
+          {initialAvgQtyLevelsLabel}
         </span>
       </div>
 
+      <!-- Pie (Modo Total): Cantidad + ROI % -->
       <div
-        class="flex items-center justify-between gap-1.5 w-full text-[9px] font-mono text-white/45 pt-0.5 border-t border-white/5 tabular-nums"
+        class="animal-total-profit-footer flex items-center justify-between gap-1.5 w-full text-[9px] font-mono text-white/45 pt-0.5 border-t border-white/5 tabular-nums"
+        data-animal={animal.animalId}
       >
         <span
           class="animal-profit-footer-left font-semibold text-emerald-300/90 whitespace-nowrap truncate"
@@ -973,6 +1026,33 @@ const timeProfitTitle =
           data-animal={animal.animalId}
         >
           {initialRoiLabel}
+        </span>
+      </div>
+
+      <!-- Pie (Modo Promedio): Promedio ... | USD (hover: "Promedio por nivel") -->
+      <div
+        class="animal-avg-profit-footer hidden flex items-center justify-between gap-1 w-full text-[9px] font-mono pt-0.5 border-t border-white/5 tabular-nums"
+        data-animal={animal.animalId}
+        title={initialAvgTooltip}
+      >
+        <span class="flex items-center gap-1 min-w-0">
+          <span class="text-white/45">{t("sfl.animals.card.avgShortLabel")}</span>
+          <strong
+            class:list={[
+              "animal-avg-profit-flower font-bold",
+              animal.totals.totalProfitFlower >= 0 ? "text-emerald-400" : "text-rose-400",
+            ]}
+            data-animal={animal.animalId}
+          >
+            {formatSignedFlower4(initialAvgFlowerVal)}
+          </strong>
+        </span>
+        <span class="w-px h-2.5 bg-white/10 shrink-0"></span>
+        <span
+          class="animal-avg-profit-usd text-white/60 whitespace-nowrap"
+          data-animal={animal.animalId}
+        >
+          {initialAvgUsdVal >= 0 ? "+" : "-"}${Math.abs(initialAvgUsdVal).toFixed(4)}
         </span>
       </div>
     </button>

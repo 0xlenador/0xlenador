@@ -13,6 +13,7 @@ import {
   clampAnimalQuantity,
   computeTimeScaledProfit,
   formatCompactSignedFlower,
+  formatCompactSignedUsd,
   formatCycleDaysLabel,
   calculateAnimalProgression,
   solveOptimalCarePlan,
@@ -22,6 +23,7 @@ import {
   type AnimalId,
   type AnimalProgressionResult,
   type AppliedAnimalTreat,
+  type OptimalCareObjective,
   type OptimalCarePlanResult,
 } from "./animals"
 import {
@@ -69,6 +71,9 @@ interface AnimalsBootPayload {
     optimalCareTooltipActive: string
     optimalCareTooltipApply: string
     optimalCareTooltipReset: string
+    optimalCareDailyTooltipActive: string
+    optimalCareDailyTooltipApply: string
+    optimalCareDailyTooltipReset: string
     optimalCareNone: string
     treatMultiActive: string
     treatClickToRemove: string
@@ -84,7 +89,9 @@ interface AnimalsBootPayload {
     cyclePrefix: string
     daySingular: string
     dayPlural: string
-    avgDivUnit: string
+    levelSingular: string
+    levelPlural: string
+    avgPerLevelTooltip: string
     speciesSingular: Record<AnimalId, string>
     speciesPlural: Record<AnimalId, string>
   }
@@ -1095,33 +1102,66 @@ export function initAnimalsView(): void {
 
     // 3. Profit acumulado / promedio por nivel de la tarjeta (multiplicado por cantidad de animales)
     const isAvgMode = animalConfig.profitDisplayMode === "avg"
-    const profitDivisor = isAvgMode ? Math.max(1, prog.targetLevel) : 1
-    const displayProfitFlower = (prog.totals.totalProfitFlower * quantity) / profitDivisor
-    const displayProfitUsd = (prog.totals.totalProfitUsd * quantity) / profitDivisor
+    const totalScaledFlower = prog.totals.totalProfitFlower * quantity
+    const totalScaledUsd = prog.totals.totalProfitUsd * quantity
+    const avgLevelFlower = totalScaledFlower / Math.max(1, prog.targetLevel)
+    const avgLevelUsd = totalScaledUsd / Math.max(1, prog.targetLevel)
     const speciesWord =
       quantity === 1
         ? boot.labels.speciesSingular?.[animalId] || animalId
         : boot.labels.speciesPlural?.[animalId] || animalId
     const qtyCountText = `${quantity} ${speciesWord}`
 
+    const timeProfit = computeTimeScaledProfit(
+      prog.totals.totalProfitFlower,
+      prog.totals.totalProfitUsd,
+      prog.totals.totalHours,
+      quantity,
+    )
+
+    const totalBadgeEl = document.querySelector(
+      `.animal-total-profit-badge[data-animal="${animalId}"]`,
+    )
+    const badgeTotalView = document.querySelector<HTMLElement>(
+      `.profit-badge-total-view[data-animal="${animalId}"]`,
+    )
+    const badgeDailyView = document.querySelector<HTMLElement>(
+      `.profit-badge-daily-view[data-animal="${animalId}"]`,
+    )
+    if (badgeTotalView) badgeTotalView.classList.toggle("hidden", isAvgMode)
+    if (badgeDailyView) {
+      badgeDailyView.classList.toggle("hidden", !isAvgMode)
+      badgeDailyView.title =
+        timeProfit.dailyFlower !== null && timeProfit.monthlyFlower !== null
+          ? boot.labels.timeProfitTooltip
+              .replace("{hours}", String(timeProfit.totalHours))
+              .replace("{days}", String(timeProfit.totalDays))
+              .replace("{dailyFlower}", formatSignedNumber(timeProfit.dailyFlower))
+              .replace("{dailyUsd}", formatSignedUsd(timeProfit.dailyUsd || 0))
+              .replace("{monthlyFlower}", formatSignedNumber(timeProfit.monthlyFlower))
+              .replace("{monthlyUsd}", formatSignedUsd(timeProfit.monthlyUsd || 0))
+          : boot.labels.timeProfitInstantTooltip
+    }
+
     const totalFlEl = document.querySelector(
       `.animal-total-profit-flower[data-animal="${animalId}"]`,
     )
     const totalUsdEl = document.querySelector(`.animal-total-profit-usd[data-animal="${animalId}"]`)
-    const totalBadgeEl = document.querySelector(
-      `.animal-total-profit-badge[data-animal="${animalId}"]`,
-    )
     const cardBtnEl = document.querySelector(`.animal-profit-card-btn[data-animal="${animalId}"]`)
     const modeIconEl = cardBtnEl?.querySelector<HTMLElement>(".animal-profit-mode-icon")
-    if (totalFlEl) totalFlEl.textContent = formatSignedNumber(displayProfitFlower)
-    if (totalUsdEl) totalUsdEl.textContent = formatSignedUsd(displayProfitUsd)
+    if (totalFlEl) totalFlEl.textContent = formatSignedNumber(totalScaledFlower)
+    if (totalUsdEl) totalUsdEl.textContent = formatSignedUsd(totalScaledUsd)
+
+    const badgePositive = isAvgMode
+      ? (timeProfit.dailyFlower ?? totalScaledFlower) >= 0
+      : totalScaledFlower >= 0
     if (totalBadgeEl) {
-      totalBadgeEl.classList.toggle("bg-emerald-500/10", displayProfitFlower >= 0)
-      totalBadgeEl.classList.toggle("border-emerald-500/20", displayProfitFlower >= 0)
-      totalBadgeEl.classList.toggle("text-emerald-400", displayProfitFlower >= 0)
-      totalBadgeEl.classList.toggle("bg-rose-500/10", displayProfitFlower < 0)
-      totalBadgeEl.classList.toggle("border-rose-500/20", displayProfitFlower < 0)
-      totalBadgeEl.classList.toggle("text-rose-400", displayProfitFlower < 0)
+      totalBadgeEl.classList.toggle("bg-emerald-500/10", badgePositive)
+      totalBadgeEl.classList.toggle("border-emerald-500/20", badgePositive)
+      totalBadgeEl.classList.toggle("text-emerald-400", badgePositive)
+      totalBadgeEl.classList.toggle("bg-rose-500/10", !badgePositive)
+      totalBadgeEl.classList.toggle("border-rose-500/20", !badgePositive)
+      totalBadgeEl.classList.toggle("text-rose-400", !badgePositive)
     }
     if (modeIconEl) {
       modeIconEl.classList.toggle("text-emerald-400", isAvgMode)
@@ -1156,38 +1196,64 @@ export function initAnimalsView(): void {
       cycleDaysEl.title = `${prog.totals.totalHours}h`
     }
 
-    const timeProfit = computeTimeScaledProfit(
-      prog.totals.totalProfitFlower,
-      prog.totals.totalProfitUsd,
-      prog.totals.totalHours,
-      quantity,
-    )
-    const timeBarEl = document.querySelector<HTMLElement>(
-      `.animal-time-profit-bar[data-animal="${animalId}"]`,
-    )
-    if (timeBarEl) {
-      timeBarEl.classList.toggle("hidden", !isAvgMode)
-      timeBarEl.title =
-        timeProfit.dailyFlower !== null && timeProfit.monthlyFlower !== null
-          ? boot.labels.timeProfitTooltip
-              .replace("{hours}", String(timeProfit.totalHours))
-              .replace("{days}", String(timeProfit.totalDays))
-              .replace("{dailyFlower}", formatSignedNumber(timeProfit.dailyFlower))
-              .replace("{dailyUsd}", formatSignedUsd(timeProfit.dailyUsd || 0))
-              .replace("{monthlyFlower}", formatSignedNumber(timeProfit.monthlyFlower))
-              .replace("{monthlyUsd}", formatSignedUsd(timeProfit.monthlyUsd || 0))
-          : boot.labels.timeProfitInstantTooltip
-    }
     const updateTimeVal = (selector: string, val: number | null) => {
       const el = document.querySelector<HTMLElement>(`${selector}[data-animal="${animalId}"]`)
       if (!el) return
       el.textContent = formatCompactSignedFlower(val)
       el.classList.toggle("text-white/40", val === null)
-      el.classList.toggle("text-emerald-400", val !== null && val >= 0)
-      el.classList.toggle("text-rose-400", val !== null && val < 0)
+    }
+    const updateTimeUsd = (selector: string, val: number | null) => {
+      const el = document.querySelector<HTMLElement>(`${selector}[data-animal="${animalId}"]`)
+      if (!el) return
+      el.textContent = formatCompactSignedUsd(val)
     }
     updateTimeVal(".animal-daily-profit", timeProfit.dailyFlower)
+    updateTimeUsd(".animal-daily-usd", timeProfit.dailyUsd)
     updateTimeVal(".animal-monthly-profit", timeProfit.monthlyFlower)
+    updateTimeUsd(".animal-monthly-usd", timeProfit.monthlyUsd)
+
+    const levelWord = prog.targetLevel === 1 ? boot.labels.levelSingular : boot.labels.levelPlural
+    const avgContextBar = document.querySelector<HTMLElement>(
+      `.animal-avg-context-bar[data-animal="${animalId}"]`,
+    )
+    if (avgContextBar) avgContextBar.classList.toggle("hidden", !isAvgMode)
+    const avgQtyLevelsEl = document.querySelector<HTMLElement>(
+      `.animal-avg-qty-levels-label[data-animal="${animalId}"]`,
+    )
+    if (avgQtyLevelsEl) {
+      avgQtyLevelsEl.textContent = `${qtyCountText} / ${prog.targetLevel} ${levelWord}`
+      avgQtyLevelsEl.classList.toggle("text-emerald-300", quantity > 1)
+      avgQtyLevelsEl.classList.toggle("text-emerald-300/90", quantity <= 1)
+    }
+
+    const totalFooterEl = document.querySelector<HTMLElement>(
+      `.animal-total-profit-footer[data-animal="${animalId}"]`,
+    )
+    const avgFooterEl = document.querySelector<HTMLElement>(
+      `.animal-avg-profit-footer[data-animal="${animalId}"]`,
+    )
+    if (totalFooterEl) totalFooterEl.classList.toggle("hidden", isAvgMode)
+    if (avgFooterEl) {
+      avgFooterEl.classList.toggle("hidden", !isAvgMode)
+      avgFooterEl.title = boot.labels.avgPerLevelTooltip
+        .replace("{flower}", formatSignedFlowerText(avgLevelFlower))
+        .replace("{usd}", formatSignedUsd(avgLevelUsd))
+    }
+
+    const avgFlEl = document.querySelector<HTMLElement>(
+      `.animal-avg-profit-flower[data-animal="${animalId}"]`,
+    )
+    if (avgFlEl) {
+      avgFlEl.textContent = formatSignedNumber(avgLevelFlower)
+      avgFlEl.classList.toggle("text-emerald-400", avgLevelFlower >= 0)
+      avgFlEl.classList.toggle("text-rose-400", avgLevelFlower < 0)
+    }
+    const avgUsdEl = document.querySelector<HTMLElement>(
+      `.animal-avg-profit-usd[data-animal="${animalId}"]`,
+    )
+    if (avgUsdEl) {
+      avgUsdEl.textContent = `${avgLevelUsd >= 0 ? "+" : "-"}$${Math.abs(avgLevelUsd).toFixed(4)}`
+    }
 
     const footerLeftEl = document.querySelector<HTMLElement>(
       `.animal-profit-footer-left[data-animal="${animalId}"]`,
@@ -1201,17 +1267,10 @@ export function initAnimalsView(): void {
       footerLeftEl.classList.toggle("text-emerald-300/90", quantity <= 1)
     }
     if (footerRightEl) {
-      if (isAvgMode) {
-        footerRightEl.textContent = `÷ ${prog.targetLevel} ${boot.labels.avgDivUnit}`
-        footerRightEl.classList.add("text-emerald-400/80")
-        footerRightEl.classList.remove("text-emerald-400/90", "text-rose-400/90")
-      } else {
-        const roi = prog.totals.roiPercent
-        footerRightEl.textContent = `ROI ${roi >= 0 ? "+" : ""}${roi}%`
-        footerRightEl.classList.remove("text-emerald-400/80")
-        footerRightEl.classList.toggle("text-emerald-400/90", roi >= 0)
-        footerRightEl.classList.toggle("text-rose-400/90", roi < 0)
-      }
+      const roi = prog.totals.roiPercent
+      footerRightEl.textContent = `ROI ${roi >= 0 ? "+" : ""}${roi}%`
+      footerRightEl.classList.toggle("text-emerald-400/90", roi >= 0)
+      footerRightEl.classList.toggle("text-rose-400/90", roi < 0)
     }
     const targetNumEl = document.querySelector(`.target-level-number[data-animal="${animalId}"]`)
     if (targetNumEl) {
@@ -1266,7 +1325,8 @@ export function initAnimalsView(): void {
         }
       })
 
-    // Botón "Cuidado óptimo" (Honey Treat, Salt Lick, Truffle Seasoning y Mud en cerdos)
+    // Botón "Cuidado óptimo" (según modo de la tarjeta: Profit Total $/ciclo vs Profit Promedio $/día)
+    const careObjective: OptimalCareObjective = isAvgMode ? "daily" : "total"
     const hasCustomCare =
       prog.appliedTreats.length > 0 || (animalId === "pig" && prog.mudLevel !== null)
     const optimalCare = solveOptimalCarePlan(animalId, {
@@ -1279,6 +1339,7 @@ export function initAnimalsView(): void {
       killMode,
       manualBoosts: animalConfig.manualBoosts?.[animalId] || null,
       precomputedBaseProgression: hasCustomCare ? undefined : prog,
+      optimalCareObjective: careObjective,
     })
     optimalCareCache[animalId] = optimalCare
 
@@ -1306,17 +1367,32 @@ export function initAnimalsView(): void {
     const careSummaryText =
       careParts.length > 0 ? careParts.join(", ") : boot.labels.optimalCareNone
 
+    const careTooltipDelta =
+      careObjective === "daily" && optimalCare.dailyDeltaFlower !== null
+        ? formatSignedFlowerText(optimalCare.dailyDeltaFlower * quantity)
+        : formatSignedFlowerText(optimalCare.profitDeltaFlower * quantity)
+
     document
       .querySelectorAll<HTMLButtonElement>(`.apply-optimal-care-btn[data-animal="${animalId}"]`)
       .forEach((btn) => {
         btn.disabled = isOptimalCareActive
         btn.title = isOptimalCareActive
-          ? boot.labels.optimalCareTooltipActive
+          ? careObjective === "daily"
+            ? boot.labels.optimalCareDailyTooltipActive
+            : boot.labels.optimalCareTooltipActive
           : isPureUpgrade
-            ? boot.labels.optimalCareTooltipApply
+            ? (careObjective === "daily"
+                ? boot.labels.optimalCareDailyTooltipApply
+                : boot.labels.optimalCareTooltipApply
+              )
                 .replace("{summary}", careSummaryText)
-                .replace("{delta}", formatSignedFlowerText(optimalCare.profitDeltaFlower))
-            : boot.labels.optimalCareTooltipReset.replace("{summary}", careSummaryText)
+                .replace("{delta}", careTooltipDelta)
+            : (careObjective === "daily"
+                ? boot.labels.optimalCareDailyTooltipReset
+                : boot.labels.optimalCareTooltipReset
+              )
+                .replace("{summary}", careSummaryText)
+                .replace("{delta}", careTooltipDelta)
 
         btn.classList.toggle("bg-emerald-500/15", isPureUpgrade)
         btn.classList.toggle("hover:bg-emerald-500/25", isPureUpgrade)

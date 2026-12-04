@@ -396,6 +396,8 @@ export interface AnimalProgressionResult {
   }
 }
 
+export type OptimalCareObjective = "total" | "daily"
+
 export interface AnimalCalculationContext {
   marketPrices?: Record<string, number>
   flowerPriceUsd?: number
@@ -411,6 +413,7 @@ export interface AnimalCalculationContext {
   manualBoosts?: AnimalManualBoosts | null
   customUnitPriceResolver?: (name: string) => number
   precomputedBaseProgression?: AnimalProgressionResult
+  optimalCareObjective?: OptimalCareObjective
 }
 
 // ---------------------------------------------------------------------------
@@ -2487,6 +2490,14 @@ export function formatCompactSignedFlower(val: number | null): string {
   return `${sign}${abs.toFixed(decimals)}`
 }
 
+export function formatCompactSignedUsd(val: number | null): string {
+  if (val === null || !Number.isFinite(val)) return ""
+  const abs = Math.abs(val)
+  const decimals = abs >= 100 ? 1 : abs > 0 && abs < 0.01 ? 3 : 2
+  const sign = val >= 0 ? "+" : "-"
+  return `${sign}$${abs.toFixed(decimals)}`
+}
+
 export function formatCycleDaysLabel(
   totalHours: number,
   daySingular: string,
@@ -2500,6 +2511,7 @@ export function formatCycleDaysLabel(
 }
 
 export interface OptimalCarePlanResult {
+  objective: OptimalCareObjective
   treatApplications: AnimalTreatApplication[]
   appliedTreats: AppliedAnimalTreat[]
   mudLevel: number | null
@@ -2508,6 +2520,9 @@ export interface OptimalCarePlanResult {
   profitDeltaFlower: number
   baseHours: number
   optimalHours: number
+  baseDailyFlower: number | null
+  optimalDailyFlower: number | null
+  dailyDeltaFlower: number | null
 }
 
 interface CareDpState {
@@ -2656,7 +2671,11 @@ export function solveOptimalCarePlan(
     }
   })
 
-  const isBetterCareState = (a: CareDpState, b: CareDpState): boolean => {
+  const isBetterCareState = (a: CareDpState, b: CareDpState, timeRatePerHour = 0): boolean => {
+    const scoreA = a.netProfit + timeRatePerHour * a.savedHours
+    const scoreB = b.netProfit + timeRatePerHour * b.savedHours
+    if (scoreA > scoreB + 1e-7) return true
+    if (scoreB > scoreA + 1e-7) return false
     if (a.netProfit > b.netProfit + 1e-7) return true
     if (b.netProfit > a.netProfit + 1e-7) return false
     if (a.savedHours > b.savedHours + 1e-4) return true
@@ -2664,16 +2683,21 @@ export function solveOptimalCarePlan(
     return a.treatCount < b.treatCount
   }
 
-  const pruneCareFrontier = (candidates: CareDpState[]): CareDpState[] => {
+  const pruneCareFrontier = (candidates: CareDpState[], timeRatePerHour = 0): CareDpState[] => {
     const byRes = new Map<number, CareDpState>()
     for (const s of candidates) {
       const prev = byRes.get(s.residualXp)
-      if (!prev || isBetterCareState(s, prev)) {
+      if (!prev || isBetterCareState(s, prev, timeRatePerHour)) {
         byRes.set(s.residualXp, s)
       }
     }
     const sorted = Array.from(byRes.values()).sort((a, b) => {
       if (b.residualXp !== a.residualXp) return b.residualXp - a.residualXp
+      const scoreDiff =
+        b.netProfit +
+        timeRatePerHour * b.savedHours -
+        (a.netProfit + timeRatePerHour * a.savedHours)
+      if (Math.abs(scoreDiff) > 1e-9) return scoreDiff
       if (b.netProfit !== a.netProfit) return b.netProfit - a.netProfit
       if (b.savedHours !== a.savedHours) return b.savedHours - a.savedHours
       return a.treatCount - b.treatCount
@@ -2681,14 +2705,21 @@ export function solveOptimalCarePlan(
     const pruned: CareDpState[] = []
     let bestSeen: CareDpState | null = null
     for (const node of sorted) {
-      if (!bestSeen || isBetterCareState(node, bestSeen)) {
+      if (!bestSeen || isBetterCareState(node, bestSeen, timeRatePerHour)) {
         pruned.push(node)
         bestSeen = node
       }
     }
     if (pruned.length <= 24) return pruned
     return pruned
-      .sort((a, b) => b.netProfit - a.netProfit || b.residualXp - a.residualXp)
+      .sort((a, b) => {
+        const scoreDiff =
+          b.netProfit +
+          timeRatePerHour * b.savedHours -
+          (a.netProfit + timeRatePerHour * a.savedHours)
+        if (Math.abs(scoreDiff) > 1e-9) return scoreDiff
+        return b.residualXp - a.residualXp
+      })
       .slice(0, 24)
   }
 
@@ -2696,6 +2727,7 @@ export function solveOptimalCarePlan(
     frontier: CareDpState[],
     stepIdx: number,
     options: FoodCandidate[],
+    timeRatePerHour = 0,
   ): CareDpState[] => {
     const st = rawSteps[stepIdx]
     const nextList: CareDpState[] = []
@@ -2719,17 +2751,23 @@ export function solveOptimalCarePlan(
       }
     }
 
-    return pruneCareFrontier(nextList)
+    return pruneCareFrontier(nextList, timeRatePerHour)
   }
+
+  const requestedObjective: OptimalCareObjective = ctx.optimalCareObjective || "total"
+  const useDailyObjective = requestedObjective === "daily" && baseHours > 0
+  const baseKillRevenueFlower = baseProg.kill.totalRevenueFlower
 
   const runDpForMud = (
     mudLevelCandidate: number | null,
+    timeRatePerHour = 0,
   ): CareDpState & { mudLevel: number | null } => {
     const layers: CareDpState[][] = Array.from({ length: targetLevel + 1 }, () => [])
     layers[0] = [
       {
         residualXp: 0,
-        netProfit: -(mudLevelCandidate !== null ? treatPrices.mudBathFlower : 0),
+        netProfit:
+          baseKillRevenueFlower - (mudLevelCandidate !== null ? treatPrices.mudBathFlower : 0),
         savedHours: 0,
         treatCount: 0,
         schedule: [],
@@ -2744,7 +2782,7 @@ export function solveOptimalCarePlan(
     }
 
     const pushToLayer = (destIdx: number, candidates: CareDpState[]) => {
-      layers[destIdx] = pruneCareFrontier([...layers[destIdx], ...candidates])
+      layers[destIdx] = pruneCareFrontier([...layers[destIdx], ...candidates], timeRatePerHour)
     }
 
     for (let idx = 0; idx < targetLevel; idx++) {
@@ -2753,7 +2791,10 @@ export function solveOptimalCarePlan(
       const toLvl = idx + 1
 
       // 1. Avance 1 nivel sin treat
-      pushToLayer(idx + 1, advanceFrontier(currentFrontier, idx, getStepOpts(idx, false)))
+      pushToLayer(
+        idx + 1,
+        advanceFrontier(currentFrontier, idx, getStepOpts(idx, false), timeRatePerHour),
+      )
 
       // 2. Salt Lick si el +5% de drops supera su costo
       const saltEndIdx = Math.min(targetLevel - 1, idx + saltDur - 1)
@@ -2769,18 +2810,21 @@ export function solveOptimalCarePlan(
           schedule: [...s.schedule, { type: "salt_lick" as const, startLevel: toLvl }],
         }))
         for (let j = idx; j <= saltEndIdx; j++) {
-          blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, false))
+          blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, false), timeRatePerHour)
         }
         pushToLayer(saltEndIdx + 1, blockFrontier)
       }
 
-      // 3. Truffle Seasoning solo si es gratis (costo <= 0) y reduce sueño
+      // 3. Truffle Seasoning: en modo total solo si es gratis; en modo daily siempre que reduzca sueño
       const truffleEndIdx = Math.min(targetLevel - 1, idx + truffleDur - 1)
       let truffleHoursGain = 0
       for (let j = idx; j <= truffleEndIdx; j++) {
         truffleHoursGain += rawSteps[j].sleepBase * (1 - TRUFFLE_SEASONING_SLEEP_MULTIPLIER)
       }
-      if (treatPrices.truffleSeasoningFlower <= 1e-7 && truffleHoursGain > 1e-4) {
+      if (
+        truffleHoursGain > 1e-4 &&
+        (treatPrices.truffleSeasoningFlower <= 1e-7 || useDailyObjective)
+      ) {
         let blockFrontier = currentFrontier.map((s) => ({
           ...s,
           netProfit: s.netProfit - treatPrices.truffleSeasoningFlower,
@@ -2789,7 +2833,7 @@ export function solveOptimalCarePlan(
           schedule: [...s.schedule, { type: "truffle_seasoning" as const, startLevel: toLvl }],
         }))
         for (let j = idx; j <= truffleEndIdx; j++) {
-          blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, false))
+          blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, false), timeRatePerHour)
         }
         pushToLayer(truffleEndIdx + 1, blockFrontier)
       }
@@ -2817,7 +2861,7 @@ export function solveOptimalCarePlan(
             schedule: [...s.schedule, { type: "honey_treat" as const, startLevel: toLvl }],
           }))
           for (let j = idx; j <= honeyEndIdx; j++) {
-            blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, true))
+            blockFrontier = advanceFrontier(blockFrontier, j, getStepOpts(j, true), timeRatePerHour)
           }
           pushToLayer(honeyEndIdx + 1, blockFrontier)
         }
@@ -2837,24 +2881,47 @@ export function solveOptimalCarePlan(
     }
     let best = finalStates[0]
     for (let i = 1; i < finalStates.length; i++) {
-      if (isBetterCareState(finalStates[i], best)) best = finalStates[i]
+      if (isBetterCareState(finalStates[i], best, timeRatePerHour)) best = finalStates[i]
     }
     return { ...best, mudLevel: mudLevelCandidate }
   }
 
-  let bestDpCandidate = runDpForMud(null)
-
-  if (animalId === "pig") {
-    for (let m = 1; m <= targetLevel; m++) {
-      const st = rawSteps[m - 1]
-      if (
-        st.baseLevelCost >= treatPrices.mudBathFlower * 0.35 ||
-        treatPrices.mudBathFlower <= 1e-7
-      ) {
-        const cand = runDpForMud(m)
-        if (isBetterCareState(cand, bestDpCandidate)) {
-          bestDpCandidate = cand
+  const solveDpAtRate = (timeRatePerHour: number): CareDpState & { mudLevel: number | null } => {
+    let bestCand = runDpForMud(null, timeRatePerHour)
+    if (animalId === "pig") {
+      for (let m = 1; m <= targetLevel; m++) {
+        const st = rawSteps[m - 1]
+        if (
+          st.baseLevelCost >= treatPrices.mudBathFlower * 0.35 ||
+          treatPrices.mudBathFlower <= 1e-7
+        ) {
+          const cand = runDpForMud(m, timeRatePerHour)
+          if (isBetterCareState(cand, bestCand, timeRatePerHour)) {
+            bestCand = cand
+          }
         }
+      }
+    }
+    return bestCand
+  }
+
+  let bestDpCandidate: CareDpState & { mudLevel: number | null }
+  if (!useDailyObjective) {
+    bestDpCandidate = solveDpAtRate(0)
+  } else {
+    let rate = baseProfit / baseHours
+    let bestRate = rate
+    bestDpCandidate = solveDpAtRate(rate)
+    for (let iter = 0; iter < 5; iter++) {
+      const cand = solveDpAtRate(rate)
+      const candHours = Math.max(1e-4, baseHours - cand.savedHours)
+      const candRate = cand.netProfit / candHours
+      if (candRate > bestRate + 1e-9) {
+        bestRate = candRate
+        bestDpCandidate = cand
+        rate = candRate
+      } else {
+        break
       }
     }
   }
@@ -2868,12 +2935,22 @@ export function solveOptimalCarePlan(
       mudPigLevel: bestDpCandidate.mudLevel,
     })
 
-    const profitDiff = tested.totals.totalProfitFlower - bestProg.totals.totalProfitFlower
-    const hoursDiff = bestProg.totals.totalHours - tested.totals.totalHours
     const curCount = bestProg.appliedTreats.length + (bestProg.mudLevel !== null ? 1 : 0)
     const testCount = tested.appliedTreats.length + (tested.mudLevel !== null ? 1 : 0)
+    const profitDiff = tested.totals.totalProfitFlower - bestProg.totals.totalProfitFlower
+    const hoursDiff = bestProg.totals.totalHours - tested.totals.totalHours
 
-    if (
+    if (useDailyObjective && tested.totals.totalHours > 0 && bestProg.totals.totalHours > 0) {
+      const testedRate = tested.totals.totalProfitFlower / tested.totals.totalHours
+      const baseRate = bestProg.totals.totalProfitFlower / bestProg.totals.totalHours
+      if (
+        testedRate > baseRate + 1e-9 ||
+        (Math.abs(testedRate - baseRate) <= 1e-9 &&
+          (profitDiff > 1e-7 || (Math.abs(profitDiff) <= 1e-7 && testCount < curCount)))
+      ) {
+        bestProg = tested
+      }
+    } else if (
       profitDiff > 1e-7 ||
       (Math.abs(profitDiff) <= 1e-7 &&
         (hoursDiff > 1e-4 || (Math.abs(hoursDiff) <= 1e-4 && testCount < curCount)))
@@ -2882,7 +2959,20 @@ export function solveOptimalCarePlan(
     }
   }
 
+  const baseTime = computeTimeScaledProfit(baseProfit, 0, baseHours, 1)
+  const optimalTime = computeTimeScaledProfit(
+    bestProg.totals.totalProfitFlower,
+    0,
+    bestProg.totals.totalHours,
+    1,
+  )
+  const dailyDeltaFlower =
+    baseTime.dailyFlower !== null && optimalTime.dailyFlower !== null
+      ? optimalTime.dailyFlower - baseTime.dailyFlower
+      : null
+
   return {
+    objective: requestedObjective,
     treatApplications: bestProg.appliedTreats.map((a) => ({
       type: a.type,
       startLevel: a.startLevel,
@@ -2894,6 +2984,9 @@ export function solveOptimalCarePlan(
     profitDeltaFlower: bestProg.totals.totalProfitFlower - baseProfit,
     baseHours,
     optimalHours: bestProg.totals.totalHours,
+    baseDailyFlower: baseTime.dailyFlower,
+    optimalDailyFlower: optimalTime.dailyFlower,
+    dailyDeltaFlower,
   }
 }
 
@@ -3092,6 +3185,7 @@ export const SflAnimals = {
   solveOptimalCarePlan,
   computeTimeScaledProfit,
   formatCompactSignedFlower,
+  formatCompactSignedUsd,
   formatCycleDaysLabel,
   calculateBuildingUpgradeCost,
   getCheapestSlopOption,
