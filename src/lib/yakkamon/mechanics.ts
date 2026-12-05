@@ -1,0 +1,385 @@
+// ============================================================================
+// src/lib/yakkamon/mechanics.ts
+// Fórmulas verificadas del motor oficial de Yakkamon (combate, stamina y granja)
+// ============================================================================
+
+export const STAMINA_PER_CHUNK = 25
+export const FARM_MAX_LEVEL = 10
+
+export interface StaminaBreakdown {
+  total: number
+  chunks: number
+  remainder: number
+  remainderPct: number
+}
+
+export interface StaminaPrediction {
+  stamina: number
+  min: number
+  max: number
+  calibrated: boolean
+}
+
+export interface TypeChartEntry {
+  resists: string[]
+  strongAgainst: string[]
+}
+
+export interface TypeMatchupSummary {
+  strongVs: string[]
+  resists: string[]
+  weakTo: string[]
+  basicAttack: { name: string; power: number; element: string }
+}
+
+export interface FarmPerkItem {
+  id: "jobHaul" | "jobCook" | "jobRegen" | "jobDig" | "nodeRock" | "nodeWater" | "perkSpeedLv5"
+  unlockLv: number
+  unlocked: boolean
+}
+
+interface SpeciesBase {
+  rarity: string
+  hp: number
+  atk: number
+  def: number
+  spd: number
+}
+
+interface ArchetypeWeights {
+  hp: number
+  atk: number
+  def: number
+  spd: number
+}
+
+const SPECIES_BASE_MAP: Record<string, SpeciesBase> = {
+  pudge: { rarity: "common", hp: 500, atk: 270, def: 160, spd: 90 },
+  conkar: { rarity: "common", hp: 417, atk: 160, def: 200, spd: 60 },
+  pipclaw: { rarity: "common", hp: 600, atk: 250, def: 220, spd: 80 },
+  moogma: { rarity: "common", hp: 650, atk: 200, def: 220, spd: 70 },
+  arok: { rarity: "common", hp: 690, atk: 150, def: 300, spd: 50 },
+  woogett: { rarity: "exotic", hp: 700, atk: 200, def: 100, spd: 100 },
+  melpaw: { rarity: "exotic", hp: 500, atk: 260, def: 220, spd: 80 },
+  kidna: { rarity: "exotic", hp: 450, atk: 250, def: 300, spd: 70 },
+  slowth: { rarity: "common", hp: 400, atk: 300, def: 220, spd: 50 },
+  soggle: { rarity: "exotic", hp: 450, atk: 200, def: 300, spd: 100 },
+  fumafox: { rarity: "uncommon", hp: 500, atk: 220, def: 250, spd: 80 },
+  pebbler: { rarity: "common", hp: 450, atk: 280, def: 220, spd: 60 },
+  aratapata: { rarity: "common", hp: 650, atk: 90, def: 260, spd: 70 },
+  calamar: { rarity: "exotic", hp: 500, atk: 300, def: 150, spd: 80 },
+  orodoron: { rarity: "uncommon", hp: 500, atk: 270, def: 160, spd: 120 },
+  wakamol: { rarity: "uncommon", hp: 650, atk: 100, def: 200, spd: 100 },
+  malandrix: { rarity: "rare", hp: 650, atk: 350, def: 200, spd: 100 },
+  raigo: { rarity: "legendary", hp: 550, atk: 500, def: 300, spd: 150 },
+  salu: { rarity: "legendary", hp: 760, atk: 200, def: 390, spd: 60 },
+  catuccino: { rarity: "uncommon", hp: 580, atk: 200, def: 170, spd: 120 },
+  aratabota: { rarity: "uncommon", hp: 700, atk: 150, def: 150, spd: 100 },
+  bambu: { rarity: "exotic", hp: 450, atk: 270, def: 280, spd: 70 },
+  bambore: { rarity: "uncommon", hp: 500, atk: 280, def: 150, spd: 90 },
+  chompin: { rarity: "uncommon", hp: 590, atk: 200, def: 180, spd: 110 },
+  zapig: { rarity: "exotic", hp: 550, atk: 250, def: 180, spd: 90 },
+  mudsnap: { rarity: "exotic", hp: 500, atk: 250, def: 250, spd: 90 },
+  lunasaw: { rarity: "rare", hp: 700, atk: 300, def: 280, spd: 160 },
+  araknit: { rarity: "exotic", hp: 400, atk: 330, def: 170, spd: 70 },
+  kodikub: { rarity: "common", hp: 500, atk: 200, def: 230, spd: 60 },
+  brazito: { rarity: "rare", hp: 625, atk: 380, def: 200, spd: 130 },
+  treesail: { rarity: "exotic", hp: 540, atk: 380, def: 260, spd: 140 },
+  casgator: { rarity: "exotic", hp: 750, atk: 250, def: 200, spd: 60 },
+  bugabuzz: { rarity: "exotic", hp: 600, atk: 300, def: 280, spd: 150 },
+  follish: { rarity: "common", hp: 520, atk: 400, def: 230, spd: 200 },
+  capamori: { rarity: "exotic", hp: 820, atk: 200, def: 180, spd: 120 },
+  insomnowl: { rarity: "exotic", hp: 720, atk: 200, def: 280, spd: 90 },
+  sassoon: { rarity: "legendary", hp: 720, atk: 250, def: 300, spd: 270 },
+  kova: { rarity: "legendary", hp: 720, atk: 280, def: 350, spd: 90 },
+  ondi: { rarity: "legendary", hp: 620, atk: 450, def: 280, spd: 110 },
+}
+
+const ARCHETYPE_MAP: Record<string, ArchetypeWeights> = {
+  balanced: { hp: 0.5, atk: 0.5, def: 0.5, spd: 0.5 },
+  bruiser: { hp: 0.6, atk: 0.7, def: 0.45, spd: 0.4 },
+  tank: { hp: 0.75, atk: 0.35, def: 0.75, spd: 0.35 },
+  swift: { hp: 0.35, atk: 0.75, def: 0.35, spd: 0.85 },
+  glasscannon: { hp: 0.35, atk: 0.85, def: 0.3, spd: 0.7 },
+  support: { hp: 0.5, atk: 0.3, def: 0.4, spd: 0.6 },
+}
+
+const GROWTH_TIERS: Array<{ key: string; min: number; max: number }> = [
+  { key: "F", min: 0.35, max: 0.44 },
+  { key: "E", min: 0.45, max: 0.54 },
+  { key: "D", min: 0.55, max: 0.64 },
+  { key: "C", min: 0.65, max: 0.74 },
+  { key: "B", min: 0.75, max: 0.84 },
+  { key: "A", min: 0.85, max: 0.94 },
+  { key: "S", min: 0.95, max: 1.0 },
+]
+
+const RARITY_RANK: Record<string, number> = {
+  common: 0,
+  uncommon: 1,
+  exotic: 2,
+  rare: 3,
+  legendary: 4,
+}
+
+const TYPE_CHART: Record<string, TypeChartEntry> = {
+  dragon: {
+    resists: ["ice", "psychic", "rock", "wind", "fire"],
+    strongAgainst: ["fire", "dark", "wind"],
+  },
+  water: { resists: ["fire", "bug", "normal"], strongAgainst: ["fire", "rock", "psychic"] },
+  grass: {
+    resists: ["rock", "wind", "water"],
+    strongAgainst: ["spirit", "water", "dragon", "rock"],
+  },
+  fire: { resists: ["wind", "spirit", "grass"], strongAgainst: ["grass", "rock", "ice"] },
+  rock: { resists: ["bug", "electric"], strongAgainst: ["fire", "ice", "electric"] },
+  wind: { resists: ["psychic", "bug", "ice"], strongAgainst: ["rock", "bug"] },
+  electric: { resists: ["water", "wind", "dragon"], strongAgainst: ["dark", "wind", "water"] },
+  dark: {
+    resists: ["grass", "spirit", "psychic"],
+    strongAgainst: ["psychic", "electric", "spirit"],
+  },
+  psychic: { resists: ["spirit", "fire", "rock"], strongAgainst: ["bug", "spirit"] },
+  spirit: { resists: ["normal", "ice", "dragon"], strongAgainst: ["normal", "grass", "ice"] },
+  normal: { resists: ["water", "dragon", "grass"], strongAgainst: ["dragon", "dark"] },
+  ice: { resists: ["bug", "water", "electric"], strongAgainst: ["bug", "water", "normal"] },
+  bug: { resists: ["electric", "grass", "dark"], strongAgainst: ["electric", "grass"] },
+}
+
+const BASIC_ATTACK_MAP: Record<string, { name: string; power: number; element: string }> = {
+  normal: { name: "Tackle", power: 36, element: "normal" },
+  fire: { name: "Ember", power: 36, element: "fire" },
+  water: { name: "Water Jet", power: 24, element: "water" },
+  grass: { name: "Razor Leaf", power: 36, element: "grass" },
+  flying: { name: "Gust", power: 36, element: "wind" },
+  electric: { name: "Spark", power: 26, element: "electric" },
+  bug: { name: "Sting", power: 36, element: "bug" },
+}
+
+const BASIC_ELEMENT_BY_TYPE: Record<string, string> = {
+  normal: "normal",
+  grass: "grass",
+  water: "water",
+  fire: "fire",
+  rock: "normal",
+  wind: "flying",
+  electric: "electric",
+  bug: "bug",
+  ice: "water",
+  dark: "normal",
+  psychic: "normal",
+  spirit: "normal",
+  dragon: "fire",
+}
+
+const FARM_JOBS_BY_TYPE: Record<
+  string,
+  Array<{
+    id: "jobHaul" | "jobCook" | "jobRegen" | "jobDig" | "nodeRock" | "nodeWater"
+    unlockLv: number
+  }>
+> = {
+  normal: [{ id: "jobHaul", unlockLv: 3 }],
+  fire: [{ id: "jobCook", unlockLv: 3 }],
+  grass: [{ id: "jobRegen", unlockLv: 3 }],
+  rock: [
+    { id: "nodeRock", unlockLv: 1 },
+    { id: "jobDig", unlockLv: 3 },
+  ],
+  bug: [{ id: "jobDig", unlockLv: 3 }],
+  water: [{ id: "nodeWater", unlockLv: 1 }],
+}
+
+export function getStaminaBreakdown(rawStamina: number): StaminaBreakdown {
+  const total = Math.max(0, Math.floor(rawStamina))
+  const chunks = Math.floor(total / STAMINA_PER_CHUNK)
+  const remainder = total % STAMINA_PER_CHUNK
+  const remainderPct = Math.round((remainder / STAMINA_PER_CHUNK) * 100)
+  return { total, chunks, remainder, remainderPct }
+}
+
+/** Curva oficial `U(base, mappedLevel)` para HP / Stamina */
+function evalHpCurve(base: number, mappedLv: number): number {
+  const q = 0.5 + (0.35 * (mappedLv - 1)) / 98
+  return Math.max(1, Math.round(base * (4 / 7) * (q / (1 - q))))
+}
+
+function mapFarmerLevel(lv: number): number {
+  const clamped = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(lv)))
+  return 1 + (98 * (clamped - 1)) / (FARM_MAX_LEVEL - 1)
+}
+
+function evalSr(baseLv1Hp: number, hpMult: number, farmLevel: number): number {
+  const clampedLv = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(farmLevel)))
+  const baseLv1 = evalHpCurve(baseLv1Hp, 1)
+  if (clampedLv <= 1) return baseLv1
+  const gain = evalHpCurve(hpMult, mapFarmerLevel(clampedLv)) - evalHpCurve(hpMult, 1)
+  const floorMin = (Math.floor(baseLv1 / STAMINA_PER_CHUNK) + (clampedLv - 1)) * STAMINA_PER_CHUNK
+  return Math.max(baseLv1 + gain, floorMin)
+}
+
+function resolveTierPercent(species: SpeciesBase, arch: ArchetypeWeights, tierPct: number): number {
+  if (species.rarity !== "rare" && species.rarity !== "legendary") return tierPct
+  const rounded = Math.round(tierPct * 100) / 100
+  let tierIdx = GROWTH_TIERS.findIndex((t) => rounded <= t.max)
+  if (tierIdx === -1) tierIdx = GROWTH_TIERS.length - 1
+  const tierDef = GROWTH_TIERS[tierIdx]
+  const clamped = Math.min(tierDef.max, Math.max(tierDef.min, rounded))
+  const score =
+    2 * (RARITY_RANK[species.rarity] ?? 0) +
+    tierIdx +
+    (clamped - tierDef.min) / (tierDef.max - tierDef.min + 0.01)
+  const weightedSum =
+    species.hp * arch.hp + species.atk * arch.atk + species.def * arch.def + species.spd * arch.spd
+  return Math.round(((278.7 * 1.1 ** score) / weightedSum) * 1000) / 1000
+}
+
+/**
+ * Predice la Stamina de granja del Yakkamon en cualquier nivel `1..10`.
+ * - Si el NFT está en Nv. 2+, calibra exactamente su multiplicador individual real a partir de la Stamina observada en la API.
+ * - Si el NFT está en Nv. 1, usa su Especie + Build + rango oficial de Growth Tier (anclado a su Stamina real de Nv. 1).
+ */
+export function predictFarmerStamina(params: {
+  speciesName: string | null
+  buildName: string | null
+  growthTier: string | null
+  currentFarmLevel: number
+  currentStamina: number
+  targetLevel: number
+}): StaminaPrediction {
+  const targetLv = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(params.targetLevel)))
+  const baseLv = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(params.currentFarmLevel)))
+  const curStamina = Math.max(1, Math.round(params.currentStamina))
+
+  if (targetLv === baseLv) {
+    return {
+      stamina: curStamina,
+      min: curStamina,
+      max: curStamina,
+      calibrated: baseLv >= 2,
+    }
+  }
+
+  const sp = SPECIES_BASE_MAP[(params.speciesName || "").trim().toLowerCase()]
+  const archKey = (params.buildName || "balanced").replace(/\s+/g, "").toLowerCase()
+  const arch = ARCHETYPE_MAP[archKey] || ARCHETYPE_MAP.balanced
+  const tierKey = (params.growthTier || "B").trim().toUpperCase()
+  const tierDef = GROWTH_TIERS.find((t) => t.key === tierKey) || GROWTH_TIERS[4]
+
+  // Fallback seguro por especie desconocida: derivar baseLv1Hp desde Stamina actual
+  const hpNorm = sp ? Math.max(1, 0.5 / arch.hp) : 1
+  const lv1BaseHp = sp ? sp.hp * arch.hp * 0.7 * hpNorm : curStamina / ((4 / 7) * 1.0)
+
+  // Caso 1: NFT en Farm Lv 2+ -> invertir `evalSr` para calibrar el multiplicador exacto individual del NFT
+  if (baseLv >= 2) {
+    let lo = 1
+    let hi = Math.max(10000, curStamina * 12)
+    for (let iter = 0; iter < 50; iter++) {
+      const mid = (lo + hi) / 2
+      if (evalSr(lv1BaseHp, mid, baseLv) < curStamina) lo = mid
+      else hi = mid
+    }
+    const solvedHpMult = (lo + hi) / 2
+    const predicted = evalSr(lv1BaseHp, solvedHpMult, targetLv)
+    return {
+      stamina: predicted,
+      min: predicted,
+      max: predicted,
+      calibrated: true,
+    }
+  }
+
+  // Caso 2: NFT en Farm Lv 1 -> usar curva de Especie + Build + límites exactos de su Growth Tier
+  const expectedLv1 = evalSr(lv1BaseHp, 0, 1)
+  const anchorRatio = expectedLv1 > 0 ? curStamina / expectedLv1 : 1
+  const calibratedLv1Hp = lv1BaseHp * anchorRatio
+
+  const calcAtTierPct = (tp: number): number => {
+    const effTp = sp ? resolveTierPercent(sp, arch, tp) : tp
+    const hpMult = sp
+      ? sp.hp * arch.hp * effTp * hpNorm * anchorRatio
+      : calibratedLv1Hp * (effTp / 0.7)
+    return evalSr(calibratedLv1Hp, hpMult, targetLv)
+  }
+
+  const min = calcAtTierPct(tierDef.min)
+  const max = calcAtTierPct(tierDef.max)
+  const mid = calcAtTierPct((tierDef.min + tierDef.max) / 2)
+
+  return {
+    stamina: mid,
+    min: Math.min(min, max),
+    max: Math.max(min, max),
+    calibrated: false,
+  }
+}
+
+/** Fórmula oficial `f3e(speed)` del motor de combate: cap 3 atk/s con smoothing 200 */
+export function calcActionsPerSec(speed: number): number {
+  const spd = Math.max(0, speed)
+  return 3 - 2 * Math.exp(-spd / 200)
+}
+
+/**
+ * Fórmula oficial `Kve` del motor de combate:
+ * floor((power * atk * variancePct[85..115] * multPct[100] * sqrt(level)) / (600 * (100 * atk + 35 * defRival)))
+ */
+export function calcDamageRange(
+  power: number,
+  atk: number,
+  defRival: number,
+  level: number,
+  multPct = 100,
+): { min: number; max: number } {
+  const safeAtk = Math.max(1, atk)
+  const safeDef = Math.max(0, defRival)
+  const safeLv = Math.max(1, level)
+  const safePower = Math.max(1, power)
+  const denom = 600 * (100 * safeAtk + 35 * safeDef)
+  const baseFactor = safePower * safeAtk * multPct * Math.sqrt(safeLv)
+
+  const min = Math.max(1, Math.floor((baseFactor * 85) / denom))
+  const max = Math.max(1, Math.floor((baseFactor * 115) / denom))
+  return { min, max }
+}
+
+export function getTypeMatchups(rawType: string | null): TypeMatchupSummary | null {
+  if (!rawType) return null
+  const t = rawType.trim().toLowerCase()
+  const entry = TYPE_CHART[t]
+  if (!entry) return null
+
+  const weakTo = Object.keys(TYPE_CHART).filter((other) =>
+    TYPE_CHART[other].strongAgainst.includes(t),
+  )
+  const basicSlot = BASIC_ELEMENT_BY_TYPE[t] || "normal"
+  const basicAttack = BASIC_ATTACK_MAP[basicSlot] || BASIC_ATTACK_MAP.normal
+
+  return {
+    strongVs: entry.strongAgainst,
+    resists: entry.resists,
+    weakTo,
+    basicAttack,
+  }
+}
+
+export function getFarmPerks(rawType: string | null, farmLevel: number): FarmPerkItem[] {
+  const lv = Math.max(1, farmLevel)
+  const typeKey = rawType?.trim().toLowerCase() || ""
+  const specific = FARM_JOBS_BY_TYPE[typeKey] || []
+
+  const items: FarmPerkItem[] = specific.map((item) => ({
+    id: item.id,
+    unlockLv: item.unlockLv,
+    unlocked: lv >= item.unlockLv,
+  }))
+
+  items.push({
+    id: "perkSpeedLv5",
+    unlockLv: 5,
+    unlocked: lv >= 5,
+  })
+
+  return items
+}
