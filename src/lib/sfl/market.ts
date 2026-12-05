@@ -206,7 +206,7 @@ export function onUpdate(callback: UpdateCallback): () => void {
 async function _doFetch(forceRefresh: boolean): Promise<MarketData | null> {
   try {
     const cacheBuster = forceRefresh ? Date.now() : Math.floor(Date.now() / (5 * 60 * 1000))
-    const res = await fetch(`/api/sfl_data.json?v=${cacheBuster}`)
+    const res = await fetch(`/api/sfl/sfl_data.json?v=${cacheBuster}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
     const data: MarketData = await res.json()

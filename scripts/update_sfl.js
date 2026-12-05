@@ -245,7 +245,8 @@ async function updateSFLData() {
     }
 
     // 6. GENERAR sfl_data.json (Siempre se ejecuta para actualizar live)
-    const dirPath = path.join(process.cwd(), "public", "api")
+    const dirPath = path.join(process.cwd(), "public", "api", "sfl")
+    await fs.mkdir(dirPath, { recursive: true })
 
     // Si aún no tenemos flowerPrice (ej. sandbox sin red), reutilizar el guardado previamente o baseline
     if (!currentFlowerPrice) {

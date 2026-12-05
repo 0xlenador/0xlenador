@@ -84,6 +84,15 @@ function getTranslatedDynamicUrl(pathname) {
 export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
+    server: {
+      proxy: {
+        "/api/yakka/metadata": {
+          target: "https://api.yakkamon.com",
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/yakka\/metadata/, "/metadata"),
+        },
+      },
+    },
   },
   site: "https://0xlenador.xyz",
   base: "/",

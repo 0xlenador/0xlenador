@@ -1,26 +1,13 @@
+import fs from "node:fs"
+import path from "node:path"
 import type { Lang, UiKey } from "../i18n/ui"
 import { getLocalizedPath, useTranslations } from "../i18n/utils"
-
-export interface YakkamonSubEvent {
-  name: string
-  dateKey: UiKey
-  targetDate: string
-  icon: string
-}
-
-export interface YakkamonTableEvent {
-  id: string
-  dateKey: UiKey
-  nameKey: UiKey
-  statusKey?: UiKey
-  statusType: "closed" | "upcoming" | "highlight"
-  targetDate: string | null
-  activeWindowMs?: number
-  subEvents?: YakkamonSubEvent[]
-}
+import genesisJson from "../content/data/yakka/genesis.json"
+import expansionsJson from "../content/data/yakka/expansions.json"
 
 export interface YakkamonGenesisMonster {
   id: string
+  dexNumber: string
   nameKey: UiKey
   tagKey: UiKey
   typeKey: UiKey
@@ -34,232 +21,154 @@ export interface YakkamonGenesisMonster {
   color: "purple" | "blue" | "emerald"
 }
 
-export interface YakkamonUpcomingCard {
-  titleKey: UiKey
-  descKey: UiKey
-  icon: string
+export interface YakkamonExpansionLevel {
+  level: number
+  tilesAdded: number
+  cost: Record<string, number>
+  durationSeconds: number
+  trainerXp: number
+  gym: string | null
+  unlocks: string[]
 }
 
-export const TOTAL_GENESIS_SUPPLY = 21750
-export const YAKKAMON_MINT_URL = "https://marketplace.roninchain.com/launchpads/mints/yakkamon"
-export const YAKKAPEDIA_URL = "https://docs.yakkamon.com/content/yakkapedia"
+export interface YakkaBuildSnapshot {
+  lastUpdated: string
+  ronin: {
+    genesisContract: string
+    genesisTotalSupply: number
+    metadataBaseUrl: string
+  }
+  flowerPrice: number | null
+  earlyAccess: {
+    status: string
+    wave1StartedAt: string
+    wave1Limit: number
+    wave2Limit: number
+    wave2Start: string
+    wave2End: string
+    totalRanked: number
+    admittedCount: number
+  }
+  signups: {
+    claimed: number
+    remaining: number
+    total: number
+    tier: string
+  }
+  catalogCounts: {
+    speciesActive: number
+    skillsTotal: number
+    landMaxLevel: number
+    gymsTotal: number
+    safariZones: number
+  }
+  announcements: Array<{
+    id: string
+    url: string
+    createdAt: number
+    author: string
+    excerpt: string
+  }>
+}
 
-const ONE_HOUR_MS = 3_600_000
-const ONE_DAY_MS = 86_400_000
+export const TOTAL_GENESIS_SUPPLY = genesisJson.totalPlannedSupply
+export const YAKKAMON_GENESIS_CONTRACT = genesisJson.roninContract
+export const YAKKAMON_MINT_URL = genesisJson.mintUrl
+export const YAKKAPEDIA_URL = genesisJson.yakkapediaUrl
 
 function formatProb(supply: number): string {
   return `${((supply / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)}%`
 }
 
-export const yakkamonTableEvents: YakkamonTableEvent[] = [
-  {
-    id: "event-1",
-    dateKey: "yakkamon.table.e1.date",
-    nameKey: "yakkamon.table.e1.name",
-    statusType: "closed",
-    targetDate: "2026-09-10T00:00:00Z",
-    activeWindowMs: ONE_HOUR_MS,
-  },
-  {
-    id: "event-2",
-    dateKey: "yakkamon.table.e2.date",
-    nameKey: "yakkamon.table.e2.name",
-    statusType: "closed",
-    targetDate: "2026-09-14T00:00:00Z",
-    activeWindowMs: ONE_HOUR_MS,
-    subEvents: [
-      {
-        name: "Top Trainers",
-        dateKey: "yakkamon.table.e2.sub1.date",
-        targetDate: "2026-09-14T00:00:00Z",
-        icon: "🏆",
-      },
-      {
-        name: "OG Trainers",
-        dateKey: "yakkamon.table.e2.sub2.date",
-        targetDate: "2026-09-15T00:00:00Z",
-        icon: "🏅",
-      },
-      {
-        name: "Ronin Wave",
-        dateKey: "yakkamon.table.e2.sub3.date",
-        targetDate: "2026-09-16T08:00:00Z",
-        icon: "🌊",
-      },
-      {
-        name: "Yakkamon Hunters",
-        dateKey: "yakkamon.table.e2.sub4.date",
-        targetDate: "2026-09-17T08:00:00Z",
-        icon: "🏹",
-      },
-      {
-        name: "Public Trainers",
-        dateKey: "yakkamon.table.e2.sub5.date",
-        targetDate: "2026-09-18T00:00:00Z",
-        icon: "🌍",
-      },
-      {
-        name: "Public Stage",
-        dateKey: "yakkamon.table.e2.sub6.date",
-        targetDate: "2026-09-19T00:00:00Z",
-        icon: "🎪",
-      },
-    ],
-  },
-  {
-    id: "event-3",
-    dateKey: "yakkamon.table.e3.date",
-    nameKey: "yakkamon.table.e3.name",
-    statusType: "closed",
-    targetDate: "2026-10-14T00:00:00Z",
-    activeWindowMs: ONE_HOUR_MS,
-  },
-  {
-    id: "event-4",
-    dateKey: "yakkamon.table.e4.date",
-    nameKey: "yakkamon.table.e4.name",
-    statusType: "closed",
-    targetDate: "2026-11-26T00:00:00Z",
-    activeWindowMs: ONE_DAY_MS,
-  },
-  {
-    id: "event-5",
-    dateKey: "yakkamon.table.e5.date",
-    nameKey: "yakkamon.table.e5.name",
-    statusType: "closed",
-    targetDate: "2026-11-27T00:00:00Z",
-    activeWindowMs: ONE_DAY_MS,
-  },
-  {
-    id: "event-6",
-    dateKey: "yakkamon.table.e6.date",
-    nameKey: "yakkamon.table.e6.name",
-    statusType: "highlight",
-    targetDate: "2026-11-30T00:00:00Z",
-    activeWindowMs: ONE_DAY_MS,
-  },
-  {
-    id: "event-7",
-    dateKey: "yakkamon.table.e7.date",
-    nameKey: "yakkamon.table.e7.name",
-    statusType: "upcoming",
-    targetDate: "2026-12-02T00:00:00Z",
-    activeWindowMs: ONE_DAY_MS,
-  },
-  {
-    id: "event-8",
-    dateKey: "yakkamon.table.e8.date",
-    nameKey: "yakkamon.table.e8.name",
-    statusKey: "yakkamon.table.e8.status",
-    statusType: "upcoming",
-    targetDate: null,
-  },
-]
+export const yakkamonGenesisMonsters: YakkamonGenesisMonster[] = genesisJson.monsters.map((m) => ({
+  id: m.id,
+  dexNumber: m.dexNumber,
+  nameKey: m.nameKey as UiKey,
+  tagKey: m.tagKey as UiKey,
+  typeKey: m.typeKey as UiKey,
+  prob: formatProb(m.supply),
+  supply: m.supply,
+  circulating: m.circulating,
+  airdrop: m.airdrop,
+  abilityKey: m.abilityKey as UiKey,
+  img: m.img,
+  monsterImg: m.monsterImg,
+  color: m.color as "purple" | "blue" | "emerald",
+}))
 
-export const yakkamonGenesisMonsters: YakkamonGenesisMonster[] = [
-  {
-    id: "storm",
-    nameKey: "yakkamon.genesis.storm.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: formatProb(75),
-    supply: 75,
-    circulating: 3,
-    airdrop: 50, // Ranks 1-3 (3) + 4-10 (7) + 11-50 (40)
-    abilityKey: "yakkamon.genesis.storm.ability",
-    img: "/img/yakkamon/genesis/storm.webp",
-    monsterImg: "/img/yakkamon/genesis/raigo.webp",
-    color: "purple",
-  },
-  {
-    id: "echo",
-    nameKey: "yakkamon.genesis.echo.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: formatProb(275),
-    supply: 275,
-    circulating: 5,
-    airdrop: 203, // Ranks 1-3 (3) + 51-250 (200)
-    abilityKey: "yakkamon.genesis.echo.ability",
-    img: "/img/yakkamon/genesis/echo.webp",
-    monsterImg: "/img/yakkamon/genesis/ondi.webp",
-    color: "purple",
-  },
-  {
-    id: "ghost",
-    nameKey: "yakkamon.genesis.ghost.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: formatProb(400),
-    supply: 400,
-    circulating: 10,
-    airdrop: 257, // Ranks 4-10 (7) + 251-500 (250)
-    abilityKey: "yakkamon.genesis.ghost.ability",
-    img: "/img/yakkamon/genesis/ghost.webp",
-    monsterImg: "/img/yakkamon/genesis/kova.webp",
-    color: "purple",
-  },
-  {
-    id: "bloom",
-    nameKey: "yakkamon.genesis.bloom.name",
-    tagKey: "yakkamon.genesis.tag.legendary",
-    typeKey: "yakkamon.genesis.type.dragon",
-    prob: formatProb(2000),
-    supply: 2000,
-    circulating: 50,
-    airdrop: 1500, // Ranks 501-2,000 (1,500)
-    abilityKey: "yakkamon.genesis.bloom.ability",
-    img: "/img/yakkamon/genesis/bloom.webp",
-    monsterImg: "/img/yakkamon/genesis/salu.webp",
-    color: "purple",
-  },
-  {
-    id: "rare",
-    nameKey: "yakkamon.genesis.rare.name",
-    tagKey: "yakkamon.genesis.tag.rare",
-    typeKey: "yakkamon.genesis.type.psychic",
-    prob: formatProb(4000),
-    supply: 4000,
-    circulating: 50,
-    airdrop: 3000, // Ranks 2,001-5,000 (3,000)
-    abilityKey: "yakkamon.genesis.rare.ability",
-    img: "/img/yakkamon/genesis/rare.webp",
-    monsterImg: "/img/yakkamon/genesis/malandrix.webp",
-    color: "blue",
-  },
-  {
-    id: "uncommon",
-    nameKey: "yakkamon.genesis.uncommon.name",
-    tagKey: "yakkamon.genesis.tag.uncommon",
-    typeKey: "yakkamon.genesis.type.fire",
-    prob: formatProb(15000),
-    supply: 15000,
-    circulating: 10316,
-    airdrop: 0, // Ranks 5,001+ Not Eligible
-    abilityKey: "yakkamon.genesis.uncommon.ability",
-    img: "/img/yakkamon/genesis/uncommon.webp",
-    monsterImg: "/img/yakkamon/genesis/brazito.webp",
-    color: "emerald",
-  },
-]
+export const yakkamonExpansions = {
+  maxLevel: expansionsJson.maxLevel,
+  gymsCount: expansionsJson.gymsCount,
+  safariZones: expansionsJson.safariZones,
+  biomes: expansionsJson.biomes,
+  levels: expansionsJson.levels as YakkamonExpansionLevel[],
+}
 
-export const yakkamonUpcomingCards: YakkamonUpcomingCard[] = [
-  {
-    titleKey: "yakkamon.upcoming.card1.title",
-    descKey: "yakkamon.upcoming.card1.desc",
-    icon: "🚀",
-  },
-  {
-    titleKey: "yakkamon.upcoming.card2.title",
-    descKey: "yakkamon.upcoming.card2.desc",
-    icon: "🌸",
-  },
-  {
-    titleKey: "yakkamon.upcoming.card3.title",
-    descKey: "yakkamon.upcoming.card3.desc",
-    icon: "⚔️",
-  },
-]
+export function formatExpansionDuration(seconds: number): string {
+  if (!seconds || seconds <= 0) return "—"
+  if (seconds < 60) return `${seconds}s`
+  const totalMinutes = Math.round(seconds / 60)
+  if (totalMinutes < 60) return `${totalMinutes}m`
+  const hours = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+}
+
+export function getYakkaBuildSnapshot(): YakkaBuildSnapshot {
+  const fallback: YakkaBuildSnapshot = {
+    lastUpdated: "",
+    ronin: {
+      genesisContract: YAKKAMON_GENESIS_CONTRACT,
+      genesisTotalSupply: 22000,
+      metadataBaseUrl: "https://api.yakkamon.com/metadata/",
+    },
+    flowerPrice: null,
+    earlyAccess: {
+      status: "wave-1-live",
+      wave1StartedAt: "2026-11-30T00:00:00Z",
+      wave1Limit: 1000,
+      wave2Limit: 5000,
+      wave2Start: "2026-12-07T00:00:00Z",
+      wave2End: "2026-12-21T00:00:00Z",
+      totalRanked: 119375,
+      admittedCount: 1028,
+    },
+    signups: {
+      claimed: 168199,
+      remaining: 331801,
+      total: 500000,
+      tier: "BASIC",
+    },
+    catalogCounts: {
+      speciesActive: 39,
+      skillsTotal: 375,
+      landMaxLevel: expansionsJson.maxLevel,
+      gymsTotal: expansionsJson.gymsCount.total,
+      safariZones: expansionsJson.safariZones.length,
+    },
+    announcements: [],
+  }
+
+  try {
+    const filePath = path.resolve(process.cwd(), "public/api/yakka/yakka_data.json")
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"))
+      return {
+        ...fallback,
+        ...parsed,
+        ronin: { ...fallback.ronin, ...(parsed.ronin || {}) },
+        earlyAccess: { ...fallback.earlyAccess, ...(parsed.earlyAccess || {}) },
+        signups: { ...fallback.signups, ...(parsed.signups || {}) },
+        catalogCounts: { ...fallback.catalogCounts, ...(parsed.catalogCounts || {}) },
+        announcements: Array.isArray(parsed.announcements) ? parsed.announcements : [],
+      }
+    }
+  } catch (e) {
+    console.error("Error leyendo public/api/yakka/yakka_data.json en build:", e)
+  }
+
+  return fallback
+}
 
 export function buildYakkamonPageSchema(lang: Lang, site: URL | undefined) {
   const t = useTranslations(lang)
@@ -281,7 +190,7 @@ export function buildYakkamonPageSchema(lang: Lang, site: URL | undefined) {
           "@type": "Article",
           headline: title,
           description,
-          articleBody: `${t("yakkamon.intro")} ${t("yakkamon.intro.more")}`,
+          articleBody: `${t("yakkamon.hero.tagline")} ${t("yakkamon.basics.p1")}`,
           author: {
             "@type": "Organization",
             name: "0x Leñador",

@@ -60,8 +60,9 @@ jobs:
       - name: Purgar caché KV post-deploy
         run: |
           sleep 5
-          curl -s "https://0xlenador.xyz/api/sfl_data.json?purge=1" || true
-          curl -s "https://0xlenador.xyz/api/sfl_dashboard.json?purge=1" || true
+          curl -s "https://0xlenador.xyz/api/sfl/sfl_data.json?purge=1" || true
+          curl -s "https://0xlenador.xyz/api/sfl/sfl_dashboard.json?purge=1" || true
+          curl -s "https://0xlenador.xyz/api/yakka/yakka_data.json?purge=1" || true
 
       - name: Subir artefacto compilado
         uses: actions/upload-pages-artifact@v3

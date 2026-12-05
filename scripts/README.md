@@ -44,7 +44,7 @@ node scripts/update_sfl.js
 - Actúa como una "Máquina del Tiempo": descarga hasta 7 meses de historial de precios del mercado de Sunflower Land, usando un sistema de caché semestral (`data/sfl_history/`) para ser súper eficiente.
 - Cruza la información del juego con datos de **CoinGecko** para calcular exactamente cuántos Dólares (USD) movió cada ítem.
 - Genera cálculos matemáticos listos para graficar (volumen 24h/7d, líneas de tendencia sparkline, etc.).
-- Exporta toda esta inteligencia de mercado al archivo maestro `public/api/sfl_data.json`.
+- Exporta toda esta inteligencia de mercado al archivo maestro `public/api/sfl/sfl_data.json`.
 *(Nota: Bot de Github Actions).*
 
 ### 4. Tendencias Rápidas de SFL (`update_dashboard.js`)
@@ -56,5 +56,5 @@ node scripts/update_dashboard.js
 **¿Qué hace este script?**
 - Se conecta de forma privada a la API de SFL utilizando un Token de autenticación JWT.
 - Descarga una "fotografía" rápida del ecosistema: Volumen total del mercado en las últimas horas y los intercambios más grandes (Whale Traders).
-- Lo guarda en `public/api/sfl_dashboard.json` para mostrar un resumen económico rápido en la web.
+- Lo guarda en `public/api/sfl/sfl_dashboard.json` para mostrar un resumen económico rápido en la web.
 *(Nota: Bot de Github Actions).*

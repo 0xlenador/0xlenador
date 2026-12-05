@@ -26,7 +26,9 @@ async function updateDashboardData() {
       throw new Error("La API respondió pero el JSON no contiene los datos esperados de trends.")
     }
     
-    const savePath = path.join(process.cwd(), "public", "api", "sfl_dashboard.json")
+    const saveDir = path.join(process.cwd(), "public", "api", "sfl")
+    await fs.mkdir(saveDir, { recursive: true })
+    const savePath = path.join(saveDir, "sfl_dashboard.json")
     await fs.writeFile(savePath, JSON.stringify(data, null, 2), "utf8")
     
     console.log(`✅ Datos de Dashboard guardados exitosamente en ${savePath}`)

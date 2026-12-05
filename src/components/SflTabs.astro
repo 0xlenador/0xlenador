@@ -1,4 +1,5 @@
 ---
+import GameTabs, { type GameTabItem } from "./GameTabs.astro"
 import { getLangFromUrl, useTranslations, getLocalizedPath } from "../i18n/utils"
 
 interface Props {
@@ -10,7 +11,7 @@ const lang = getLangFromUrl(Astro.url)
 const t = useTranslations(lang)
 const loc = (path: string) => getLocalizedPath(path, lang)
 
-const tabs = [
+const tabs: GameTabItem[] = [
   {
     id: "hub",
     href: loc("/sunflowerland"),
@@ -69,51 +70,10 @@ const tabs = [
 ]
 ---
 
-<div class="relative z-20 w-full">
-  <span class="price-value hidden" data-coin-id="flower-2"></span>
-  <div class="sfl-tabs-bar bg-black/30 border border-white/[0.03] rounded-xl p-1 flex items-center w-full overflow-x-auto scrollbar-none gap-1 sm:gap-0">
-    {
-      tabs.map((tab) => {
-        const isActive = tab.id === activeTab
-        return (
-          <a
-            href={tab.href}
-            data-astro-prefetch
-            class:list={[
-              "shrink-0 sm:shrink sm:flex-1 flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all duration-300 group whitespace-nowrap select-none",
-              isActive
-                ? "bg-white/5 text-emerald-400 shadow-sm border border-white/5 active-sfl-tab"
-                : "text-white/40 hover:text-white/80 hover:bg-white/[0.02] border border-transparent",
-            ]}
-          >
-            <img
-              src={tab.icon}
-              alt={tab.label}
-              class:list={[
-                "w-4 h-4 sm:w-5 sm:h-5 object-contain drop-shadow-md shrink-0",
-                isActive
-                  ? "opacity-100 scale-110"
-                  : "opacity-50 grayscale-[80%] transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100",
-              ]}
-              loading="lazy"
-            />
-            <span class="tracking-wide uppercase hidden sm:inline">{tab.label}</span>
-            <span class="tracking-wide uppercase inline sm:hidden">{tab.mobileLabel || tab.label}</span>
-          </a>
-        )
-      })
-    }
-  </div>
-</div>
+<GameTabs tabs={tabs} activeTab={activeTab} barClass="sfl-tabs-bar">
+  <span slot="before" class="price-value hidden" data-coin-id="flower-2"></span>
+</GameTabs>
 <style>
-  .sfl-tabs-bar {
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .sfl-tabs-bar::-webkit-scrollbar {
-    display: none;
-  }
   .marquee-container {
     display: flex;
     overflow: hidden;
@@ -744,14 +704,6 @@ const tabs = [
         window.updateTabOil(e.target.value)
       })
     })
-
-    // Centrar suavemente la pestaña activa en móviles si hay desbordamiento horizontal
-    const activeTabEl = document.querySelector(".sfl-tabs-bar .active-sfl-tab")
-    const tabBar = document.querySelector(".sfl-tabs-bar")
-    if (activeTabEl && tabBar && tabBar.scrollWidth > tabBar.clientWidth) {
-      const targetScroll = activeTabEl.offsetLeft - (tabBar.clientWidth / 2) + (activeTabEl.clientWidth / 2)
-      tabBar.scrollTo({ left: Math.max(0, targetScroll), behavior: "smooth" })
-    }
 
     // Inicializar ticker interactivo infinito con pausa en clic y arrastre con el dedo
     setupInteractiveMarquee()

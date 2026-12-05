@@ -959,7 +959,7 @@ function renderTable(filterText = "", isInitialLoad = false): void {
 
 async function fetchAndMergeBuds(cacheBuster: number): Promise<boolean> {
   try {
-    const response = await fetch(`/api/sfl_buds.json?v=${cacheBuster}`)
+    const response = await fetch(`/api/sfl/sfl_buds.json?v=${cacheBuster}`)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const budsJson = (await response.json()) as RawBudsApiResponse
 
@@ -1270,7 +1270,7 @@ async function fetchData(silent = false, forceRefresh = false): Promise<void> {
     let json = (await SflMarket.fetchMarketData(forceRefresh)) as RawMarketApiResponse | null
 
     if (!json) {
-      const response = await fetch(`/api/sfl_data.json?v=${cacheBuster}`)
+      const response = await fetch(`/api/sfl/sfl_data.json?v=${cacheBuster}`)
       if (!response.ok) {
         throw new Error(`No se pudo cargar el archivo local: ${response.status}`)
       }
@@ -1278,7 +1278,7 @@ async function fetchData(silent = false, forceRefresh = false): Promise<void> {
     }
 
     try {
-      const dashResponse = await fetch(`/api/sfl_dashboard.json?v=${cacheBuster}`)
+      const dashResponse = await fetch(`/api/sfl/sfl_dashboard.json?v=${cacheBuster}`)
       if (dashResponse.ok) {
         dashboardData = (await dashResponse.json()) as MarketDashboardData
       }

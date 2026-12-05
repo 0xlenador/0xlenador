@@ -31,7 +31,7 @@ let flowerUsd = 0.1388
 let bettyRatio = OFFICIAL_COINS_PER_FLOWER
 
 try {
-  const sflDataPath = path.resolve(process.cwd(), "public/api/sfl_data.json")
+  const sflDataPath = path.resolve(process.cwd(), "public/api/sfl/sfl_data.json")
   if (fs.existsSync(sflDataPath)) {
     const sflData = JSON.parse(fs.readFileSync(sflDataPath, "utf8"))
     flowerUsd = Number(sflData.flowerPrice) || 0.1388

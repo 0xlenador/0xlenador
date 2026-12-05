@@ -3,7 +3,7 @@ import path from "path"
 import { fileURLToPath } from "url"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const BUDS_JSON_PATH = path.join(__dirname, "../public/api/sfl_buds.json")
+const BUDS_JSON_PATH = path.join(__dirname, "../public/api/sfl/sfl_buds.json")
 const TRAITS_JSON_PATH = path.join(__dirname, "../src/content/data/sfl/buds.json")
 
 const DEFAULT_TYPE_BOOSTS = {

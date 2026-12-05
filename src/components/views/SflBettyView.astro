@@ -915,7 +915,7 @@ const faqItems = [
     }
 
     try {
-      const res = await fetch("/api/sfl_data.json?t=" + new Date().getTime())
+      const res = await fetch("/api/sfl/sfl_data.json?t=" + new Date().getTime())
       if (!res.ok) throw new Error("API error")
       const json = await res.json()
       marketData = json.items || {}

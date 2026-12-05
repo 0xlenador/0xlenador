@@ -1,0 +1,113 @@
+---
+export interface GameTabItem {
+  id: string
+  href?: string
+  label: string
+  mobileLabel?: string
+  icon: string
+  soon?: boolean
+  soonLabel?: string
+}
+
+interface Props {
+  tabs: GameTabItem[]
+  activeTab: string
+  barClass?: string
+}
+
+const { tabs, activeTab, barClass = "" } = Astro.props
+---
+
+<div class="relative z-20 w-full">
+  <slot name="before" />
+  <div
+    class:list={[
+      "game-tabs-bar no-scrollbar bg-black/30 border border-white/[0.03] rounded-xl p-1 flex items-center w-full overflow-x-auto gap-1 sm:gap-0",
+      barClass,
+    ]}
+  >
+    {
+      tabs.map((tab) => {
+        const isActive = tab.id === activeTab && !tab.soon
+        const isSoon = Boolean(tab.soon)
+
+        return (
+          <a
+            href={isSoon ? "#" : tab.href || "#"}
+            data-astro-prefetch={!isSoon ? "" : undefined}
+            aria-current={isActive ? "page" : undefined}
+            aria-disabled={isSoon ? "true" : undefined}
+            tabindex={isSoon ? -1 : undefined}
+            class:list={[
+              "shrink-0 sm:shrink sm:flex-1 flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all duration-300 group whitespace-nowrap select-none",
+              isActive
+                ? "bg-white/5 text-emerald-400 shadow-sm border border-white/5 active-game-tab"
+                : isSoon
+                  ? "text-white/35 border border-transparent cursor-not-allowed opacity-75"
+                  : "text-white/40 hover:text-white/80 hover:bg-white/[0.02] border border-transparent",
+            ]}
+          >
+            <img
+              src={tab.icon}
+              alt={tab.label}
+              class:list={[
+                "w-4 h-4 sm:w-5 sm:h-5 object-contain drop-shadow-md shrink-0",
+                isActive
+                  ? "opacity-100 scale-110"
+                  : isSoon
+                    ? "opacity-40 grayscale"
+                    : "opacity-50 grayscale-[80%] transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100",
+              ]}
+              loading="lazy"
+            />
+            <span class="tracking-wide uppercase hidden sm:inline">{tab.label}</span>
+            <span class="tracking-wide uppercase inline sm:hidden">
+              {tab.mobileLabel || tab.label}
+            </span>
+            {isSoon && tab.soonLabel && (
+              <span class="text-[8px] sm:text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.05] text-white/45 border border-white/10 leading-none">
+                {tab.soonLabel}
+              </span>
+            )}
+          </a>
+        )
+      })
+    }
+  </div>
+  <slot />
+</div>
+
+<style>
+  .game-tabs-bar {
+    -webkit-overflow-scrolling: touch;
+  }
+</style>
+
+<script>
+  function initGameTabsBar() {
+    document.querySelectorAll<HTMLElement>(".game-tabs-bar").forEach((bar) => {
+      const activeTabEl = bar.querySelector<HTMLElement>(".active-game-tab")
+      if (activeTabEl && bar.scrollWidth > bar.clientWidth) {
+        const targetScroll =
+          activeTabEl.offsetLeft - bar.clientWidth / 2 + activeTabEl.clientWidth / 2
+        bar.scrollTo({ left: Math.max(0, targetScroll), behavior: "smooth" })
+      }
+
+      if (bar.dataset.soonBound === "true") return
+      bar.dataset.soonBound = "true"
+      bar.addEventListener("click", (e) => {
+        const disabledLink = (e.target as HTMLElement | null)?.closest('a[aria-disabled="true"]')
+        if (disabledLink) {
+          e.preventDefault()
+        }
+      })
+    })
+  }
+
+  document.addEventListener("astro:page-load", initGameTabsBar)
+  if (document.readyState === "complete" || document.readyState === "interactive") {
+    initGameTabsBar()
+  } else {
+    document.addEventListener("DOMContentLoaded", initGameTabsBar)
+  }
+</script>

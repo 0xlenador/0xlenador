@@ -2042,7 +2042,7 @@ const getCompactText = (name: string, boost: string) => {
 
     async function fetchLiveMarketData() {
       try {
-        const res = await fetch("/api/sfl_data.json?t=" + Date.now())
+        const res = await fetch("/api/sfl/sfl_data.json?t=" + Date.now())
         if (res.ok) {
           const data = await res.json()
           marketDataCache = data
