@@ -5,6 +5,7 @@
 
 export const STAMINA_PER_CHUNK = 25
 export const FARM_MAX_LEVEL = 10
+export const FIGHTER_MAX_LEVEL = 60
 
 export interface StaminaBreakdown {
   total: number
@@ -18,6 +19,20 @@ export interface StaminaPrediction {
   min: number
   max: number
   calibrated: boolean
+}
+
+export interface FighterStatsSnapshot {
+  hp: number
+  atk: number
+  def: number
+  spd: number
+}
+
+export interface FighterStatsPrediction extends FighterStatsSnapshot {
+  level: number
+  milestoneBonusPct: number
+  reachLv60: FighterStatsSnapshot
+  ceiling: FighterStatsSnapshot
 }
 
 export interface TypeChartEntry {
@@ -104,7 +119,7 @@ const ARCHETYPE_MAP: Record<string, ArchetypeWeights> = {
   support: { hp: 0.5, atk: 0.3, def: 0.4, spd: 0.6 },
 }
 
-const GROWTH_TIERS: Array<{ key: string; min: number; max: number }> = [
+export const GROWTH_TIERS: Array<{ key: string; min: number; max: number }> = [
   { key: "F", min: 0.35, max: 0.44 },
   { key: "E", min: 0.45, max: 0.54 },
   { key: "D", min: 0.55, max: 0.64 },
@@ -145,6 +160,22 @@ const TYPE_CHART: Record<string, TypeChartEntry> = {
   normal: { resists: ["water", "dragon", "grass"], strongAgainst: ["dragon", "dark"] },
   ice: { resists: ["bug", "water", "electric"], strongAgainst: ["bug", "water", "normal"] },
   bug: { resists: ["electric", "grass", "dark"], strongAgainst: ["electric", "grass"] },
+}
+
+const HUNTS_BY_TYPE: Record<string, string[]> = {
+  normal: ["normal", "grass", "water"],
+  grass: ["grass", "normal", "bug"],
+  water: ["water", "normal", "grass"],
+  fire: ["fire", "normal", "rock"],
+  rock: ["rock", "fire", "normal"],
+  wind: ["wind", "normal", "bug"],
+  electric: ["electric", "normal", "water"],
+  bug: ["bug", "grass", "normal"],
+  ice: ["ice", "water", "normal"],
+  dark: ["dark", "psychic", "normal"],
+  psychic: ["psychic", "dark", "spirit"],
+  spirit: ["spirit", "psychic", "dark"],
+  dragon: ["dragon", "fire", "wind"],
 }
 
 const BASIC_ATTACK_MAP: Record<string, { name: string; power: number; element: string }> = {
@@ -205,16 +236,41 @@ function evalHpCurve(base: number, mappedLv: number): number {
   return Math.max(1, Math.round(base * (4 / 7) * (q / (1 - q))))
 }
 
-function mapFarmerLevel(lv: number): number {
-  const clamped = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(lv)))
-  return 1 + (98 * (clamped - 1)) / (FARM_MAX_LEVEL - 1)
+function evalLogStat(k: number, base: number, mappedLv: number): number {
+  const z = Math.log((mappedLv + k) / (1 + k)) / Math.log((99 + k) / (1 + k))
+  return Math.floor(base * (0.05 + 0.95 * z))
+}
+
+function mapLevel(lv: number, maxLv: number): number {
+  const clamped = Math.min(maxLv, Math.max(1, Math.round(lv)))
+  return 1 + (98 * (clamped - 1)) / (maxLv - 1)
+}
+
+function getCombatMilestonePct(lv: number): number {
+  let pct = 0
+  if (lv >= 10) pct += 10
+  if (lv >= 20) pct += 10
+  return pct
+}
+
+function evalCombatStat(
+  kind: "hp" | "atk" | "def" | "spd",
+  base: number,
+  combatLv: number,
+): number {
+  const clamped = Math.min(FIGHTER_MAX_LEVEL, Math.max(1, Math.round(combatLv)))
+  const mult = 1 + getCombatMilestonePct(clamped) / 100
+  const mapped = mapLevel(clamped, FIGHTER_MAX_LEVEL)
+  if (kind === "hp") return Math.round(evalHpCurve(base, mapped) * mult)
+  const k = kind === "atk" ? 8 : kind === "def" ? 6 : 7
+  return Math.round(evalLogStat(k, base, mapped) * mult)
 }
 
 function evalSr(baseLv1Hp: number, hpMult: number, farmLevel: number): number {
   const clampedLv = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(farmLevel)))
   const baseLv1 = evalHpCurve(baseLv1Hp, 1)
   if (clampedLv <= 1) return baseLv1
-  const gain = evalHpCurve(hpMult, mapFarmerLevel(clampedLv)) - evalHpCurve(hpMult, 1)
+  const gain = evalHpCurve(hpMult, mapLevel(clampedLv, FARM_MAX_LEVEL)) - evalHpCurve(hpMult, 1)
   const floorMin = (Math.floor(baseLv1 / STAMINA_PER_CHUNK) + (clampedLv - 1)) * STAMINA_PER_CHUNK
   return Math.max(baseLv1 + gain, floorMin)
 }
@@ -236,9 +292,135 @@ function resolveTierPercent(species: SpeciesBase, arch: ArchetypeWeights, tierPc
 }
 
 /**
+ * Invierte `evalCombatStat` para hallar el rango `[lo, hi]` de base individual que produce el stat real observado,
+ * y elige dentro de ese intervalo el valor más cercano al prior teórico de Especie + Build + Tier.
+ */
+function solveCombatBase(
+  kind: "hp" | "atk" | "def" | "spd",
+  observedVal: number,
+  currentLv: number,
+  priorBase: number,
+): number {
+  const target = Math.max(1, Math.round(observedVal))
+  const maxSearch = Math.max(5000, target * 60)
+
+  // Buscar cota inferior (primer punto >= target) y superior (último punto <= target)
+  let lo = 1
+  let hi = maxSearch
+  for (let i = 0; i < 45; i++) {
+    const mid = (lo + hi) / 2
+    if (evalCombatStat(kind, mid, currentLv) < target) lo = mid
+    else hi = mid
+  }
+  const minBase = hi
+
+  lo = minBase
+  hi = maxSearch
+  for (let i = 0; i < 45; i++) {
+    const mid = (lo + hi) / 2
+    if (evalCombatStat(kind, mid, currentLv) <= target) lo = mid
+    else hi = mid
+  }
+  const maxBase = lo
+
+  if (priorBase >= minBase && priorBase <= maxBase) return priorBase
+  if (priorBase < minBase) return minBase
+  return maxBase
+}
+
+/**
+ * Calcula HP, Attack, Defence y Speed reales de un Yakkamon en cualquier Nivel de Combate `1..60`,
+ * calibrando cada stat individualmente a partir de los valores observados en la API + hitos Nv.10/Nv.20.
+ */
+export function predictFighterStats(params: {
+  speciesName: string | null
+  buildName: string | null
+  growthTier: string | null
+  currentCombatLevel: number
+  currentStats: FighterStatsSnapshot
+  targetLevel: number
+}): FighterStatsPrediction {
+  const curLv = Math.min(FIGHTER_MAX_LEVEL, Math.max(1, Math.round(params.currentCombatLevel)))
+  const targetLv = Math.min(FIGHTER_MAX_LEVEL, Math.max(1, Math.round(params.targetLevel)))
+
+  const sp = SPECIES_BASE_MAP[(params.speciesName || "").trim().toLowerCase()]
+  const archKey = (params.buildName || "balanced").replace(/\s+/g, "").toLowerCase()
+  const arch = ARCHETYPE_MAP[archKey] || ARCHETYPE_MAP.balanced
+  const tierKey = (params.growthTier || "B").trim().toUpperCase()
+  const tierDef = GROWTH_TIERS.find((t) => t.key === tierKey) || GROWTH_TIERS[4]
+  const midTp = (tierDef.min + tierDef.max) / 2
+  const effTp = sp ? resolveTierPercent(sp, arch, midTp) : midTp
+  const maxTp = sp ? resolveTierPercent(sp, arch, 1.0) : 1.0
+
+  const priorHp = sp ? sp.hp * arch.hp * effTp : params.currentStats.hp * 1.5
+  const priorAtk = sp ? sp.atk * arch.atk * effTp : params.currentStats.atk * 10
+  const priorDef = sp ? sp.def * arch.def * effTp : params.currentStats.def * 10
+  const priorSpd = sp ? sp.spd * arch.spd * effTp : params.currentStats.spd * 10
+
+  const baseHp = solveCombatBase("hp", params.currentStats.hp, curLv, priorHp)
+  const baseAtk = solveCombatBase("atk", params.currentStats.atk, curLv, priorAtk)
+  const baseDef = solveCombatBase("def", params.currentStats.def, curLv, priorDef)
+  const baseSpd = solveCombatBase("spd", params.currentStats.spd, curLv, priorSpd)
+
+  const reachLv60: FighterStatsSnapshot = {
+    hp: evalCombatStat("hp", baseHp, FIGHTER_MAX_LEVEL),
+    atk: evalCombatStat("atk", baseAtk, FIGHTER_MAX_LEVEL),
+    def: evalCombatStat("def", baseDef, FIGHTER_MAX_LEVEL),
+    spd: evalCombatStat("spd", baseSpd, FIGHTER_MAX_LEVEL),
+  }
+
+  const ceiling: FighterStatsSnapshot = {
+    hp: Math.max(
+      Math.round(reachLv60.hp * 1.15),
+      sp ? evalCombatStat("hp", sp.hp * arch.hp * maxTp * 1.25, FIGHTER_MAX_LEVEL) : reachLv60.hp,
+    ),
+    atk: Math.max(
+      Math.round(reachLv60.atk * 1.15),
+      sp
+        ? evalCombatStat("atk", sp.atk * arch.atk * maxTp * 1.25, FIGHTER_MAX_LEVEL)
+        : reachLv60.atk,
+    ),
+    def: Math.max(
+      Math.round(reachLv60.def * 1.15),
+      sp
+        ? evalCombatStat("def", sp.def * arch.def * maxTp * 1.25, FIGHTER_MAX_LEVEL)
+        : reachLv60.def,
+    ),
+    spd: Math.max(
+      Math.round(reachLv60.spd * 1.15),
+      sp
+        ? evalCombatStat("spd", sp.spd * arch.spd * maxTp * 1.25, FIGHTER_MAX_LEVEL)
+        : reachLv60.spd,
+    ),
+  }
+
+  if (targetLv === curLv) {
+    return {
+      level: targetLv,
+      milestoneBonusPct: getCombatMilestonePct(targetLv),
+      hp: params.currentStats.hp,
+      atk: params.currentStats.atk,
+      def: params.currentStats.def,
+      spd: params.currentStats.spd,
+      reachLv60,
+      ceiling,
+    }
+  }
+
+  return {
+    level: targetLv,
+    milestoneBonusPct: getCombatMilestonePct(targetLv),
+    hp: evalCombatStat("hp", baseHp, targetLv),
+    atk: evalCombatStat("atk", baseAtk, targetLv),
+    def: evalCombatStat("def", baseDef, targetLv),
+    spd: evalCombatStat("spd", baseSpd, targetLv),
+    reachLv60,
+    ceiling,
+  }
+}
+
+/**
  * Predice la Stamina de granja del Yakkamon en cualquier nivel `1..10`.
- * - Si el NFT está en Nv. 2+, calibra exactamente su multiplicador individual real a partir de la Stamina observada en la API.
- * - Si el NFT está en Nv. 1, usa su Especie + Build + rango oficial de Growth Tier (anclado a su Stamina real de Nv. 1).
  */
 export function predictFarmerStamina(params: {
   speciesName: string | null
@@ -267,11 +449,9 @@ export function predictFarmerStamina(params: {
   const tierKey = (params.growthTier || "B").trim().toUpperCase()
   const tierDef = GROWTH_TIERS.find((t) => t.key === tierKey) || GROWTH_TIERS[4]
 
-  // Fallback seguro por especie desconocida: derivar baseLv1Hp desde Stamina actual
   const hpNorm = sp ? Math.max(1, 0.5 / arch.hp) : 1
-  const lv1BaseHp = sp ? sp.hp * arch.hp * 0.7 * hpNorm : curStamina / ((4 / 7) * 1.0)
+  const lv1BaseHp = sp ? sp.hp * arch.hp * 0.7 * hpNorm : curStamina / (4 / 7)
 
-  // Caso 1: NFT en Farm Lv 2+ -> invertir `evalSr` para calibrar el multiplicador exacto individual del NFT
   if (baseLv >= 2) {
     let lo = 1
     let hi = Math.max(10000, curStamina * 12)
@@ -290,7 +470,6 @@ export function predictFarmerStamina(params: {
     }
   }
 
-  // Caso 2: NFT en Farm Lv 1 -> usar curva de Especie + Build + límites exactos de su Growth Tier
   const expectedLv1 = evalSr(lv1BaseHp, 0, 1)
   const anchorRatio = expectedLv1 > 0 ? curStamina / expectedLv1 : 1
   const calibratedLv1Hp = lv1BaseHp * anchorRatio
@@ -321,29 +500,6 @@ export function calcActionsPerSec(speed: number): number {
   return 3 - 2 * Math.exp(-spd / 200)
 }
 
-/**
- * Fórmula oficial `Kve` del motor de combate:
- * floor((power * atk * variancePct[85..115] * multPct[100] * sqrt(level)) / (600 * (100 * atk + 35 * defRival)))
- */
-export function calcDamageRange(
-  power: number,
-  atk: number,
-  defRival: number,
-  level: number,
-  multPct = 100,
-): { min: number; max: number } {
-  const safeAtk = Math.max(1, atk)
-  const safeDef = Math.max(0, defRival)
-  const safeLv = Math.max(1, level)
-  const safePower = Math.max(1, power)
-  const denom = 600 * (100 * safeAtk + 35 * safeDef)
-  const baseFactor = safePower * safeAtk * multPct * Math.sqrt(safeLv)
-
-  const min = Math.max(1, Math.floor((baseFactor * 85) / denom))
-  const max = Math.max(1, Math.floor((baseFactor * 115) / denom))
-  return { min, max }
-}
-
 export function getTypeMatchups(rawType: string | null): TypeMatchupSummary | null {
   if (!rawType) return null
   const t = rawType.trim().toLowerCase()
@@ -362,6 +518,11 @@ export function getTypeMatchups(rawType: string | null): TypeMatchupSummary | nu
     weakTo,
     basicAttack,
   }
+}
+
+export function getMonsterHunts(rawType: string | null): string[] {
+  if (!rawType) return []
+  return HUNTS_BY_TYPE[rawType.trim().toLowerCase()] || []
 }
 
 export function getFarmPerks(rawType: string | null, farmLevel: number): FarmPerkItem[] {
