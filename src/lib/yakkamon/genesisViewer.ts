@@ -226,6 +226,11 @@ const RARITY_STYLES: Record<string, { badge: string; aura: string; ring: string 
     aura: "from-white/10 via-white/5 to-transparent",
     ring: "border-white/20",
   },
+  "bad egg": {
+    badge: "bg-rose-500/20 text-rose-200 border-rose-400/40",
+    aura: "from-rose-500/25 via-red-500/10 to-transparent",
+    ring: "border-rose-400/40",
+  },
 }
 
 const DEFAULT_RARITY_STYLE = {

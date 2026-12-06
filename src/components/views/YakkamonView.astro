@@ -10,12 +10,14 @@ import directoryData from "../../content/data/directory.json"
 import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
 import type { UiKey } from "../../i18n/ui"
 import {
+  REVEALED_GENESIS_COUNT,
   TOTAL_GENESIS_SUPPLY,
   YAKKAMON_GENESIS_CONTRACT,
   YAKKAPEDIA_URL,
   formatExpansionDuration,
   getYakkaBuildSnapshot,
   yakkamonExpansions,
+  yakkamonGenesisBadEggs,
   yakkamonGenesisMonsters,
 } from "../../data/yakkamon"
 
@@ -352,15 +354,23 @@ const expansionCards = [
   },
 ]
 
-const totalGenesisCirculating = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.circulating, 0)
-const totalGenesisPercent = ((totalGenesisCirculating / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
-const airdropGenesisCount = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.airdrop, 0)
-const airdropGenesisPercent = ((airdropGenesisCount / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
-const unallocatedGenesisCount =
-  TOTAL_GENESIS_SUPPLY - (totalGenesisCirculating + airdropGenesisCount)
-const unallocatedGenesisPercent = ((unallocatedGenesisCount / TOTAL_GENESIS_SUPPLY) * 100).toFixed(
+const totalGenesisMintAndAirdrop = yakkamonGenesisMonsters.reduce(
+  (acc, m) => acc + m.mintAndAirdrop,
+  0,
+)
+const totalGenesisLeaderboard = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.leaderboard, 0)
+const totalGenesisEvents = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.event, 0)
+const totalGenesisBadEggs = yakkamonGenesisBadEggs.count
+
+const mintAirdropGenesisPercent = (
+  (totalGenesisMintAndAirdrop / TOTAL_GENESIS_SUPPLY) *
+  100
+).toFixed(1)
+const leaderboardGenesisPercent = ((totalGenesisLeaderboard / TOTAL_GENESIS_SUPPLY) * 100).toFixed(
   1,
 )
+const eventsGenesisPercent = ((totalGenesisEvents / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
+const badEggsGenesisPercent = ((totalGenesisBadEggs / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
 
 const faqItems = [
   { pregunta: t("yakkamon.faq.q1"), respuesta: t("yakkamon.faq.a1") },
@@ -940,7 +950,7 @@ const faqItems = [
     </div>
 
     <div class="rounded-2xl border border-terminal-border overflow-hidden bg-black/30">
-      <div class="overflow-x-auto">
+      <div class="overflow-x-auto custom-scrollbar">
         <table class="ops-table">
           <thead>
             <tr>
@@ -1031,11 +1041,14 @@ const faqItems = [
             <h3 class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.25em] mb-1">
               {t("yakkamon.genesis.totalBar.title")}
             </h3>
-            <div class="flex items-baseline gap-2.5">
+            <div class="flex items-baseline gap-2 flex-wrap">
               <span
                 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-none"
               >
-                {totalGenesisCirculating.toLocaleString(locale)}
+                {REVEALED_GENESIS_COUNT.toLocaleString(locale)}
+              </span>
+              <span class="text-xs font-mono text-emerald-400/90">
+                {t("yakkamon.genesis.totalBar.revealedLabel")}
               </span>
               <span class="text-sm text-terminal-muted font-light">
                 / {TOTAL_GENESIS_SUPPLY.toLocaleString(locale)}
@@ -1060,19 +1073,29 @@ const faqItems = [
         <div class="w-full h-2.5 apple-glass-track rounded-full overflow-hidden flex mb-3">
           <div
             class="h-full apple-glass-fill apple-glass-total rounded-l-full"
-            style={`width: ${totalGenesisPercent}%`}
+            style={`width: ${mintAirdropGenesisPercent}%`}
           >
           </div>
           <div
-            class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
-            style={`width: ${airdropGenesisPercent}%`}
+            class="h-full apple-glass-fill apple-glass-blue"
+            style={`width: ${leaderboardGenesisPercent}%`}
+          >
+          </div>
+          <div
+            class="h-full genesis-pending-bar transition-all duration-700"
+            style={`width: ${eventsGenesisPercent}%`}
+          >
+          </div>
+          <div
+            class="h-full bg-rose-500/80 border-l border-black/40 rounded-r-full transition-all duration-700"
+            style={`width: ${badEggsGenesisPercent}%`}
           >
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           <div
-            class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+            class="flex items-center gap-2 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
           >
             <span
               class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
@@ -1080,31 +1103,45 @@ const faqItems = [
             <span class="text-terminal-secondary truncate">{t("yakkamon.genesis.circulating")}</span
             >
             <span class="text-white font-semibold ml-auto whitespace-nowrap">
-              {totalGenesisPercent}%
+              {totalGenesisMintAndAirdrop.toLocaleString(locale)} ({mintAirdropGenesisPercent}%)
             </span>
           </div>
 
           <div
-            class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+            class="flex items-center gap-2 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
           >
-            <span class="w-2 h-2 rounded-sm bg-white/20 genesis-stripe-dot shrink-0"></span>
+            <span
+              class="w-2 h-2 rounded-full bg-sky-400 shrink-0 shadow-[0_0_8px_rgba(56,189,248,0.6)]"
+            ></span>
             <span class="text-terminal-secondary truncate">
               {t("yakkamon.genesis.totalBar.airdropTitle")}
             </span>
             <span class="text-white/90 font-semibold ml-auto whitespace-nowrap">
-              {airdropGenesisPercent}%
+              {totalGenesisLeaderboard.toLocaleString(locale)} ({leaderboardGenesisPercent}%)
             </span>
           </div>
 
           <div
-            class="flex items-center gap-2.5 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+            class="flex items-center gap-2 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
           >
-            <span class="w-2 h-2 rounded-full bg-white/[0.15] shrink-0"></span>
+            <span class="w-2 h-2 rounded-sm bg-white/20 genesis-stripe-dot shrink-0"></span>
             <span class="text-terminal-muted truncate">
               {t("yakkamon.genesis.totalBar.unallocated")}
             </span>
-            <span class="text-terminal-muted font-semibold ml-auto whitespace-nowrap">
-              {unallocatedGenesisPercent}%
+            <span class="text-terminal-secondary font-semibold ml-auto whitespace-nowrap">
+              {totalGenesisEvents.toLocaleString(locale)} ({eventsGenesisPercent}%)
+            </span>
+          </div>
+
+          <div
+            class="flex items-center gap-2 bg-rose-500/[0.05] border border-rose-500/20 rounded-lg px-3 py-2 text-xs font-mono"
+          >
+            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+            <span class="text-rose-200/85 truncate">
+              {t("yakkamon.genesis.totalBar.badEggs")}
+            </span>
+            <span class="text-rose-300 font-semibold ml-auto whitespace-nowrap">
+              {totalGenesisBadEggs.toLocaleString(locale)} ({badEggsGenesisPercent}%)
             </span>
           </div>
         </div>
@@ -1114,8 +1151,9 @@ const faqItems = [
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-8">
         {
           yakkamonGenesisMonsters.map((m, idx) => {
+            const mintAirdropPercent = (m.mintAndAirdrop / m.supply) * 100
+            const leaderboardPercent = (m.leaderboard / m.supply) * 100
             const circulatingPercent = (m.circulating / m.supply) * 100
-            const airdropPercent = (m.airdrop / m.supply) * 100
             const fillClass =
               m.color === "purple"
                 ? "apple-glass-purple"
@@ -1181,34 +1219,39 @@ const faqItems = [
 
                 <div class="mt-3 pt-3 border-t border-white/[0.05]">
                   <div class="flex items-center justify-between text-[10px] font-mono mb-1.5">
-                    <span class="text-terminal-secondary">
+                    <span class="text-terminal-secondary truncate">
                       <span class="text-white/90 font-semibold">
-                        {m.circulating.toLocaleString(locale)}
+                        {m.mintAndAirdrop.toLocaleString(locale)}
                       </span>
-                      {m.airdrop > 0 && (
+                      {m.leaderboard > 0 && (
+                        <span class="text-sky-300/85 ml-1">
+                          + {m.leaderboard.toLocaleString(locale)}{" "}
+                          {t("yakkamon.genesis.leaderboardShort")}
+                        </span>
+                      )}
+                      {m.event > 0 && (
                         <span class="text-terminal-muted ml-1">
-                          + {m.airdrop.toLocaleString(locale)}{" "}
-                          {t("yakkamon.genesis.airdrop").toLowerCase()}
+                          + {m.event.toLocaleString(locale)} {t("yakkamon.genesis.events")}
                         </span>
                       )}
                       <span class="text-terminal-muted ml-1">
                         / {m.supply.toLocaleString(locale)}
                       </span>
                     </span>
-                    <span class="text-terminal-secondary font-semibold">
+                    <span class="text-terminal-secondary font-semibold shrink-0 ml-2">
                       {circulatingPercent.toFixed(1)}%
                     </span>
                   </div>
 
                   <div class="w-full h-2 apple-glass-track rounded-full overflow-hidden flex">
                     <div
-                      class={`h-full apple-glass-fill ${fillClass} ${m.airdrop > 0 ? "rounded-l-full" : "rounded-full"}`}
-                      style={`width: ${circulatingPercent}%`}
+                      class={`h-full apple-glass-fill ${fillClass} ${m.leaderboard > 0 ? "rounded-l-full" : "rounded-full"}`}
+                      style={`width: ${mintAirdropPercent}%`}
                     />
-                    {m.airdrop > 0 && (
+                    {m.leaderboard > 0 && (
                       <div
                         class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
-                        style={`width: ${airdropPercent}%`}
+                        style={`width: ${leaderboardPercent}%`}
                       />
                     )}
                   </div>
@@ -1221,7 +1264,7 @@ const faqItems = [
 
       <!-- Tabla Compacta de Genesis -->
       <div class="rounded-2xl border border-terminal-border overflow-hidden bg-black/25">
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto custom-scrollbar">
           <table class="ops-table">
             <thead>
               <tr>
@@ -1257,13 +1300,59 @@ const faqItems = [
                       {m.supply.toLocaleString(locale)}
                     </td>
                     <td class="whitespace-nowrap">
-                      {m.circulating.toLocaleString(locale)} + {m.airdrop.toLocaleString(locale)}
+                      {m.circulating.toLocaleString(locale)} + {m.event.toLocaleString(locale)}{" "}
+                      {t("yakkamon.genesis.events")}
                     </td>
                     <td class="text-emerald-400 font-semibold whitespace-nowrap">{m.prob}</td>
                     <td class="text-xs text-white/80">{t(m.abilityKey)}</td>
                   </tr>
                 ))
               }
+              <tr class="bg-rose-500/[0.04]">
+                <td class="font-bold text-rose-200 whitespace-nowrap">
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="w-6 h-6 rounded-md bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        class="w-4 h-4 text-rose-400"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          d="M12 3c-3.8 0-7 4.7-7 10a7 7 0 0 0 14 0c0-5.3-3.2-10-7-10Z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m12 7-2 4 3 2-2 4"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span>{t(yakkamonGenesisBadEggs.nameKey)}</span>
+                  </div>
+                </td>
+                <td class="text-white/40 whitespace-nowrap">{yakkamonGenesisBadEggs.dexNumber}</td>
+                <td class="whitespace-nowrap">
+                  <span
+                    class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-[10px] text-rose-300 uppercase"
+                  >
+                    {t(yakkamonGenesisBadEggs.tagKey)}
+                  </span>
+                </td>
+                <td class="text-white/40 whitespace-nowrap">—</td>
+                <td class="font-bold text-rose-200 whitespace-nowrap">
+                  {yakkamonGenesisBadEggs.count.toLocaleString(locale)}
+                </td>
+                <td class="text-rose-200/80 whitespace-nowrap">
+                  {yakkamonGenesisBadEggs.originRange}
+                </td>
+                <td class="text-rose-300 font-semibold whitespace-nowrap">
+                  {yakkamonGenesisBadEggs.prob}
+                </td>
+                <td class="text-xs text-rose-200/80">{t(yakkamonGenesisBadEggs.abilityKey)}</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -1395,7 +1484,11 @@ const faqItems = [
     </header>
 
     <!-- Cuerpo Scrollable -->
-    <div id="yakka-modal-body" class="relative z-10 overflow-y-auto p-5 sm:p-6 space-y-5"></div>
+    <div
+      id="yakka-modal-body"
+      class="relative z-10 overflow-y-auto custom-scrollbar p-5 sm:p-6 space-y-5"
+    >
+    </div>
 
     <!-- Footer Modal -->
     <footer

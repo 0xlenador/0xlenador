@@ -13,12 +13,28 @@ export interface YakkamonGenesisMonster {
   typeKey: UiKey
   prob: string
   supply: number
-  circulating: number
+  freeMint: number
   airdrop: number
+  mintAndAirdrop: number
+  leaderboard: number
+  event: number
+  circulating: number
   abilityKey: UiKey
   img: string
   monsterImg: string
   color: "purple" | "blue" | "emerald"
+}
+
+export interface YakkamonGenesisBadEggs {
+  id: string
+  dexNumber: string
+  nameKey: UiKey
+  tagKey: UiKey
+  count: number
+  prob: string
+  originRange: string
+  abilityKey: UiKey
+  img: string
 }
 
 export interface YakkamonExpansionLevel {
@@ -71,13 +87,26 @@ export interface YakkaBuildSnapshot {
   }>
 }
 
-export const TOTAL_GENESIS_SUPPLY = genesisJson.totalPlannedSupply
+export const TOTAL_GENESIS_SUPPLY = genesisJson.totalSupply
+export const REVEALED_GENESIS_COUNT = genesisJson.revealedCount
 export const YAKKAMON_GENESIS_CONTRACT = genesisJson.roninContract
 export const YAKKAMON_MINT_URL = genesisJson.mintUrl
 export const YAKKAPEDIA_URL = genesisJson.yakkapediaUrl
 
 function formatProb(supply: number): string {
   return `${((supply / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)}%`
+}
+
+export const yakkamonGenesisBadEggs: YakkamonGenesisBadEggs = {
+  id: genesisJson.badEggs.id,
+  dexNumber: genesisJson.badEggs.dexNumber,
+  nameKey: genesisJson.badEggs.nameKey as UiKey,
+  tagKey: genesisJson.badEggs.tagKey as UiKey,
+  count: genesisJson.badEggs.count,
+  prob: formatProb(genesisJson.badEggs.count),
+  originRange: genesisJson.badEggs.originRange,
+  abilityKey: genesisJson.badEggs.abilityKey as UiKey,
+  img: genesisJson.badEggs.img,
 }
 
 export const yakkamonGenesisMonsters: YakkamonGenesisMonster[] = genesisJson.monsters.map((m) => ({
@@ -88,8 +117,12 @@ export const yakkamonGenesisMonsters: YakkamonGenesisMonster[] = genesisJson.mon
   typeKey: m.typeKey as UiKey,
   prob: formatProb(m.supply),
   supply: m.supply,
-  circulating: m.circulating,
+  freeMint: m.freeMint,
   airdrop: m.airdrop,
+  mintAndAirdrop: m.freeMint + m.airdrop,
+  leaderboard: m.leaderboard,
+  event: m.event,
+  circulating: m.freeMint + m.airdrop + m.leaderboard,
   abilityKey: m.abilityKey as UiKey,
   img: m.img,
   monsterImg: m.monsterImg,
