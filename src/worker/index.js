@@ -8,6 +8,7 @@
 
 const YAKKA_GENESIS_CONTRACT = "0x6d1bc5247ca99d917d91ec52dbbb5ef6c2435107"
 const RONIN_RPC_URL = "https://api.roninchain.com/rpc"
+const YAKKA_REFRESH_INTERVAL_MS = (24 * 60 - 5) * 60 * 1000 // ~24h (con 5m de margen para el cron cada 15m)
 const KV_JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
@@ -191,7 +192,7 @@ export default {
       if (url.searchParams.get("purge") === "1") {
         await env.SFL_KV.delete("yakka_data")
       }
-      const result = await refreshYakkaData(env)
+      const result = await refreshYakkaData(env, { force: true })
       return new Response(JSON.stringify(result, null, 2), {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
@@ -356,12 +357,28 @@ async function refreshSflData(env) {
 }
 
 /**
- * Consulta los endpoints públicos de Yakkamon y Ronin RPC y guarda snapshot en Cloudflare KV
+ * Consulta signups, leaderboard final y Ronin RPC (totalSupply) como máximo 1 vez cada 24h y guarda en Cloudflare KV
  */
-async function refreshYakkaData(env) {
+async function refreshYakkaData(env, { force = false } = {}) {
   const results = {
     executedAt: new Date().toISOString(),
     yakka_data: "pending",
+  }
+
+  let kvParsed = null
+  const cached = await env.SFL_KV.get("yakka_data")
+  if (cached) {
+    try {
+      kvParsed = JSON.parse(cached)
+    } catch (_) {}
+  }
+
+  if (!force && kvParsed?.lastUpdated) {
+    const lastTs = Date.parse(kvParsed.lastUpdated)
+    if (Number.isFinite(lastTs) && Date.now() - lastTs < YAKKA_REFRESH_INTERVAL_MS) {
+      results.yakka_data = "skipped (<24h)"
+      return results
+    }
   }
 
   let baseYakka = null
@@ -375,12 +392,7 @@ async function refreshYakkaData(env) {
   } catch (_) {}
 
   if (!baseYakka) {
-    const cached = await env.SFL_KV.get("yakka_data")
-    if (cached) {
-      try {
-        baseYakka = JSON.parse(cached)
-      } catch (_) {}
-    }
+    baseYakka = kvParsed
   }
 
   if (!baseYakka) {
@@ -393,16 +405,17 @@ async function refreshYakkaData(env) {
       },
       earlyAccess: {},
       signups: {},
-      announcements: [],
     }
   }
 
+  delete baseYakka.flowerPrice
+  delete baseYakka.flowerFetchedAt
+  delete baseYakka.announcements
+
   const reqHeaders = { "User-Agent": "Mozilla/5.0 (compatible; 0xLenadorBot/1.0)" }
 
-  const [signupsRes, flowerRes, newsRes, lbRes, rpcRes] = await Promise.allSettled([
+  const [signupsRes, lbRes, rpcRes] = await Promise.allSettled([
     fetch("https://api.yakkamon.com/signups", { headers: reqHeaders }),
-    fetch("https://api.yakkamon.com/prices/flower", { headers: reqHeaders }),
-    fetch("https://api.yakkamon.com/news", { headers: reqHeaders }),
     fetch("https://api.yakkamon.com/leaderboard/final", { headers: reqHeaders }),
     fetch(RONIN_RPC_URL, {
       method: "POST",
@@ -427,33 +440,6 @@ async function refreshYakkaData(env) {
         total: signups.total ?? 500000,
         tier: signups.tier ?? "BASIC",
       }
-      updatedParts += 1
-    }
-  }
-
-  if (flowerRes.status === "fulfilled" && flowerRes.value.ok) {
-    const flower = await flowerRes.value.json().catch(() => null)
-    if (flower && typeof flower.usd === "number") {
-      baseYakka.flowerPrice = flower.usd
-      baseYakka.flowerFetchedAt = flower.fetchedAt ?? Date.now()
-      updatedParts += 1
-    }
-  }
-
-  if (newsRes.status === "fulfilled" && newsRes.value.ok) {
-    const news = await newsRes.value.json().catch(() => null)
-    if (news && Array.isArray(news.announcements)) {
-      baseYakka.announcements = news.announcements.slice(0, 6).map((a) => ({
-        id: a.id,
-        url: a.url,
-        createdAt: a.createdAt,
-        author: a.sender?.displayName || a.sender?.username || "Team",
-        excerpt: String(a.content || "")
-          .replace(/[*_`>#]+/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 140),
-      }))
       updatedParts += 1
     }
   }

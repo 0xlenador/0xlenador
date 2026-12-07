@@ -30,11 +30,6 @@ const yakkamonLink =
   directoryData.find((item) => item.id === "yakkamon")?.url || "https://yakkamon.com"
 
 const snapshot = getYakkaBuildSnapshot()
-const initialFlowerUsd =
-  typeof snapshot.flowerPrice === "number" && snapshot.flowerPrice > 0
-    ? `$${snapshot.flowerPrice.toFixed(4)}`
-    : "—"
-
 const initialMaxGenesis = snapshot.ronin.genesisTotalSupply || 22000
 
 const defaultGenesisMetadata = {
@@ -406,7 +401,11 @@ const faqItems = [
               loading="lazy"
             />
             <span class="text-white/50">$FLOWER:</span>
-            <span id="yakka-ticker-flower" class="text-white font-bold">{initialFlowerUsd}</span>
+            <span
+              id="yakka-ticker-flower"
+              class="text-white font-bold price-value"
+              data-coin-id="flower-2">—</span
+            >
           </div>
 
           <div
@@ -711,9 +710,10 @@ const faqItems = [
         </div>
         <div
           id="yakka-kpi-flower"
-          class="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono mt-0.5"
+          class="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono mt-0.5 price-value"
+          data-coin-id="flower-2"
         >
-          {initialFlowerUsd}
+          —
         </div>
         <div class="font-sans text-xs text-white/50 mt-0.5">{t("yakkamon.kpi.flowerSub")}</div>
       </div>
@@ -1549,14 +1549,6 @@ const faqItems = [
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return
-        const flowerEl = document.getElementById("yakka-ticker-flower")
-        const kpiFlowerEl = document.getElementById("yakka-kpi-flower")
-        if (typeof data.flowerPrice === "number" && data.flowerPrice > 0) {
-          const formatted = `$${data.flowerPrice.toFixed(4)}`
-          if (flowerEl) flowerEl.textContent = formatted
-          if (kpiFlowerEl) kpiFlowerEl.textContent = formatted
-        }
-
         const genesisCount = data?.ronin?.genesisTotalSupply
         if (typeof genesisCount === "number" && genesisCount > 0) {
           const tickerG = document.getElementById("yakka-ticker-genesis")

@@ -54,7 +54,6 @@ export interface YakkaBuildSnapshot {
     genesisTotalSupply: number
     metadataBaseUrl: string
   }
-  flowerPrice: number | null
   earlyAccess: {
     status: string
     wave1StartedAt: string
@@ -78,13 +77,6 @@ export interface YakkaBuildSnapshot {
     gymsTotal: number
     safariZones: number
   }
-  announcements: Array<{
-    id: string
-    url: string
-    createdAt: number
-    author: string
-    excerpt: string
-  }>
 }
 
 export const TOTAL_GENESIS_SUPPLY = genesisJson.totalSupply
@@ -155,7 +147,6 @@ export function getYakkaBuildSnapshot(): YakkaBuildSnapshot {
       genesisTotalSupply: 22000,
       metadataBaseUrl: "https://api.yakkamon.com/metadata/",
     },
-    flowerPrice: null,
     earlyAccess: {
       status: "wave-1-live",
       wave1StartedAt: "2026-11-30T00:00:00Z",
@@ -179,7 +170,6 @@ export function getYakkaBuildSnapshot(): YakkaBuildSnapshot {
       gymsTotal: expansionsJson.gymsCount.total,
       safariZones: expansionsJson.safariZones.length,
     },
-    announcements: [],
   }
 
   try {
@@ -193,7 +183,6 @@ export function getYakkaBuildSnapshot(): YakkaBuildSnapshot {
         earlyAccess: { ...fallback.earlyAccess, ...(parsed.earlyAccess || {}) },
         signups: { ...fallback.signups, ...(parsed.signups || {}) },
         catalogCounts: { ...fallback.catalogCounts, ...(parsed.catalogCounts || {}) },
-        announcements: Array.isArray(parsed.announcements) ? parsed.announcements : [],
       }
     }
   } catch (e) {
