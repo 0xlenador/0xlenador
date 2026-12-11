@@ -329,8 +329,46 @@ function solveCombatBase(
 }
 
 /**
+ * Encuentra el `%` entero del Growth Tier compartido por los 4 stats de combate (`HP`, `ATK`, `DEF`, `SPD`).
+ * Al calibrar `HP` + stats juntos, `SPD`/`ATK`/`DEF` desde `Nv. 1` dejan de depender de enteros pequeños aislados.
+ */
+function solveSharedCombatTierPct(
+  sp: SpeciesBase,
+  arch: ArchetypeWeights,
+  tierDef: { key: string; min: number; max: number },
+  combatLv: number,
+  stats: FighterStatsSnapshot,
+): number {
+  const minPct = Math.round(tierDef.min * 100)
+  const maxPct = Math.round(tierDef.max * 100)
+  let bestErr = Infinity
+  let candidates: number[] = []
+
+  for (let pct = minPct; pct <= maxPct; pct++) {
+    const effTp = resolveTierPercent(sp, arch, pct / 100)
+    const err =
+      Math.abs(evalCombatStat("hp", sp.hp * arch.hp * effTp, combatLv) - stats.hp) * 4 +
+      Math.abs(evalCombatStat("atk", sp.atk * arch.atk * effTp, combatLv) - stats.atk) +
+      Math.abs(evalCombatStat("def", sp.def * arch.def * effTp, combatLv) - stats.def) +
+      Math.abs(evalCombatStat("spd", sp.spd * arch.spd * effTp, combatLv) - stats.spd)
+    if (err < bestErr) {
+      bestErr = err
+      candidates = [pct]
+    } else if (err === bestErr) {
+      candidates.push(pct)
+    }
+  }
+
+  if (bestErr > 8 || candidates.length === 0) {
+    return (tierDef.min + tierDef.max) / 2
+  }
+  const avgPct = candidates.reduce((a, b) => a + b, 0) / candidates.length
+  return Math.round(avgPct) / 100
+}
+
+/**
  * Calcula HP, Attack, Defence y Speed reales de un Yakkamon en cualquier Nivel de Combate `1..60`,
- * calibrando cada stat individualmente a partir de los valores observados en la API + hitos Nv.10/Nv.20.
+ * calibrando cada stat con el `%` compartido del Tier del NFT + hitos Nv.10/Nv.20.
  */
 export function predictFighterStats(params: {
   speciesName: string | null
@@ -348,8 +386,10 @@ export function predictFighterStats(params: {
   const arch = ARCHETYPE_MAP[archKey] || ARCHETYPE_MAP.balanced
   const tierKey = (params.growthTier || "B").trim().toUpperCase()
   const tierDef = GROWTH_TIERS.find((t) => t.key === tierKey) || GROWTH_TIERS[4]
-  const midTp = (tierDef.min + tierDef.max) / 2
-  const effTp = sp ? resolveTierPercent(sp, arch, midTp) : midTp
+  const calibratedTp = sp
+    ? solveSharedCombatTierPct(sp, arch, tierDef, curLv, params.currentStats)
+    : (tierDef.min + tierDef.max) / 2
+  const effTp = sp ? resolveTierPercent(sp, arch, calibratedTp) : calibratedTp
   const maxTp = sp ? resolveTierPercent(sp, arch, 1.0) : 1.0
 
   const priorHp = sp ? sp.hp * arch.hp * effTp : params.currentStats.hp * 1.5
@@ -453,6 +493,34 @@ export function predictFarmerStamina(params: {
   const lv1BaseHp = sp ? sp.hp * arch.hp * 0.7 * hpNorm : curStamina / (4 / 7)
 
   if (baseLv >= 2) {
+    if (sp) {
+      const minPct = Math.round(tierDef.min * 100)
+      const maxPct = Math.round(tierDef.max * 100)
+      let bestErr = Infinity
+      let bestMults: number[] = []
+      for (let pct = minPct; pct <= maxPct; pct++) {
+        const effTp = resolveTierPercent(sp, arch, pct / 100)
+        const hpMult = sp.hp * arch.hp * effTp * hpNorm
+        const err = Math.abs(evalSr(lv1BaseHp, hpMult, baseLv) - curStamina)
+        if (err < bestErr) {
+          bestErr = err
+          bestMults = [hpMult]
+        } else if (err === bestErr) {
+          bestMults.push(hpMult)
+        }
+      }
+      if (bestErr <= 1 && bestMults.length > 0) {
+        const avgMult = bestMults.reduce((a, b) => a + b, 0) / bestMults.length
+        const predicted = evalSr(lv1BaseHp, avgMult, targetLv)
+        return {
+          stamina: predicted,
+          min: predicted,
+          max: predicted,
+          calibrated: true,
+        }
+      }
+    }
+
     let lo = 1
     let hi = Math.max(10000, curStamina * 12)
     for (let iter = 0; iter < 50; iter++) {
