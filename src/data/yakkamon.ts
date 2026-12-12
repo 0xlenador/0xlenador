@@ -2,7 +2,11 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Lang, UiKey } from "../i18n/ui"
 import { getLocalizedPath, useTranslations } from "../i18n/utils"
-import type { YakkaSkillCatalogEntry } from "../lib/yakkamon/skillsUi"
+import {
+  localizeSkillsList,
+  type YakkaSkillCatalogEntry,
+  type YakkaSkillTranslationOverlay,
+} from "../lib/yakkamon/skillsUi"
 import genesisJson from "../content/data/yakka/genesis.json"
 import expansionsJson from "../content/data/yakka/expansions.json"
 
@@ -200,7 +204,7 @@ export interface YakkaSkillsCatalogData {
   skills: YakkaSkillCatalogEntry[]
 }
 
-export function getYakkaSkillsCatalog(): YakkaSkillsCatalogData {
+export function getYakkaSkillsCatalog(lang: Lang = "en"): YakkaSkillsCatalogData {
   const fallback: YakkaSkillsCatalogData = {
     total: 0,
     battleCount: 0,
@@ -212,19 +216,29 @@ export function getYakkaSkillsCatalog(): YakkaSkillsCatalogData {
     const filePath = path.resolve(process.cwd(), "public/api/yakka/skills.json")
     if (fs.existsSync(filePath)) {
       const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"))
-      const skills = Array.isArray(parsed?.skills)
+      const rawSkills = Array.isArray(parsed?.skills)
         ? (parsed.skills as YakkaSkillCatalogEntry[])
         : []
+
+      let overlay: YakkaSkillTranslationOverlay | null = null
+      if (lang === "es") {
+        const overlayPath = path.resolve(process.cwd(), "public/api/yakka/skills.es.json")
+        if (fs.existsSync(overlayPath)) {
+          overlay = JSON.parse(fs.readFileSync(overlayPath, "utf8")) as YakkaSkillTranslationOverlay
+        }
+      }
+
+      const skills = localizeSkillsList(rawSkills, overlay, lang)
       return {
-        total: typeof parsed?.total === "number" ? parsed.total : skills.length,
+        total: typeof parsed?.total === "number" ? parsed.total : rawSkills.length,
         battleCount:
           typeof parsed?.battleCount === "number"
             ? parsed.battleCount
-            : skills.filter((s) => s.usage === "battle").length,
+            : rawSkills.filter((s) => s.usage === "battle").length,
         workCount:
           typeof parsed?.workCount === "number"
             ? parsed.workCount
-            : skills.filter((s) => s.usage === "work").length,
+            : rawSkills.filter((s) => s.usage === "work").length,
         skills,
       }
     }

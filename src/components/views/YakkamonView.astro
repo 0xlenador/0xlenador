@@ -9,6 +9,7 @@ import FaqAccordion from "../FaqAccordion.astro"
 import directoryData from "../../content/data/directory.json"
 import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
 import type { UiKey } from "../../i18n/ui"
+import { localizeElementType, localizeRarity, localizeRole } from "../../lib/yakkamon/terms"
 import {
   REVEALED_GENESIS_COUNT,
   TOTAL_GENESIS_SUPPLY,
@@ -67,6 +68,7 @@ const defaultGenesisMetadata = {
 }
 
 const viewerI18n = {
+  lang,
   badge: t("yakkamon.viewer.badge"),
   tierPrefix: t("yakkamon.viewer.tierPrefix"),
   levelPrefix: t("yakkamon.viewer.levelPrefix"),
@@ -528,7 +530,7 @@ const faqItems = [
                     id="yakka-gv-rarity"
                     class="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wide border bg-sky-500/20 text-sky-200 border-sky-400/40 shrink-0"
                   >
-                    Rare
+                    {localizeRarity("Rare", lang)}
                   </span>
                   <span
                     class="hidden sm:inline text-[10px] font-mono text-emerald-400/80 group-hover:text-emerald-300 shrink-0"
@@ -544,7 +546,7 @@ const faqItems = [
                 class="text-[10px] font-mono text-white/75 truncate leading-tight"
               >
                 {
-                  `Fire · Fighter · ${t("yakkamon.viewer.tierPrefix")} B · ${t("yakkamon.viewer.levelPrefix")}1`
+                  `${localizeElementType("Fire", lang)} · ${localizeRole("Fighter", lang)} · ${t("yakkamon.viewer.tierPrefix")} B · ${t("yakkamon.viewer.levelPrefix")}1`
                 }
               </div>
 

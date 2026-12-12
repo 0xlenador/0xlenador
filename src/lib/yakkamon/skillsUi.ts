@@ -4,12 +4,23 @@
 // ============================================================================
 
 import { createElementPill } from "./elements"
+import {
+  localizeSkillAim,
+  localizeSkillClass,
+  localizeSkillCondition,
+  localizeSkillRange,
+  type YakkaLang,
+} from "./terms"
 
 export interface YakkaSkillCatalogEntry {
   id: string
   dexId: string
   name: string
   description: string
+  nameEn?: string
+  descriptionEn?: string
+  conditionEn?: string
+  i18nStale?: boolean
   usage: "battle" | "work"
   type: string
   rarity: string
@@ -25,7 +36,27 @@ export interface YakkaSkillCatalogEntry {
   pending?: boolean
 }
 
+export interface YakkaSkillTranslationEntry {
+  sourceEn?: {
+    name?: string
+    condition?: string
+    description?: string
+  }
+  name?: string
+  condition?: string
+  description?: string
+  stale?: boolean
+}
+
+export interface YakkaSkillTranslationOverlay {
+  locale: string
+  version?: number
+  sourceTotal?: number
+  entries: Record<string, YakkaSkillTranslationEntry>
+}
+
 export interface SkillSectionI18n {
+  lang?: YakkaLang
   levelPrefix: string
   modalPower: string
   modalSignatureTag: string
@@ -39,6 +70,78 @@ export interface SkillSectionI18n {
   rarityRare: string
   rarityLegendary: string
   rarityGuaranteed: string
+}
+
+/** Fusiona una habilidad base EN con su entrada del overlay respetando la huella sourceEn. */
+export function applySkillLocalization(
+  skill: YakkaSkillCatalogEntry,
+  overlayEntry: YakkaSkillTranslationEntry | undefined,
+  lang: YakkaLang,
+): YakkaSkillCatalogEntry {
+  const baseName = skill.nameEn ?? skill.name
+  const baseDesc = skill.descriptionEn ?? skill.description
+  const baseCond = skill.conditionEn ?? skill.condition
+
+  if (lang === "en") {
+    return {
+      ...skill,
+      name: baseName,
+      description: baseDesc,
+      ...(baseCond ? { condition: baseCond } : {}),
+      nameEn: baseName,
+      descriptionEn: baseDesc,
+      ...(baseCond ? { conditionEn: baseCond } : {}),
+    }
+  }
+
+  const localizedCondDefault = baseCond ? localizeSkillCondition(baseCond, lang) : undefined
+  if (!overlayEntry || overlayEntry.stale) {
+    return {
+      ...skill,
+      name: baseName,
+      description: baseDesc,
+      ...(localizedCondDefault ? { condition: localizedCondDefault } : {}),
+      nameEn: baseName,
+      descriptionEn: baseDesc,
+      ...(baseCond ? { conditionEn: baseCond } : {}),
+      i18nStale: Boolean(overlayEntry?.stale),
+    }
+  }
+
+  const src = overlayEntry.sourceEn
+  const nameFresh = !src?.name || src.name === baseName
+  const descFresh = !src?.description || src.description === baseDesc
+  const condFresh = !baseCond || !src?.condition || src.condition === baseCond
+
+  return {
+    ...skill,
+    name: nameFresh && overlayEntry.name ? overlayEntry.name : baseName,
+    description: descFresh && overlayEntry.description ? overlayEntry.description : baseDesc,
+    ...(baseCond
+      ? {
+          condition:
+            condFresh && overlayEntry.condition ? overlayEntry.condition : localizedCondDefault,
+        }
+      : {}),
+    nameEn: baseName,
+    descriptionEn: baseDesc,
+    ...(baseCond ? { conditionEn: baseCond } : {}),
+    i18nStale: !(nameFresh && descFresh && condFresh),
+  }
+}
+
+/** Aplica localización en bloque al catálogo de habilidades para SSG o cliente. */
+export function localizeSkillsList(
+  skills: YakkaSkillCatalogEntry[],
+  overlay: YakkaSkillTranslationOverlay | null | undefined,
+  lang: YakkaLang,
+): YakkaSkillCatalogEntry[] {
+  const entries = overlay?.entries || {}
+  return skills.map((skill) => applySkillLocalization(skill, entries[skill.id], lang))
+}
+
+function getSourceDescription(skill: YakkaSkillCatalogEntry): string {
+  return skill.descriptionEn || skill.description || ""
 }
 
 export type ActionKind = "area" | "hit" | "buff" | "debuff" | "heal" | "stun" | "move"
@@ -127,7 +230,7 @@ export function resolveActionKind(
   if (!info) return tone === "farm" ? "buff" : "hit"
   if (info.usage === "work") return "buff"
   const classes = info.classes || []
-  const desc = (info.description || "").toLowerCase()
+  const desc = getSourceDescription(info).toLowerCase()
   if (classes.includes("aoe") && classes.includes("attack")) return "area"
   if (classes.includes("attack")) return "hit"
   if (desc.includes("heal") || desc.includes("regen") || desc.includes("restore hp")) return "heal"
@@ -242,16 +345,21 @@ function createSkillCard(
     `flex items-center gap-1.5 flex-wrap min-w-0 ${isLearnedOrUnlocked ? "" : "opacity-85"}`,
   )
 
-  titleGroup.appendChild(createActionIcon(resolveActionKind(info, tone)))
-  titleGroup.appendChild(
-    el(
-      "span",
-      `text-xs sm:text-[13px] font-mono font-bold tracking-tight ${
-        isLearnedOrUnlocked ? "text-white" : "text-white/85"
-      }`,
-      skillName,
-    ),
+  const cardLang: YakkaLang = i18n.lang || "en"
+  const displayTitle = info?.name || skillName
+  const titleSpan = el(
+    "span",
+    `text-xs sm:text-[13px] font-mono font-bold tracking-tight ${
+      isLearnedOrUnlocked ? "text-white" : "text-white/85"
+    }`,
+    displayTitle,
   )
+  if (info?.nameEn && displayTitle !== info.nameEn) {
+    titleSpan.title = info.nameEn
+  }
+
+  titleGroup.appendChild(createActionIcon(resolveActionKind(info, tone)))
+  titleGroup.appendChild(titleSpan)
 
   if (info?.rarity) {
     const rarityBadge = el(
@@ -311,15 +419,17 @@ function createSkillCard(
     card.appendChild(descP)
   }
 
-  // Pie de datos operativos clave (Elemento, PWR, Range, #dexId, Classes, Banda Nv)
+  // Pie de datos operativos clave (Elemento, PWR, Alcance, #dexId, Clases, Banda Nv)
   const powerLabel = formatSkillPower(info?.power)
 
   const techMeta: string[] = []
   if (info?.dexId) techMeta.push(info.dexId)
-  if (info?.range) techMeta.push(info.range)
-  if (info?.classes?.length) techMeta.push(info.classes.join("·"))
-  if (info?.aim) techMeta.push(`${i18n.modalAimPrefix}: ${info.aim}`)
-  if (info?.echo) techMeta.push("Echo")
+  if (info?.range) techMeta.push(localizeSkillRange(info.range, cardLang))
+  if (info?.classes?.length) {
+    techMeta.push(info.classes.map((c) => localizeSkillClass(c, cardLang)).join("·"))
+  }
+  if (info?.aim) techMeta.push(`${i18n.modalAimPrefix}: ${localizeSkillAim(info.aim, cardLang)}`)
+  if (info?.echo) techMeta.push(cardLang === "es" ? "Eco" : "Echo")
   if (info?.auto) techMeta.push("Auto")
   if (info?.levelBand?.length === 2) {
     techMeta.push(`${i18n.modalBandPrefix} ${info.levelBand[0]}–${info.levelBand[1]}`)
@@ -334,7 +444,12 @@ function createSkillCard(
     const leftChips = el("div", "flex items-center gap-1.5 flex-wrap")
     if (info?.type) {
       leftChips.appendChild(
-        createElementPill(info.type, { size: "xs", rounded: "tag", uppercase: true }),
+        createElementPill(info.type, {
+          size: "xs",
+          rounded: "tag",
+          uppercase: true,
+          lang: cardLang,
+        }),
       )
     }
     if (powerLabel) {
@@ -349,9 +464,7 @@ function createSkillCard(
     footer.appendChild(leftChips)
 
     if (techMeta.length > 0) {
-      footer.appendChild(
-        el("span", "text-[10px] font-mono text-white/45 capitalize", techMeta.join(" · ")),
-      )
+      footer.appendChild(el("span", "text-[10px] font-mono text-white/45", techMeta.join(" · ")))
     }
     card.appendChild(footer)
   }
@@ -748,9 +861,98 @@ export function resolveSkillEffectBadge(
     return { tone: "damage", text: powerText }
   }
 
+  const sourceDesc = getSourceDescription(skill)
   if (skill.usage === "work") {
-    return resolveWorkEffect(skill.description || "", lang)
+    return resolveWorkEffect(sourceDesc, lang)
   }
 
-  return resolveBattleEffect(skill.description || "", lang)
+  return resolveBattleEffect(sourceDesc, lang)
+}
+
+export type SkillTargetTone = "enemy" | "ally" | "any" | "aoe" | "self" | "none"
+
+export interface SkillTargetBadge {
+  text: string
+  tone: SkillTargetTone
+}
+
+export const TARGET_TONE_CLASSES: Record<SkillTargetTone, string> = {
+  enemy: "bg-rose-500/10 text-rose-200 border-rose-400/25",
+  ally: "bg-emerald-500/10 text-emerald-200 border-emerald-400/25",
+  any: "bg-purple-500/10 text-purple-200 border-purple-400/25",
+  aoe: "bg-amber-500/10 text-amber-200 border-amber-400/25",
+  self: "bg-sky-500/10 text-sky-200 border-sky-400/25",
+  none: "text-white/30",
+}
+
+const TARGET_OVERRIDES: Record<string, { tone: SkillTargetTone; es: string; en: string }> = {
+  "arachno-jab": { tone: "aoe", es: "Aleatorio", en: "Random" },
+  "blazing-fur": { tone: "enemy", es: "Atacante", en: "Attacker" },
+  chomp: { tone: "enemy", es: "Enemigo frontal", en: "Front Enemy" },
+  decoy: { tone: "ally", es: "Relevo", en: "Swap-In" },
+  decree: { tone: "aoe", es: "Todos", en: "All" },
+  earthquake: { tone: "aoe", es: "Todos", en: "All" },
+  gooey: { tone: "enemy", es: "Atacante", en: "Attacker" },
+  "horn-attack": { tone: "aoe", es: "Aleatorio", en: "Random" },
+  "humid-breath": { tone: "aoe", es: "Todos", en: "All" },
+  "metal-hide": { tone: "aoe", es: "Enemigos Rayo", en: "Electric Foes" },
+  "peace-keeper": { tone: "aoe", es: "Todos", en: "All" },
+  "phase-through": { tone: "aoe", es: "Enemigos (Área)", en: "Enemies (AoE)" },
+  "pitter-patter": { tone: "aoe", es: "Aleatorio", en: "Random" },
+  prickle: { tone: "enemy", es: "Atacante", en: "Attacker" },
+  "psychic-claws": { tone: "aoe", es: "2 Aleatorios", en: "2 Random" },
+  "reef-stream": { tone: "aoe", es: "Todos", en: "All" },
+  regal: { tone: "enemy", es: "Atacante", en: "Attacker" },
+  rollabout: { tone: "aoe", es: "Aleatorio", en: "Random" },
+  snore: { tone: "aoe", es: "Todos", en: "All" },
+  "solar-flare": { tone: "aoe", es: "Todos", en: "All" },
+  "spiky-shell": { tone: "enemy", es: "Atacante", en: "Attacker" },
+  "static-fur": { tone: "enemy", es: "Atacante", en: "Attacker" },
+  support: { tone: "ally", es: "Aliado frontal", en: "Front Ally" },
+  "switch-up": { tone: "ally", es: "Relevo", en: "Swap-In" },
+  "tactical-roll": { tone: "enemy", es: "Enemigo frontal", en: "Front Enemy" },
+  tailwind: { tone: "ally", es: "Relevo", en: "Swap-In" },
+  "thick-skinned": { tone: "self", es: "Propio", en: "Self" },
+  "torch-giving": { tone: "ally", es: "Relevo", en: "Swap-In" },
+  uproot: { tone: "enemy", es: "Enemigo frontal", en: "Front Enemy" },
+  "vine-wall": { tone: "ally", es: "Aliado frontal", en: "Front Ally" },
+  whirlpool: { tone: "enemy", es: "Enemigo trasero", en: "Back Enemy" },
+}
+
+export function resolveSkillTargetBadge(
+  skill: YakkaSkillCatalogEntry,
+  lang: "es" | "en",
+): SkillTargetBadge {
+  const isEs = lang === "es"
+  if (skill.usage === "work") {
+    return { tone: "none", text: "—" }
+  }
+
+  if (skill.aim === "enemy") {
+    return { tone: "enemy", text: isEs ? "Enemigo" : "Enemy" }
+  }
+  if (skill.aim === "ally") {
+    return { tone: "ally", text: isEs ? "Aliado" : "Ally" }
+  }
+  if (skill.aim === "any") {
+    return { tone: "any", text: isEs ? "Cualquiera" : "Any" }
+  }
+
+  const override = TARGET_OVERRIDES[skill.id]
+  if (override) {
+    return { tone: override.tone, text: override[lang] }
+  }
+
+  if (skill.classes?.includes("aoe")) {
+    const desc = getSourceDescription(skill)
+    const hitsEnemies =
+      /all enemies|between all enemies|front, middle and back|enemies take|each deals|link all enemies|taunt all enemies/i.test(
+        desc,
+      )
+    return hitsEnemies
+      ? { tone: "aoe", text: isEs ? "Enemigos (Área)" : "Enemies (AoE)" }
+      : { tone: "aoe", text: isEs ? "Aliados (Área)" : "Allies (AoE)" }
+  }
+
+  return { tone: "self", text: isEs ? "Propio" : "Self" }
 }

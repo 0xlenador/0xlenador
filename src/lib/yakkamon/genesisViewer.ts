@@ -18,7 +18,22 @@ import {
   type StaminaPrediction,
 } from "./mechanics"
 import { createElementPill, createMatchupDiagramSection } from "./elements"
-import { createRichSkillSection, type YakkaSkillCatalogEntry } from "./skillsUi"
+import {
+  createRichSkillSection,
+  localizeSkillsList,
+  type YakkaSkillCatalogEntry,
+  type YakkaSkillTranslationOverlay,
+} from "./skillsUi"
+import {
+  localizeBasicAttackName,
+  localizeBuild,
+  localizeElementType,
+  localizeOrigin,
+  localizeRarity,
+  localizeRole,
+  localizeStatus,
+  type YakkaLang,
+} from "./terms"
 
 export type { YakkaSkillCatalogEntry }
 
@@ -37,6 +52,7 @@ export interface YakkaMetadataResponse {
 }
 
 export interface ViewerI18n {
+  lang?: YakkaLang
   badge: string
   tierPrefix: string
   levelPrefix: string
@@ -303,7 +319,11 @@ function parseLearnLevels(description: string): Map<string, number> {
   return levels
 }
 
-function parseMonster(raw: YakkaMetadataResponse, fallbackId: number): ParsedGenesisMonster {
+function parseMonster(
+  raw: YakkaMetadataResponse,
+  fallbackId: number,
+  lang: YakkaLang = "en",
+): ParsedGenesisMonster {
   const singles = new Map<string, string>()
   const lists = new Map<string, string[]>()
   const extraTraits: Array<{ label: string; value: string }> = []
@@ -360,7 +380,9 @@ function parseMonster(raw: YakkaMetadataResponse, fallbackId: number): ParsedGen
     farmLevel: singles.get("Farm Level") || null,
     stamina: singles.get("Stamina") || null,
     ability: singles.get("Ability") || null,
-    supply: Number.isFinite(supplyNum) ? supplyNum.toLocaleString() : supplyRaw || null,
+    supply: Number.isFinite(supplyNum)
+      ? supplyNum.toLocaleString(lang === "en" ? "en-US" : "es-CO")
+      : supplyRaw || null,
     generation: singles.get("Generation") || null,
     origin: singles.get("Origin") || null,
     status: singles.get("Status") || null,
@@ -374,21 +396,41 @@ function parseMonster(raw: YakkaMetadataResponse, fallbackId: number): ParsedGen
 }
 
 let skillLookupCache: Map<string, YakkaSkillCatalogEntry> | null = null
+let skillCatalogLang: YakkaLang | null = null
 let skillCatalogPromise: Promise<Map<string, YakkaSkillCatalogEntry>> | null = null
 
-async function getSkillCatalog(): Promise<Map<string, YakkaSkillCatalogEntry>> {
-  if (skillLookupCache) return skillLookupCache
+async function getSkillCatalog(lang: YakkaLang): Promise<Map<string, YakkaSkillCatalogEntry>> {
+  if (skillLookupCache && skillCatalogLang === lang) return skillLookupCache
+  if (skillCatalogLang !== lang) {
+    skillLookupCache = null
+    skillCatalogPromise = null
+    skillCatalogLang = lang
+  }
   if (!skillCatalogPromise) {
-    skillCatalogPromise = fetch("/api/yakka/skills.json")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { skills?: YakkaSkillCatalogEntry[] } | null) => {
-        const map = new Map<string, YakkaSkillCatalogEntry>()
-        for (const s of data?.skills || []) {
-          if (s.name) map.set(s.name.trim().toLowerCase(), s)
-        }
-        skillLookupCache = map
-        return map
-      })
+    const basePromise = fetch("/api/yakka/skills.json").then((res) => (res.ok ? res.json() : null))
+    const overlayPromise =
+      lang === "es"
+        ? fetch("/api/yakka/skills.es.json")
+            .then((res) => (res.ok ? res.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null)
+
+    skillCatalogPromise = Promise.all([basePromise, overlayPromise])
+      .then(
+        ([data, overlay]: [
+          { skills?: YakkaSkillCatalogEntry[] } | null,
+          YakkaSkillTranslationOverlay | null,
+        ]) => {
+          const localized = localizeSkillsList(data?.skills || [], overlay, lang)
+          const map = new Map<string, YakkaSkillCatalogEntry>()
+          for (const s of localized) {
+            const key = (s.nameEn || s.name).trim().toLowerCase()
+            if (key) map.set(key, s)
+          }
+          skillLookupCache = map
+          return map
+        },
+      )
       .catch(() => {
         const empty = new Map<string, YakkaSkillCatalogEntry>()
         skillCatalogPromise = null
@@ -396,6 +438,23 @@ async function getSkillCatalog(): Promise<Map<string, YakkaSkillCatalogEntry>> {
       })
   }
   return skillCatalogPromise
+}
+
+function resolveSignatureNames(
+  rawSig: string | null,
+  skillsMap: Map<string, YakkaSkillCatalogEntry> | null,
+): string | null {
+  if (!rawSig) return null
+  if (!skillsMap) return rawSig
+  return rawSig
+    .split(",")
+    .map((part) => {
+      const clean = part.trim()
+      if (!clean) return ""
+      return skillsMap.get(clean.toLowerCase())?.name || clean
+    })
+    .filter(Boolean)
+    .join(", ")
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -530,6 +589,7 @@ function createIdentityPills(
 ): HTMLElement {
   const row = el("div", "flex flex-wrap items-center gap-1.5")
   const style = getRarityStyle(monster.rarity)
+  const lang: YakkaLang = i18n.lang || "en"
 
   row.appendChild(
     el(
@@ -539,10 +599,10 @@ function createIdentityPills(
     ),
   )
   if (monster.type) {
-    row.appendChild(createElementPill(monster.type, { size: "md", rounded: "pill" }))
+    row.appendChild(createElementPill(monster.type, { size: "md", rounded: "pill", lang }))
   }
   if (monster.role) {
-    const roleLabel = isHybrid ? i18n.hybridBadge : monster.role
+    const roleLabel = isHybrid ? i18n.hybridBadge : localizeRole(monster.role, lang)
     const roleClass = isHybrid
       ? "bg-purple-500/20 text-purple-200 border-purple-400/35"
       : hasCombatData(monster)
@@ -560,7 +620,7 @@ function createIdentityPills(
     el(
       "span",
       `px-2 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase border ${style.badge}`,
-      monster.rarity,
+      localizeRarity(monster.rarity, lang),
     ),
   )
   return row
@@ -650,19 +710,25 @@ function createProportionalStatRow(
 function createHuntsRow(rawType: string | null, i18n: ViewerI18n): HTMLElement | null {
   const hunts = getMonsterHunts(rawType)
   if (hunts.length === 0) return null
+  const lang: YakkaLang = i18n.lang || "en"
 
   const row = el("div", "flex items-center justify-between gap-2 flex-wrap pt-1")
   row.appendChild(el("span", "text-xs font-mono text-white/70", i18n.modalHunts))
 
   const pills = el("div", "flex flex-wrap gap-1.5")
   for (const h of hunts) {
-    pills.appendChild(createElementPill(h, { size: "sm", rounded: "pill" }))
+    pills.appendChild(createElementPill(h, { size: "sm", rounded: "pill", lang }))
   }
   row.appendChild(pills)
   return row
 }
 
-function createDottedIdentityRow(monster: ParsedGenesisMonster, i18n: ViewerI18n): HTMLElement {
+function createDottedIdentityRow(
+  monster: ParsedGenesisMonster,
+  i18n: ViewerI18n,
+  skillsMap: Map<string, YakkaSkillCatalogEntry> | null,
+): HTMLElement {
+  const lang: YakkaLang = i18n.lang || "en"
   const wrap = el(
     "div",
     "flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-y border-dashed border-white/15 py-2.5",
@@ -673,7 +739,11 @@ function createDottedIdentityRow(monster: ParsedGenesisMonster, i18n: ViewerI18n
     el("span", "text-[11px] font-mono text-terminal-muted shrink-0", i18n.modalBuild),
   )
   buildCell.appendChild(
-    el("span", "text-xs font-mono font-bold text-white truncate", monster.build || "—"),
+    el(
+      "span",
+      "text-xs font-mono font-bold text-white truncate",
+      localizeBuild(monster.build, lang) || "—",
+    ),
   )
   wrap.appendChild(buildCell)
 
@@ -686,7 +756,7 @@ function createDottedIdentityRow(monster: ParsedGenesisMonster, i18n: ViewerI18n
   const scale = el("div", "grid grid-cols-7 gap-1 px-0.5 items-center shrink-0")
   for (const t of GROWTH_TIER_SCALE) {
     const isCurrent = t.key === activeTier
-    const rangeLabel = `Tier ${t.key} (${Math.round(t.min * 100)}–${Math.round(t.max * 100)}%)`
+    const rangeLabel = `${i18n.tierPrefix} ${t.key} (${Math.round(t.min * 100)}–${Math.round(t.max * 100)}%)`
     if (isCurrent) {
       const activeCls = GROWTH_TIER_COLORS[t.key] || GROWTH_TIER_COLORS.F
       const box = el(
@@ -720,7 +790,7 @@ function createDottedIdentityRow(monster: ParsedGenesisMonster, i18n: ViewerI18n
       el(
         "span",
         "text-xs font-mono font-semibold text-emerald-300 truncate",
-        monster.signatureSkill,
+        resolveSignatureNames(monster.signatureSkill, skillsMap) || monster.signatureSkill,
       ),
     )
     wrap.appendChild(sigCell)
@@ -877,6 +947,7 @@ function createTypeMatchupStrip(rawType: string | null, i18n: ViewerI18n): HTMLE
   if (!summary) return null
 
   return createMatchupDiagramSection(rawType, summary, {
+    lang: i18n.lang,
     matchupTitle: i18n.modalMatchupTitle,
     matchupStrong: i18n.modalMatchupStrong,
     matchupResists: i18n.modalMatchupResists,
@@ -993,13 +1064,19 @@ function createOrbitalStage(
   }
   stageWrap.appendChild(orbitSvg)
 
+  const lang: YakkaLang = i18n.lang || "en"
   const hasAnySat = Boolean(
     monster.origin || monster.supply || monster.generation || monster.status,
   )
   if (hasAnySat) {
     const topRow = el("div", "grid grid-cols-2 gap-2 relative z-20")
     topRow.append(
-      createStageSatellite(i18n.modalOrigin, monster.origin || "—", "left", "bg-sky-400/80"),
+      createStageSatellite(
+        i18n.modalOrigin,
+        localizeOrigin(monster.origin, lang) || "—",
+        "left",
+        "bg-sky-400/80",
+      ),
       createStageSatellite(i18n.modalSupply, monster.supply || "—", "right", "bg-amber-400/80"),
     )
     stageWrap.appendChild(topRow)
@@ -1038,7 +1115,7 @@ function createOrbitalStage(
       ),
       createStageSatellite(
         i18n.modalStatus,
-        monster.status || "—",
+        localizeStatus(monster.status, lang) || "—",
         "right",
         isRevealed ? "bg-emerald-400" : "bg-white/40",
         isRevealed ? "text-emerald-300" : "text-white/95",
@@ -1050,7 +1127,7 @@ function createOrbitalStage(
   return stageWrap
 }
 
-const memoryCache = new Map<number, ParsedGenesisMonster>()
+const memoryCache = new Map<string, ParsedGenesisMonster>()
 let globalListenersAttached = false
 
 export function initGenesisViewer(): void {
@@ -1110,11 +1187,12 @@ export function initGenesisViewer(): void {
   ) as HTMLAnchorElement | null
   const modalAuraEl = document.getElementById("yakka-modal-aura")
 
-  let currentMonster = parseMonster(initialRaw, 1)
+  const viewerLang: YakkaLang = i18n.lang || "en"
+  let currentMonster = parseMonster(initialRaw, 1, viewerLang)
   let compactHybridView: "combat" | "farm" = "combat"
   let simCombatLevel: number | null = null
   let simFarmLevel: number | null = null
-  memoryCache.set(currentMonster.tokenId, currentMonster)
+  memoryCache.set(`${viewerLang}:${currentMonster.tokenId}`, currentMonster)
 
   function setStatus(text: string, tone: "idle" | "loading" | "error" = "idle") {
     if (!statusEl) return
@@ -1161,7 +1239,7 @@ export function initGenesisViewer(): void {
     if (nameEl) nameEl.textContent = monster.species
     if (idEl) idEl.textContent = `#${monster.tokenId}`
     if (rarityEl) {
-      rarityEl.textContent = monster.rarity
+      rarityEl.textContent = localizeRarity(monster.rarity, viewerLang)
       rarityEl.className = `px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wide border shrink-0 ${style.badge}`
     }
 
@@ -1190,22 +1268,33 @@ export function initGenesisViewer(): void {
           : null
         : monster.combatLevel
           ? `${i18n.levelPrefix}${monster.combatLevel}`
-          : monster.origin
+          : localizeOrigin(monster.origin, viewerLang)
       const metaParts = [
-        monster.type,
-        monster.role,
+        localizeElementType(monster.type, viewerLang),
+        localizeRole(monster.role, viewerLang),
         monster.growthTier ? `${i18n.tierPrefix} ${monster.growthTier}` : null,
         levelPart,
       ].filter(Boolean)
       metaLineEl.textContent = metaParts.join(" · ")
     }
 
+    const rawCompactFarmSkill = monster.farmSkills[0] || monster.farmSkillsToLearn[0] || null
+    const compactFarmSkill =
+      resolveSignatureNames(rawCompactFarmSkill, skillLookupCache) || rawCompactFarmSkill || "—"
+    if (showFarmInCompact && rawCompactFarmSkill && !skillLookupCache && viewerLang === "es") {
+      void getSkillCatalog(viewerLang).then((map) => {
+        if (currentMonster.tokenId === monster.tokenId && map.size > 0) {
+          renderCompactCard(monster)
+        }
+      })
+    }
+
     const compactStats: Array<[string, string]> = showFarmInCompact
       ? [
           [i18n.statSta, monster.stamina || "—"],
           [i18n.statFarmLv, monster.farmLevel ? `${i18n.levelPrefix}${monster.farmLevel}` : "—"],
-          [i18n.statBuild, monster.build || "—"],
-          [i18n.statSkill, monster.farmSkills[0] || monster.farmSkillsToLearn[0] || "—"],
+          [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
+          [i18n.statSkill, compactFarmSkill],
         ]
       : isCombat
         ? [
@@ -1215,10 +1304,10 @@ export function initGenesisViewer(): void {
             [i18n.statSpd, monster.speed || "—"],
           ]
         : [
-            [i18n.statStatus, monster.status || "—"],
-            [i18n.statOrigin, monster.origin || "—"],
+            [i18n.statStatus, localizeStatus(monster.status, viewerLang) || "—"],
+            [i18n.statOrigin, localizeOrigin(monster.origin, viewerLang) || "—"],
             [i18n.modalSupply, monster.supply || "—"],
-            [i18n.statBuild, monster.build || "—"],
+            [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
           ]
 
     compactStats.forEach(([label, val], idx) => {
@@ -1286,8 +1375,13 @@ export function initGenesisViewer(): void {
     }
     if (modalTitleEl) modalTitleEl.textContent = `${monster.species} #${monster.tokenId}`
     if (modalSubtitleEl) {
-      const roleLabel = isHybrid ? i18n.hybridBadge : monster.role
-      const subParts = [monster.rarity, monster.type, roleLabel, monster.build].filter(Boolean)
+      const roleLabel = isHybrid ? i18n.hybridBadge : localizeRole(monster.role, viewerLang)
+      const subParts = [
+        localizeRarity(monster.rarity, viewerLang),
+        localizeElementType(monster.type, viewerLang),
+        roleLabel,
+        localizeBuild(monster.build, viewerLang),
+      ].filter(Boolean)
       modalSubtitleEl.textContent = subParts.join(" · ")
     }
     if (modalExternalEl) modalExternalEl.href = monster.externalUrl
@@ -1356,7 +1450,7 @@ export function initGenesisViewer(): void {
       combatBlock.appendChild(calcRow)
 
       // Fila punteada: Build + Growth Tier + Signature
-      combatBlock.appendChild(createDottedIdentityRow(monster, i18n))
+      combatBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap))
 
       // 3 Barras Horizontales Proporcionales (Attack, Defence, Speed)
       const barsWrap = el("div", "space-y-2")
@@ -1417,7 +1511,7 @@ export function initGenesisViewer(): void {
           el(
             "span",
             "px-2.5 py-1 rounded-lg bg-black/45 border border-white/[0.08] text-orange-200",
-            `${i18n.modalBasicAtk}: ${matchups.basicAttack.name} (${i18n.modalPower} ${matchups.basicAttack.power})`,
+            `${i18n.modalBasicAtk}: ${localizeBasicAttackName(matchups.basicAttack.name, viewerLang)} (${i18n.modalPower} ${matchups.basicAttack.power})`,
           ),
         )
       }
@@ -1500,7 +1594,7 @@ export function initGenesisViewer(): void {
       farmBlock.appendChild(farmCalcRow)
 
       if (!isCombat) {
-        farmBlock.appendChild(createDottedIdentityRow(monster, i18n))
+        farmBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap))
         const huntsRow = createHuntsRow(monster.type, i18n)
         if (huntsRow) farmBlock.appendChild(huntsRow)
       }
@@ -1641,8 +1735,8 @@ export function initGenesisViewer(): void {
     modal.classList.remove("hidden")
     document.body.style.overflow = "hidden"
 
-    if (!skillLookupCache) {
-      const catalog = await getSkillCatalog()
+    if (!skillLookupCache || skillCatalogLang !== viewerLang) {
+      const catalog = await getSkillCatalog(viewerLang)
       if (!modal.classList.contains("hidden")) {
         renderModal(currentMonster, catalog)
       }
@@ -1662,7 +1756,8 @@ export function initGenesisViewer(): void {
       return
     }
 
-    const cached = memoryCache.get(tokenId)
+    const cacheKey = `${viewerLang}:${tokenId}`
+    const cached = memoryCache.get(cacheKey)
     if (cached) {
       renderCompactCard(cached)
       if (alsoUpdateModal) {
@@ -1689,13 +1784,16 @@ export function initGenesisViewer(): void {
         return
       }
       const raw = (await res.json()) as YakkaMetadataResponse
-      const parsed = parseMonster(raw, tokenId)
-      memoryCache.set(tokenId, parsed)
+      const parsed = parseMonster(raw, tokenId, viewerLang)
+      memoryCache.set(cacheKey, parsed)
       renderCompactCard(parsed)
       if (alsoUpdateModal || (modal && !modal.classList.contains("hidden"))) {
         simCombatLevel = null
         simFarmLevel = null
-        const skillsMap = skillLookupCache || (await getSkillCatalog())
+        const skillsMap =
+          skillLookupCache && skillCatalogLang === viewerLang
+            ? skillLookupCache
+            : await getSkillCatalog(viewerLang)
         renderModal(parsed, skillsMap)
       }
     } catch {
@@ -1719,7 +1817,7 @@ export function initGenesisViewer(): void {
   })
 
   openModalBtn?.addEventListener("mouseenter", () => {
-    void getSkillCatalog()
+    void getSkillCatalog(viewerLang)
   })
   openModalBtn?.addEventListener("click", () => {
     void openModal()

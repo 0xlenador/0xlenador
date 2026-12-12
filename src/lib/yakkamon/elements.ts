@@ -4,8 +4,10 @@
 // ============================================================================
 
 import type { TypeMatchupSummary } from "./mechanics"
+import { localizeElementType, type YakkaLang } from "./terms"
 
 export interface MatchupDiagramI18n {
+  lang?: YakkaLang
   matchupTitle: string
   matchupStrong: string
   matchupResists: string
@@ -131,11 +133,17 @@ export function createElementPill(
     fixedWidth?: boolean
     highlight?: boolean
     uppercase?: boolean
+    lang?: YakkaLang
   },
 ): HTMLSpanElement {
   const def = getElementDef(rawElem)
   const size = options?.size ?? "sm"
   const rounded = options?.rounded ?? "tag"
+  const lang: YakkaLang =
+    options?.lang ??
+    (typeof document !== "undefined" && document.documentElement.lang?.startsWith("es")
+      ? "es"
+      : "en")
 
   const sizeClass =
     size === "xs"
@@ -153,7 +161,7 @@ export function createElementPill(
   pill.appendChild(createElementIcon(rawElem, size === "xs" ? 10 : size === "md" ? 13 : 11))
 
   const label = document.createElement("span")
-  label.textContent = rawElem
+  label.textContent = localizeElementType(rawElem, lang)
   pill.appendChild(label)
   return pill
 }
@@ -376,14 +384,19 @@ export function createMatchupDiagramSection(
     const diagram = document.createElement("div")
     diagram.className = "flex items-center justify-center sm:justify-end shrink-0"
 
-    const selfPill = createElementPill(rawType, { size: "sm", fixedWidth: true, highlight: true })
+    const selfPill = createElementPill(rawType, {
+      size: "sm",
+      fixedWidth: true,
+      highlight: true,
+      lang: i18n.lang,
+    })
 
     const targetCol = document.createElement("div")
     targetCol.className = "flex flex-col shrink-0"
     for (const elem of c.types) {
       const row = document.createElement("div")
       row.className = "h-[26px] flex items-center"
-      row.appendChild(createElementPill(elem, { size: "sm", fixedWidth: true }))
+      row.appendChild(createElementPill(elem, { size: "sm", fixedWidth: true, lang: i18n.lang }))
       targetCol.appendChild(row)
     }
 

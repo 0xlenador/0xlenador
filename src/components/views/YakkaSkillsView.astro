@@ -12,19 +12,23 @@ import {
   ACTION_ICON_SVG,
   EFFECT_TONE_CLASSES,
   RARITY_THEMES,
+  TARGET_TONE_CLASSES,
   resolveActionKind,
   resolveRarityLabel,
   resolveSkillEffectBadge,
+  resolveSkillTargetBadge,
   type SkillSectionI18n,
 } from "../../lib/yakkamon/skillsUi"
+import { localizeElementType } from "../../lib/yakkamon/terms"
 
 const lang = getLangFromUrl(Astro.url)
 const t = useTranslations(lang)
 
-const catalog = getYakkaSkillsCatalog()
+const catalog = getYakkaSkillsCatalog(lang)
 const skills = catalog.skills
 
 const skillI18n: SkillSectionI18n = {
+  lang,
   levelPrefix: t("yakkamon.viewer.levelPrefix"),
   modalPower: t("yakkamon.viewer.modal.power"),
   modalSignatureTag: t("yakkamon.viewer.modal.signatureTag"),
@@ -47,7 +51,9 @@ const rangeLabelMap: Record<string, string> = {
 }
 
 const rarityOrder = ["common", "uncommon", "rare", "legendary", "guaranteed"]
-const uniqueTypes = [...new Set(skills.map((s) => s.type).filter(Boolean))].sort()
+const uniqueTypes = [...new Set(skills.map((s) => s.type).filter(Boolean))].sort((a, b) =>
+  localizeElementType(a, lang).localeCompare(localizeElementType(b, lang), lang),
+)
 const uniqueRarities = rarityOrder.filter((r) => skills.some((s) => s.rarity === r))
 
 const showingTemplate = t("yakkamon.skills.table.showing")
@@ -211,14 +217,12 @@ function formatRange(range?: string): string {
         </label>
         <select
           id="yakka-skills-type-filter"
-          class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono capitalize cursor-pointer"
+          class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
         >
           <option value="all">{t("yakkamon.skills.table.filterTypeAll")}</option>
           {
             uniqueTypes.map((typeName) => (
-              <option value={typeName} class="capitalize">
-                {typeName}
-              </option>
+              <option value={typeName}>{localizeElementType(typeName, lang)}</option>
             ))
           }
         </select>
@@ -259,6 +263,7 @@ function formatRange(range?: string): string {
               <th scope="col">{t("yakkamon.skills.table.colType")}</th>
               <th scope="col">{t("yakkamon.skills.table.colEffect")}</th>
               <th scope="col">{t("yakkamon.skills.table.colRange")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colTarget")}</th>
               <th scope="col">{t("yakkamon.skills.table.colLevels")}</th>
             </tr>
           </thead>
@@ -269,18 +274,27 @@ function formatRange(range?: string): string {
                 const rarityTheme = RARITY_THEMES[rarityKey] || RARITY_THEMES.common
                 const rarityLabel = resolveRarityLabel(skill.rarity, skillI18n)
                 const elemDef = getElementDef(skill.type || "normal")
+                const typeLabel = localizeElementType(skill.type || "normal", lang)
                 const actionKind = resolveActionKind(skill, skill.usage)
                 const actionDef = ACTION_ICON_SVG[actionKind]
                 const effectBadge = resolveSkillEffectBadge(skill, lang)
+                const targetBadge = resolveSkillTargetBadge(skill, lang)
                 const searchBlob = [
                   skill.dexId,
                   skill.name,
+                  skill.nameEn || "",
                   skill.type,
+                  typeLabel,
                   skill.rarity,
+                  rarityLabel,
                   skill.range || "",
+                  formatRange(skill.range),
                   effectBadge.text,
+                  targetBadge.text,
                   skill.condition || "",
+                  skill.conditionEn || "",
                   skill.description || "",
+                  skill.descriptionEn || "",
                 ]
                   .join(" ")
                   .toLowerCase()
@@ -310,7 +324,14 @@ function formatRange(range?: string): string {
                           style={`color: ${actionDef.color}`}
                           set:html={actionDef.inner}
                         />
-                        <span class="font-bold text-white">{skill.name}</span>
+                        <span
+                          class="font-bold text-white"
+                          title={
+                            skill.nameEn && skill.nameEn !== skill.name ? skill.nameEn : undefined
+                          }
+                        >
+                          {skill.name}
+                        </span>
                         <span
                           class={`inline-flex items-center h-[15px] px-1.5 rounded-full text-[9px] font-mono font-bold leading-none ${rarityTheme.pill}`}
                         >
@@ -373,7 +394,7 @@ function formatRange(range?: string): string {
                           style={`color: ${elemDef.iconHex}`}
                           set:html={elemDef.svgInner}
                         />
-                        <span>{skill.type}</span>
+                        <span>{typeLabel}</span>
                       </span>
                     </td>
 
@@ -387,16 +408,21 @@ function formatRange(range?: string): string {
 
                     <td class="whitespace-nowrap">
                       {skill.range ? (
-                        <div class="flex flex-col">
-                          <span class="text-xs font-mono text-white/90">
-                            {formatRange(skill.range)}
-                          </span>
-                          {skill.aim && (
-                            <span class="text-[10px] font-mono text-white/45 capitalize">
-                              {t("yakkamon.viewer.modal.aimPrefix")}: {skill.aim}
-                            </span>
-                          )}
-                        </div>
+                        <span class="text-xs font-mono text-white/90">
+                          {formatRange(skill.range)}
+                        </span>
+                      ) : (
+                        <span class="text-white/30">—</span>
+                      )}
+                    </td>
+
+                    <td class="whitespace-nowrap">
+                      {targetBadge.tone !== "none" ? (
+                        <span
+                          class={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${TARGET_TONE_CLASSES[targetBadge.tone]}`}
+                        >
+                          {targetBadge.text}
+                        </span>
                       ) : (
                         <span class="text-white/30">—</span>
                       )}
@@ -411,7 +437,7 @@ function formatRange(range?: string): string {
             }
 
             <tr id="yakka-skills-empty-row" class="hidden">
-              <td colspan="7" class="text-center py-10 text-xs font-mono text-terminal-muted">
+              <td colspan="8" class="text-center py-10 text-xs font-mono text-terminal-muted">
                 {t("yakkamon.skills.table.empty")}
               </td>
             </tr>
