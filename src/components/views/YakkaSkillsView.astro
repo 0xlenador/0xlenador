@@ -10,10 +10,11 @@ import { getLangFromUrl, useTranslations } from "../../i18n/utils"
 import { getElementDef } from "../../lib/yakkamon/elements"
 import {
   ACTION_ICON_SVG,
+  EFFECT_TONE_CLASSES,
   RARITY_THEMES,
-  formatSkillPower,
   resolveActionKind,
   resolveRarityLabel,
+  resolveSkillEffectBadge,
   type SkillSectionI18n,
 } from "../../lib/yakkamon/skillsUi"
 
@@ -252,31 +253,32 @@ function formatRange(range?: string): string {
         <table class="ops-table">
           <thead>
             <tr>
+              <th scope="col" class="w-1 whitespace-nowrap !px-2.5 text-center">#</th>
               <th scope="col">{t("yakkamon.skills.table.colName")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colDescription")}</th>
               <th scope="col">{t("yakkamon.skills.table.colType")}</th>
-              <th scope="col">{t("yakkamon.skills.table.colPower")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colEffect")}</th>
               <th scope="col">{t("yakkamon.skills.table.colRange")}</th>
               <th scope="col">{t("yakkamon.skills.table.colLevels")}</th>
-              <th scope="col">{t("yakkamon.skills.table.colDescription")}</th>
             </tr>
           </thead>
           <tbody id="yakka-skills-tbody">
             {
-              skills.map((skill) => {
+              skills.map((skill, idx) => {
                 const rarityKey = (skill.rarity || "common").trim().toLowerCase()
                 const rarityTheme = RARITY_THEMES[rarityKey] || RARITY_THEMES.common
                 const rarityLabel = resolveRarityLabel(skill.rarity, skillI18n)
                 const elemDef = getElementDef(skill.type || "normal")
                 const actionKind = resolveActionKind(skill, skill.usage)
                 const actionDef = ACTION_ICON_SVG[actionKind]
-                const powerText = formatSkillPower(skill.power)
-                const isAttack = skill.classes?.includes("attack")
+                const effectBadge = resolveSkillEffectBadge(skill, lang)
                 const searchBlob = [
                   skill.dexId,
                   skill.name,
                   skill.type,
                   skill.rarity,
                   skill.range || "",
+                  effectBadge.text,
                   skill.condition || "",
                   skill.description || "",
                 ]
@@ -291,6 +293,12 @@ function formatRange(range?: string): string {
                     data-rarity={rarityKey}
                     data-search={searchBlob}
                   >
+                    <td
+                      data-skill-index
+                      class="w-1 whitespace-nowrap !px-2.5 text-center tabular-nums text-[11px] font-mono text-white/45"
+                    >
+                      {idx + 1}
+                    </td>
                     <td class="min-w-[210px]">
                       <div class="flex items-center gap-2 flex-wrap">
                         <svg
@@ -304,7 +312,7 @@ function formatRange(range?: string): string {
                         />
                         <span class="font-bold text-white">{skill.name}</span>
                         <span
-                          class={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold leading-none ${rarityTheme.pill}`}
+                          class={`inline-flex items-center h-[15px] px-1.5 rounded-full text-[9px] font-mono font-bold leading-none ${rarityTheme.pill}`}
                         >
                           {rarityLabel}
                         </span>
@@ -314,57 +322,67 @@ function formatRange(range?: string): string {
                           </span>
                         )}
                       </div>
-                      <div class="text-[10px] font-mono text-white/40 mt-0.5 pl-[23px]">
-                        {skill.dexId}
+                      <div class="flex items-center gap-2 flex-wrap mt-1 pl-[23px]">
+                        <span class="text-[10px] font-mono text-white/40">{skill.dexId}</span>
+                        <span
+                          class:list={[
+                            "inline-flex items-center gap-1 h-[15px] px-1.5 py-0 rounded-full text-[9px] font-mono font-bold leading-none text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]",
+                            skill.usage === "battle" ? "bg-[#d65742]" : "bg-[#579d33]",
+                          ]}
+                          style="text-shadow: 0 1px 1px rgba(0, 0, 0, 0.7)"
+                        >
+                          <img
+                            src={
+                              skill.usage === "battle"
+                                ? "/img/yakkamon/icons/boxing_glove.webp"
+                                : "/img/yakkamon/icons/sprout_soil.webp"
+                            }
+                            alt=""
+                            aria-hidden="true"
+                            width="13"
+                            height="13"
+                            class="w-[13px] h-[13px] object-contain shrink-0 pixelated"
+                            loading="lazy"
+                          />
+                          <span>
+                            {skill.usage === "battle"
+                              ? t("yakkamon.skills.usage.battle")
+                              : t("yakkamon.skills.usage.work")}
+                          </span>
+                        </span>
                       </div>
+                    </td>
+
+                    <td class="min-w-[260px] max-w-xl font-sans text-xs sm:text-[13px] text-white/80 leading-relaxed">
+                      {skill.condition && (
+                        <span class="font-semibold text-white">{skill.condition}: </span>
+                      )}
+                      <span>{skill.description}</span>
                     </td>
 
                     <td class="whitespace-nowrap">
-                      <div class="flex items-center gap-1.5">
-                        <span
-                          class={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border uppercase ${elemDef.badge}`}
-                        >
-                          <svg
-                            viewBox="0 0 16 16"
-                            width="11"
-                            height="11"
-                            aria-hidden="true"
-                            class="shrink-0"
-                            style={`color: ${elemDef.iconHex}`}
-                            set:html={elemDef.svgInner}
-                          />
-                          <span>{skill.type}</span>
-                        </span>
-                        <span
-                          class:list={[
-                            "px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold border",
-                            skill.usage === "battle"
-                              ? "bg-purple-500/10 text-purple-200 border-purple-400/25"
-                              : "bg-amber-500/10 text-amber-200 border-amber-400/25",
-                          ]}
-                        >
-                          {skill.usage === "battle"
-                            ? t("yakkamon.skills.usage.battle")
-                            : t("yakkamon.skills.usage.work")}
-                        </span>
-                      </div>
+                      <span
+                        class={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border uppercase ${elemDef.badge}`}
+                      >
+                        <svg
+                          viewBox="0 0 16 16"
+                          width="11"
+                          height="11"
+                          aria-hidden="true"
+                          class="shrink-0"
+                          style={`color: ${elemDef.iconHex}`}
+                          set:html={elemDef.svgInner}
+                        />
+                        <span>{skill.type}</span>
+                      </span>
                     </td>
 
                     <td class="whitespace-nowrap tabular-nums">
-                      {powerText ? (
-                        <span
-                          class:list={[
-                            "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border",
-                            isAttack
-                              ? "bg-rose-500/15 text-rose-200 border-rose-400/35"
-                              : "bg-cyan-500/10 text-cyan-200 border-cyan-400/30",
-                          ]}
-                        >
-                          {powerText}
-                        </span>
-                      ) : (
-                        <span class="text-white/30">—</span>
-                      )}
+                      <span
+                        class={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border ${EFFECT_TONE_CLASSES[effectBadge.tone]}`}
+                      >
+                        {effectBadge.text}
+                      </span>
                     </td>
 
                     <td class="whitespace-nowrap">
@@ -387,20 +405,13 @@ function formatRange(range?: string): string {
                     <td class="whitespace-nowrap tabular-nums text-xs font-mono text-white/85">
                       {formatLevelBand(skill.levelBand)}
                     </td>
-
-                    <td class="min-w-[260px] max-w-xl font-sans text-xs sm:text-[13px] text-white/80 leading-relaxed">
-                      {skill.condition && (
-                        <span class="font-semibold text-white">{skill.condition}: </span>
-                      )}
-                      <span>{skill.description}</span>
-                    </td>
                   </tr>
                 )
               })
             }
 
             <tr id="yakka-skills-empty-row" class="hidden">
-              <td colspan="6" class="text-center py-10 text-xs font-mono text-terminal-muted">
+              <td colspan="7" class="text-center py-10 text-xs font-mono text-terminal-muted">
                 {t("yakkamon.skills.table.empty")}
               </td>
             </tr>
@@ -455,7 +466,11 @@ function formatRange(range?: string): string {
 
         const show = matchUsage && matchType && matchRarity && matchQuery
         row.classList.toggle("hidden", !show)
-        if (show) visibleCount += 1
+        if (show) {
+          visibleCount += 1
+          const indexCell = row.querySelector<HTMLElement>("[data-skill-index]")
+          if (indexCell) indexCell.textContent = String(visibleCount)
+        }
       }
 
       if (countEl) {

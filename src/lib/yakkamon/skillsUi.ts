@@ -51,23 +51,23 @@ interface RarityTheme {
 export const RARITY_THEMES: Record<string, RarityTheme> = {
   common: {
     card: "border-white/15 bg-black/35",
-    pill: "bg-[#8f8578]/85 text-white border border-white/15",
+    pill: "bg-[#716a61] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
   },
   uncommon: {
     card: "border-[#46bb48]/75 ring-1 ring-[#46bb48]/35 bg-[#46bb48]/[0.06]",
-    pill: "bg-[#46bb48] text-white border border-black/25",
+    pill: "bg-[#389b3b] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
   },
   rare: {
     card: "border-[#45a9e2]/80 ring-1 ring-[#45a9e2]/45 bg-[#45a9e2]/[0.07] shadow-[0_0_12px_rgba(69,169,226,0.16)]",
-    pill: "bg-[#45a9e2] text-white border border-black/25",
+    pill: "bg-[#2b8bc4] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
   },
   legendary: {
     card: "border-[#e2b93b]/90 ring-1 ring-[#e2b93b]/55 bg-[#e2b93b]/[0.08] shadow-[0_0_16px_rgba(226,185,59,0.22)]",
-    pill: "bg-[#e2b93b] text-white border border-black/25",
+    pill: "bg-[#c9921a] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] [text-shadow:0_1px_1px_rgba(0,0,0,0.75)]",
   },
   guaranteed: {
     card: "border-white/15 bg-black/35",
-    pill: "bg-[#8f8578]/80 text-white border border-white/15",
+    pill: "bg-[#6b6660] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
   },
 }
 
@@ -259,7 +259,6 @@ function createSkillCard(
       `px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold leading-none tracking-wide ${theme.pill}`,
       resolveRarityLabel(info.rarity, i18n),
     )
-    rarityBadge.style.textShadow = "0 1px 0 rgba(0, 0, 0, 0.4)"
     titleGroup.appendChild(rarityBadge)
   }
 
@@ -392,4 +391,366 @@ export function createRichSkillSection(
   }
   wrap.appendChild(list)
   return wrap
+}
+
+export type SkillEffectTone =
+  | "damage"
+  | "shield"
+  | "heal"
+  | "buff"
+  | "debuff"
+  | "workSpeed"
+  | "loot"
+  | "special"
+
+export interface SkillEffectBadge {
+  text: string
+  tone: SkillEffectTone
+}
+
+export const EFFECT_TONE_CLASSES: Record<SkillEffectTone, string> = {
+  damage: "bg-rose-500/15 text-rose-200 border-rose-400/35",
+  shield: "bg-cyan-500/15 text-cyan-200 border-cyan-400/35",
+  heal: "bg-emerald-500/15 text-emerald-200 border-emerald-400/35",
+  buff: "bg-sky-500/15 text-sky-200 border-sky-400/35",
+  debuff: "bg-amber-500/15 text-amber-200 border-amber-400/35",
+  workSpeed: "bg-teal-500/15 text-teal-200 border-teal-400/35",
+  loot: "bg-purple-500/15 text-purple-200 border-purple-400/35",
+  special: "bg-white/10 text-white/85 border-white/20",
+}
+
+const STAT_LABEL_ES: Record<string, string> = {
+  ATK: "ATQ",
+  DEF: "DEF",
+  SPD: "VEL",
+}
+
+interface EffectOverrideEntry {
+  tone: SkillEffectTone
+  es: string
+  en: string
+}
+
+const SKILL_EFFECT_OVERRIDES: Record<string, EffectOverrideEntry> = {
+  "acid-spit": { tone: "damage", es: "25 DMG + Veneno", en: "25 DMG + Poison" },
+  aggravate: { tone: "debuff", es: "Provoca 10s", en: "Taunt 10s" },
+  ambush: { tone: "damage", es: "40 / 40×3 DMG", en: "40 / 40×3 DMG" },
+  arrogance: { tone: "shield", es: "+20 Escudo /100 HP", en: "+20 Shield /100 HP" },
+  baiting: { tone: "debuff", es: "Provoca 6s", en: "Taunt 6s" },
+  banish: { tone: "debuff", es: "Retira rival", en: "Retreat Enemy" },
+  bask: { tone: "buff", es: "Inmune Fuego 8s", en: "Fire Immune 8s" },
+  "bear-hug": { tone: "damage", es: "60 DMG + Tensión", en: "60 DMG + Strain" },
+  "between-two-worlds": { tone: "loot", es: "2× Loot · 2× Coste", en: "2× Loot · 2× Cost" },
+  "bird-berries": { tone: "loot", es: "+1 Baya c/3", en: "+1 Berry /3" },
+  "blaze-up": { tone: "buff", es: "+20% ATQ (+5%/hit)", en: "+20% ATK (+5%/hit)" },
+  "blazing-fur": { tone: "debuff", es: "+1 Quemadura /hit", en: "+1 Burn /hit" },
+  "bountiful-bloom": { tone: "loot", es: "+1 Cultivo /cosecha", en: "+1 Crop /harvest" },
+  "bramble-snare": { tone: "damage", es: "25 DMG al moverse", en: "25 DMG on Move" },
+  buoyant: { tone: "buff", es: "+20 VEL /aliado Agua", en: "+20 SPD /Water ally" },
+  burrow: { tone: "buff", es: "Excava 12s", en: "Dig 12s" },
+  carcinise: { tone: "debuff", es: "-50 ATQ / +50 DEF", en: "-50 ATK / +50 DEF" },
+  "chase-me": { tone: "debuff", es: "Provoca", en: "Taunt" },
+  cheerleader: { tone: "heal", es: "+5% HP /skill 12s", en: "+5% HP /skill 12s" },
+  chipper: { tone: "heal", es: "Socializar (+1 Sta.)", en: "Socialise (+1 Sta.)" },
+  chitanic: { tone: "buff", es: "+120 DEF (decae)", en: "+120 DEF (decays)" },
+  "chop-off": { tone: "special", es: "-50% HP · Clona", en: "-50% HP · Clone" },
+  "circle-up": { tone: "buff", es: "+100 DEF (sin auto)", en: "+100 DEF (no auto)" },
+  "clay-collector": { tone: "loot", es: "25% +1 Arcilla", en: "25% +1 Clay" },
+  concentrate: { tone: "buff", es: "+3 ATQ/s", en: "+3 ATK/s" },
+  connoisseur: { tone: "special", es: "3× Bien Comido", en: "3× Well Fed" },
+  "corrosive-maw": { tone: "damage", es: "25 DMG + Veneno", en: "25 DMG + Poison" },
+  "critter-union": { tone: "buff", es: "+20% Carga /Bicho", en: "+20% Gauge /Bug" },
+  decay: { tone: "damage", es: "20% HP máx. DMG", en: "20% max HP DMG" },
+  decoy: { tone: "buff", es: "+100 DEF relevo", en: "+100 DEF Swap-In" },
+  decree: { tone: "buff", es: "±10 ATQ/DEF", en: "±10 ATK/DEF" },
+  "dig-in": { tone: "buff", es: "Excava 8s", en: "Dig 8s" },
+  "divers-dance": { tone: "buff", es: "100% Carga Agua", en: "Fill Water Gauges" },
+  downpour: { tone: "buff", es: "+30 POT Agua", en: "+30 Water PWR" },
+  "draconic-roar": { tone: "debuff", es: "-200 ATQ (6s decae)", en: "-200 ATK (6s decay)" },
+  "dragon-duel": { tone: "debuff", es: "Provoca · +30 ATQ riv.", en: "Taunt · +30 enemy ATK" },
+  "dragon-mark": { tone: "debuff", es: "+50% daño Dragón", en: "+50% Dragon dmg" },
+  "dream-dust": { tone: "damage", es: "+25 Esp. /auto", en: "+25 Spirit /auto" },
+  drench: { tone: "special", es: "+Tipo Agua", en: "+Water Type" },
+  drought: { tone: "debuff", es: "-20% HP · 2 Quemad.", en: "-20% HP · 2 Burn" },
+  "dumpster-dive": { tone: "buff", es: "+Poción aleatoria", en: "Random Potion" },
+  entangle: { tone: "damage", es: "10 DMG /Agua", en: "10 DMG /Water hit" },
+  erosion: { tone: "damage", es: "25×1 / 25×5 Roca", en: "25×1 / 25×5 vs Rock" },
+  "feather-rain": { tone: "damage", es: "15 × 1–5 DMG", en: "15 × 1–5 DMG" },
+  "feline-grace": { tone: "heal", es: "-25% uso Stamina", en: "-25% Stamina use" },
+  "final-blossom": { tone: "buff", es: "DEF → ATQ", en: "DEF → ATK" },
+  "fire-strike": { tone: "damage", es: "10 DMG + 1 Quemad.", en: "10 DMG + 1 Burn" },
+  "flabby-armour": { tone: "buff", es: "DEF = 50% HP act.", en: "DEF = 50% cur. HP" },
+  "forced-link": { tone: "damage", es: "20% daño vinc.", en: "20% linked dmg" },
+  friendly: { tone: "workSpeed", es: "2× Vel. (dúo)", en: "2× Speed (pair)" },
+  fright: { tone: "debuff", es: "Retira / Aturde 4s", en: "Retreat / Stun 4s" },
+  gambit: { tone: "special", es: "Intercambia HP", en: "Swap HP" },
+  "gang-up": { tone: "buff", es: "Autos → Objetivo", en: "Allies Focus Target" },
+  gardener: { tone: "heal", es: "+1 Sta. c/5 ciclos", en: "+1 Sta. /5 cycles" },
+  geologist: { tone: "loot", es: "+1 Piedra c/3", en: "+1 Stone /3" },
+  "ghost-sleeper": { tone: "heal", es: "Duerme trabajando", en: "Sleep Regen on Job" },
+  glare: { tone: "debuff", es: "Bloquea curación", en: "Anti-Heal" },
+  "goo-spit": { tone: "damage", es: "40+40 DMG", en: "40+40 DMG" },
+  gooey: { tone: "debuff", es: "-10% ATQ al golpear", en: "-10% ATK on hit" },
+  "grassy-takeover": { tone: "buff", es: "Skills → Hierba", en: "Skills → Grass" },
+  grazing: { tone: "heal", es: "+2 Sta. comida", en: "+2 Sta. Plant Feed" },
+  "growth-surge": { tone: "special", es: "2× Buffs/Debuffs", en: "2× Buffs/Debuffs" },
+  gust: { tone: "debuff", es: "-100 VEL · Empuja 1", en: "-100 SPD · Shove 1" },
+  hangry: { tone: "buff", es: "ATQ = HP perdido", en: "ATK = Missing HP" },
+  harmonize: { tone: "buff", es: "Iguala ATQ/DEF/VEL", en: "Equalize Stats" },
+  headwind: { tone: "debuff", es: "Retira + Agota 6s", en: "Retreat + Exhaust 6s" },
+  "heroic-entry": { tone: "buff", es: "Relevo · +100 DEF", en: "Swap · +100 DEF" },
+  hex: { tone: "damage", es: "1% HP/s (15s)", en: "1% HP/s (15s)" },
+  "hide-away": { tone: "buff", es: "Retirada", en: "Retreat" },
+  hopalong: { tone: "buff", es: "+30 VEL · 50% Evas.", en: "+30 SPD · 50% Dodge" },
+  huddle: { tone: "buff", es: "+50% DEF / -50% VEL", en: "+50% DEF / -50% SPD" },
+  illuminate: { tone: "buff", es: "+30 POT Rayo", en: "+30 Electric PWR" },
+  implicate: { tone: "debuff", es: "Aturde 12s al salir", en: "Stun 12s on Exit" },
+  infestation: { tone: "debuff", es: "Veneno + contagio", en: "Poison + Spread" },
+  insomniac: { tone: "heal", es: "+150% Desc. · 50% Sta.", en: "+150% Rest · 50% Cap" },
+  invigorate: { tone: "buff", es: "-50% HP · +50% Carga", en: "-50% HP · +50% Gauge" },
+  kleptomania: { tone: "buff", es: "Roba 5 ATQ/auto", en: "Steal 5 ATK/auto" },
+  "lazy-cat": { tone: "heal", es: "+3 Sta. máx. (4h)", en: "+3 max Sta. (4h)" },
+  legion: { tone: "buff", es: "+20% ATQ /Brazito", en: "+20% ATK /Brazito" },
+  "life-link": { tone: "debuff", es: "KO mutuo (12s)", en: "Mutual KO (12s)" },
+  lightshow: { tone: "heal", es: "+1 Sta. global /10m", en: "+1 Team Sta. /10m" },
+  loyal: { tone: "buff", es: "Cambio · +20 ATQ", en: "Swap · +20 ATK" },
+  lurk: { tone: "buff", es: "2× Próx. daño", en: "2× Next Damage" },
+  machiavellic: { tone: "heal", es: "+2 Sta. / -1 pareja", en: "+2 Sta. / -1 partner" },
+  "magnet-pulse": { tone: "debuff", es: "Avanza 2 · Provoca", en: "Shift +2 · Taunt" },
+  mimic: { tone: "special", es: "Copia última skill", en: "Copy Last Skill" },
+  "mind-shuffle": { tone: "debuff", es: "Confunde 12s", en: "Confuse 12s" },
+  molting: { tone: "special", es: "Limpia buffs/debuffs", en: "Clear Buffs/Debuffs" },
+  monomania: { tone: "workSpeed", es: "+10%/h hasta +100%", en: "+10%/h up to +100%" },
+  "motivational-leader": {
+    tone: "workSpeed",
+    es: "+20% Vel. (Aura 5%)",
+    en: "+20% Speed (5% Aura)",
+  },
+  narcissism: { tone: "damage", es: "20 + 10×N DMG", en: "20 + 10×N DMG" },
+  "natural-seed": { tone: "loot", es: "25% +1 Hierba", en: "25% +1 Grass" },
+  nester: { tone: "loot", es: "50% +1 Recurso /60s", en: "50% +1 Loot /60s" },
+  nibble: { tone: "damage", es: "1% HP (+1%/uso)", en: "1% HP (+1%/use)" },
+  obfuscate: { tone: "buff", es: "50% Evasión autos", en: "50% Auto Dodge" },
+  "overcharged-core": { tone: "buff", es: "+10% Carga /Rayo", en: "+10% Gauge /Elec." },
+  "phase-through": { tone: "buff", es: "Autos en área 12s", en: "AoE Autos 12s" },
+  playful: { tone: "heal", es: "100% Sta. Social", en: "Full Sta. Social" },
+  ponder: { tone: "shield", es: "Escudo = DEF", en: "Shield = DEF" },
+  presence: { tone: "debuff", es: "Provoca 24s", en: "Taunt 24s" },
+  propagate: { tone: "heal", es: "+200% ATQ HP", en: "+200% ATK HP" },
+  prowl: { tone: "buff", es: "+60 ATQ (sin autos)", en: "+60 ATK (no autos)" },
+  "psionic-leech": { tone: "heal", es: "+10% HP /skill riv.", en: "+10% HP /foe skill" },
+  "psycrop-maker": { tone: "loot", es: "+1 Psicocultivo c/4", en: "+1 Psycrop /4" },
+  "quick-study": { tone: "workSpeed", es: "+100% XP", en: "+100% XP" },
+  ransack: { tone: "debuff", es: "Roba poción rival", en: "Steal Potion" },
+  rebound: { tone: "buff", es: "Daño recib. → ATQ", en: "Dmg Taken → ATK" },
+  reckless: { tone: "buff", es: "+50% ATQ / -50 DEF", en: "+50% ATK / -50 DEF" },
+  "reef-stream": { tone: "buff", es: "±20% DEF/VEL", en: "±20% DEF/SPD" },
+  reform: { tone: "shield", es: "Escudo = HP perdido", en: "Shield = Missing HP" },
+  regal: { tone: "debuff", es: "-5 ATQ al atacarte", en: "-5 ATK on Attacker" },
+  resonance: { tone: "loot", es: "2× Loot (Aura 25%)", en: "2× Loot (25% Aura)" },
+  reversal: { tone: "debuff", es: "Aturde 2s /buff", en: "Stun 2s /buff" },
+  "rocky-shell": { tone: "buff", es: "+120 DEF (decae)", en: "+120 DEF (decays)" },
+  rollabout: { tone: "damage", es: "20×3 DMG (+10/hit)", en: "20×3 DMG (+10/hit)" },
+  "rumbling-earth": { tone: "debuff", es: "-10 VEL /skill Roca", en: "-10 SPD /Rock skill" },
+  "sap-strength": { tone: "heal", es: "Disipa · +5% HP/buff", en: "Purge · +5% HP/buff" },
+  scorch: { tone: "damage", es: "25 DMG + Quemad.", en: "25 DMG + Burn" },
+  scraps: { tone: "heal", es: "-20% HP · Cura 2×", en: "-20% HP · 2× Heal" },
+  "scute-missile": { tone: "damage", es: "DMG = DEF (AoE)", en: "DMG = DEF (AoE)" },
+  segmented: { tone: "shield", es: "+1 Escudo /10 HP", en: "+1 Shield /10 HP" },
+  "self-groom": { tone: "buff", es: "Limpia +10 ATQ/deb.", en: "Cleanse +10 ATK/deb." },
+  "shadow-soul": { tone: "workSpeed", es: "+50% Noche / -50% Día", en: "+50% Night / -50% Day" },
+  "shell-shattering": { tone: "buff", es: "+50% ATQ / -50% DEF", en: "+50% ATK / -50% DEF" },
+  "shell-smash": { tone: "damage", es: "DMG = DEF (-30 DEF)", en: "DMG = DEF (-30 DEF)" },
+  shredder: { tone: "loot", es: "2× Recarga nodo", en: "2× Node Recharge" },
+  "signal-sense": { tone: "workSpeed", es: "+50% Entreno", en: "+50% Training" },
+  "silky-swing": { tone: "special", es: "Mueve al centro", en: "Shift to Middle" },
+  "sleep-spore": { tone: "debuff", es: "Agota 12s (+20% HP)", en: "Exhaust 12s (+20% HP)" },
+  smelter: { tone: "loot", es: "+1 Hierba Ígnea", en: "+1 Chargrass" },
+  "social-bird": { tone: "special", es: "Socializar", en: "Socialise Job" },
+  "spell-tag": { tone: "heal", es: "10% sin Stamina", en: "10% Zero Stamina" },
+  "spirit-bond": { tone: "debuff", es: "Comparte daño (2)", en: "Split Dmg (2)" },
+  "spirit-guardian": { tone: "buff", es: "Autos → Espíritu", en: "Autos → Spirit" },
+  "spiritual-leader": { tone: "heal", es: "25% +1 Sta. /5m", en: "25% +1 Sta. /5m" },
+  "static-charge": { tone: "workSpeed", es: "Aura +50% Entreno", en: "+50% Training Aura" },
+  "static-cloud": { tone: "damage", es: "Static Fur (25 DMG)", en: "Static Fur (25 DMG)" },
+  stockpile: { tone: "heal", es: "100% Sta. al 0", en: "Full Sta. at 0" },
+  "storage-pouch": { tone: "loot", es: "+1 Baya c/3", en: "+1 Berry /3" },
+  "storm-blast": { tone: "debuff", es: "Retira + Agota 6s", en: "Retreat + Exhaust 6s" },
+  "storm-charged": { tone: "workSpeed", es: "2× Vel. y Recarga", en: "2× Speed & Regen" },
+  "storm-conduit": { tone: "damage", es: "10 Rayo + 10 Viento/auto", en: "10 Elec + 10 Wind/auto" },
+  "strong-sniffer": { tone: "loot", es: "2× Recarga bayas", en: "2× Berry Recharge" },
+  "super-strike": { tone: "damage", es: "60 / 90 DMG", en: "60 / 90 DMG" },
+  swarm: { tone: "damage", es: "2× Autos Bicho", en: "2× Bug Autos" },
+  "swift-retreat": { tone: "buff", es: "Retira · +75% Carga", en: "Retreat · +75% Gauge" },
+  "switch-up": { tone: "buff", es: "+50% VEL relevo", en: "+50% SPD Swap-In" },
+  "tactical-roll": { tone: "damage", es: "Avanza / 40×2 DMG", en: "Shift / 40×2 DMG" },
+  tailwind: { tone: "buff", es: "+50% Carga entrada", en: "+50% Entry Gauge" },
+  teleport: { tone: "buff", es: "Cambio · +20% Carga", en: "Swap · +20% Gauge" },
+  termiteish: { tone: "special", es: "Come Madera", en: "Eats Wood" },
+  "thick-skinned": { tone: "buff", es: "Limpia debuffs", en: "Cleanse Debuffs" },
+  "thorned-crown": { tone: "damage", es: "DMG = DEF", en: "DMG = DEF" },
+  "thunderous-pace": {
+    tone: "workSpeed",
+    es: "+200% Vel. · +20% Sta.",
+    en: "+200% Spd · +20% Cost",
+  },
+  "tidal-wave": { tone: "damage", es: "55 / 40 / 25 DMG", en: "55 / 40 / 25 DMG" },
+  "torch-giving": { tone: "buff", es: "+30% ATQ relevo", en: "+30% ATK Swap-In" },
+  "toxic-blood": { tone: "damage", es: "5 Veneno/s", en: "5 Poison/s" },
+  tunnel: { tone: "buff", es: "Excava 6s", en: "Dig 6s" },
+  tyranny: { tone: "debuff", es: "Agota 6s / Aturde 6s", en: "Exhaust / Stun 6s" },
+  unsleeping: { tone: "heal", es: "0 Stamina (Aura 50%)", en: "0 Stamina (50% Aura)" },
+  uplift: { tone: "buff", es: "+10 VEL /Viento", en: "+10 SPD /Wind ally" },
+  "venomous-bite": { tone: "damage", es: "50 DMG + Veneno", en: "50 DMG + Poison" },
+  "venomous-jaws": { tone: "debuff", es: "Aplica Veneno 6s", en: "Apply Poison 6s" },
+  "weed-eater": { tone: "heal", es: "5% Recup. 100% Sta.", en: "5% Full Stamina" },
+  wobble: { tone: "debuff", es: "-30 ATQ y DEF", en: "-30 ATK & DEF" },
+  "wood-chopper": { tone: "loot", es: "+1 Madera c/3", en: "+1 Wood /3" },
+  absorbent: { tone: "loot", es: "+1 Agua c/3", en: "+1 Water /3" },
+}
+
+function statLabel(rawStat: string, lang: "es" | "en"): string {
+  const upper = rawStat.toUpperCase()
+  return lang === "es" ? STAT_LABEL_ES[upper] || upper : upper
+}
+
+function resolveWorkEffect(desc: string, lang: "es" | "en"): SkillEffectBadge {
+  const isEs = lang === "es"
+  const sleepMatch = desc.match(/(?:sleep|resting|stamina)(?: recovery)? speed.*?by (\d+%)/i)
+  if (sleepMatch) {
+    return {
+      tone: "heal",
+      text: `+${sleepMatch[1]} ${isEs ? "Descanso" : "Rest"}`,
+    }
+  }
+
+  const workSpeedMatch =
+    desc.match(/work speed.*?by (\d+%)/i) ||
+    desc.match(/\+(\d+%) work speed/i) ||
+    desc.match(/work (\d+%) faster/i)
+  if (workSpeedMatch) {
+    return {
+      tone: "workSpeed",
+      text: `+${workSpeedMatch[1]} ${isEs ? "Vel." : "Speed"}`,
+    }
+  }
+
+  const regenStaMatch = desc.match(/(\d+%) chance to regain (\d+) stamina/i)
+  if (regenStaMatch) {
+    return {
+      tone: "heal",
+      text: `${regenStaMatch[1]} +${regenStaMatch[2]} Sta.`,
+    }
+  }
+
+  const resMatch = desc.match(/(\d+%) chance to gain \+(\d+) resource/i)
+  if (resMatch) {
+    return {
+      tone: "loot",
+      text: `${resMatch[1]} +${resMatch[2]} ${isEs ? "Recurso" : "Loot"}`,
+    }
+  }
+
+  return { tone: "special", text: isEs ? "Pasiva" : "Passive" }
+}
+
+function resolveBattleEffect(desc: string, lang: "es" | "en"): SkillEffectBadge {
+  const isEs = lang === "es"
+
+  const shieldMatch = desc.match(/gains? (\d+) Shield/i)
+  if (shieldMatch) {
+    return {
+      tone: "shield",
+      text: `+${shieldMatch[1]} ${isEs ? "Escudo" : "Shield"}`,
+    }
+  }
+
+  const regenHpMatch = desc.match(
+    /Regenerate (\d+%?)(?: of)?(?: max| current)? HP every (\d+s|second)/i,
+  )
+  if (regenHpMatch) {
+    const per = regenHpMatch[2].toLowerCase() === "second" ? "s" : regenHpMatch[2]
+    return { tone: "heal", text: `+${regenHpMatch[1]} HP/${per}` }
+  }
+
+  const healMatch = desc.match(/Heal\b.*?for (\d+%?)(?: of| current| max| HP)/i)
+  if (healMatch) {
+    return { tone: "heal", text: `+${healMatch[1]} HP` }
+  }
+
+  const gaugeMatch = desc.match(/\+(\d+%) Skill Gauge/i)
+  if (gaugeMatch) {
+    return {
+      tone: "buff",
+      text: `+${gaugeMatch[1]} ${isEs ? "Carga" : "Gauge"}`,
+    }
+  }
+
+  const stealMatch = desc.match(/Steal (?:up to )?(\d+%?) (ATK|DEF|SPD)/i)
+  if (stealMatch) {
+    return {
+      tone: "buff",
+      text: `${isEs ? "Roba" : "Steal"} ${stealMatch[1]} ${statLabel(stealMatch[2], lang)}`,
+    }
+  }
+
+  const reduceMatch = desc.match(/Reduce .*? (ATK|DEF|SPD) by (\d+%?)/i)
+  if (reduceMatch) {
+    return {
+      tone: "debuff",
+      text: `-${reduceMatch[2]} ${statLabel(reduceMatch[1], lang)}`,
+    }
+  }
+
+  const gainMatch = desc.match(/gains? \+(\d+%?) (ATK|DEF|SPD)/i)
+  if (gainMatch) {
+    return {
+      tone: "buff",
+      text: `+${gainMatch[1]} ${statLabel(gainMatch[2], lang)}`,
+    }
+  }
+
+  const stunMatch = desc.match(/Stun .*? for (\d+s)/i)
+  if (stunMatch) {
+    return {
+      tone: "debuff",
+      text: `${isEs ? "Aturde" : "Stun"} ${stunMatch[1]}`,
+    }
+  }
+
+  const exhaustMatch = desc.match(/Exhaust .*? for (\d+s|this battle)/i)
+  if (exhaustMatch) {
+    const dur = exhaustMatch[1] === "this battle" ? (isEs ? "batalla" : "battle") : exhaustMatch[1]
+    return {
+      tone: "debuff",
+      text: `${isEs ? "Agota" : "Exhaust"} ${dur}`,
+    }
+  }
+
+  return { tone: "special", text: isEs ? "Efecto" : "Effect" }
+}
+
+export function resolveSkillEffectBadge(
+  skill: YakkaSkillCatalogEntry,
+  lang: "es" | "en",
+): SkillEffectBadge {
+  const override = SKILL_EFFECT_OVERRIDES[skill.id]
+  if (override) {
+    return { tone: override.tone, text: override[lang] }
+  }
+
+  const powerText = formatSkillPower(skill.power)
+  if (powerText) {
+    const normalized = powerText.replace(/\s+/g, "")
+    if (/^\d+$/.test(powerText) || /^\d+×\d+$/.test(normalized)) {
+      return { tone: "damage", text: `${normalized} DMG` }
+    }
+    return { tone: "damage", text: powerText }
+  }
+
+  if (skill.usage === "work") {
+    return resolveWorkEffect(skill.description || "", lang)
+  }
+
+  return resolveBattleEffect(skill.description || "", lang)
 }
