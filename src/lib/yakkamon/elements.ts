@@ -15,13 +15,13 @@ export interface MatchupDiagramI18n {
   matchupMultWeak: string
 }
 
-interface ElementStyleDef {
+export interface ElementStyleDef {
   badge: string
   iconHex: string
   svgInner: string
 }
 
-const ELEMENT_DEFS: Record<string, ElementStyleDef> = {
+export const ELEMENT_DEFS: Record<string, ElementStyleDef> = {
   fire: {
     badge: "bg-orange-500/15 text-orange-200 border-orange-400/35",
     iconHex: "#fb923c",
@@ -106,7 +106,7 @@ const SVG_NS = "http://www.w3.org/2000/svg"
 const DIAGRAM_ROW_H = 26
 const DIAGRAM_SVG_W = 86
 
-function getElementDef(rawElem: string): ElementStyleDef {
+export function getElementDef(rawElem: string): ElementStyleDef {
   return ELEMENT_DEFS[rawElem.trim().toLowerCase()] || ELEMENT_DEFS.normal
 }
 

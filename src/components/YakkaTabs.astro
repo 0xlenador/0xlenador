@@ -1,0 +1,125 @@
+---
+import GameTabs, { type GameTabItem } from "./GameTabs.astro"
+import { getYakkaBuildSnapshot } from "../data/yakkamon"
+import { getLangFromUrl, getLocalizedPath, useTranslations } from "../i18n/utils"
+
+interface Props {
+  activeTab: "mi-yakkamon" | "yakkadex" | "habilidades"
+}
+
+const { activeTab } = Astro.props
+const lang = getLangFromUrl(Astro.url)
+const t = useTranslations(lang)
+const loc = (path: string) => getLocalizedPath(path, lang)
+const locale = lang === "en" ? "en-US" : "es-CO"
+const snapshot = getYakkaBuildSnapshot()
+
+const tabs: GameTabItem[] = [
+  {
+    id: "mi-yakkamon",
+    href: loc("/yakkamon"),
+    label: t("yakkamon.tabs.mine"),
+    icon: "/img/yakkamon/genesis/brazito.webp",
+  },
+  {
+    id: "yakkadex",
+    label: t("yakkamon.tabs.dex"),
+    icon: "/img/yakkamon/genesis/raigo.webp",
+    soon: true,
+    soonLabel: t("yakkamon.tabs.soon"),
+  },
+  {
+    id: "habilidades",
+    href: loc("/yakka-skills"),
+    label: t("yakkamon.tabs.skills"),
+    icon: "/img/yakkamon/genesis/ondi.webp",
+  },
+]
+---
+
+<div class="mb-6">
+  <GameTabs tabs={tabs} activeTab={activeTab} barClass="yakka-tabs-bar">
+    <div
+      class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-white/60 px-1"
+    >
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span
+          class="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-md font-semibold"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          {t("yakkamon.ticker.stage")}
+        </span>
+
+        <div
+          class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
+        >
+          <img
+            src="/img/sunflowerland/flower.jpg"
+            alt="FLOWER"
+            class="w-3 h-3 rounded-full object-contain"
+            loading="lazy"
+          />
+          <span class="text-white/50">$FLOWER:</span>
+          <span
+            id="yakka-ticker-flower"
+            class="text-white font-bold price-value"
+            data-coin-id="flower-2">—</span
+          >
+        </div>
+
+        <div
+          class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
+        >
+          <span class="text-white/50">{t("yakkamon.ticker.genesis")}:</span>
+          <span id="yakka-ticker-genesis" class="text-purple-300 font-bold">
+            {snapshot.ronin.genesisTotalSupply.toLocaleString(locale)}
+          </span>
+        </div>
+
+        <div
+          class="hidden sm:flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
+        >
+          <span class="text-white/50">{t("yakkamon.ticker.trainers")}:</span>
+          <span id="yakka-ticker-signups" class="text-white font-bold">
+            {snapshot.signups.claimed.toLocaleString(locale)}
+          </span>
+        </div>
+      </div>
+
+      <a
+        href={loc("/operaciones/yakkamon")}
+        data-astro-prefetch
+        class="inline-flex items-center gap-1 bg-black/25 hover:bg-emerald-500/10 px-2.5 py-1 rounded-md border border-white/10 hover:border-emerald-500/30 text-emerald-400 font-semibold transition-colors"
+      >
+        <span>{t("yakkamon.ticker.tutorial")}</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </GameTabs>
+</div>
+
+<script>
+  function initYakkaTabsTicker() {
+    const tickerGenesis = document.getElementById("yakka-ticker-genesis")
+    const tickerSignups = document.getElementById("yakka-ticker-signups")
+    if (!tickerGenesis && !tickerSignups) return
+
+    fetch("/api/yakka/yakka_data.json")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        const genesisCount = data?.ronin?.genesisTotalSupply
+        if (tickerGenesis && typeof genesisCount === "number" && genesisCount > 0) {
+          tickerGenesis.textContent = genesisCount.toLocaleString()
+        }
+        const claimed = data?.signups?.claimed
+        if (tickerSignups && typeof claimed === "number" && claimed > 0) {
+          tickerSignups.textContent = claimed.toLocaleString()
+        }
+      })
+      .catch(() => {})
+  }
+
+  initYakkaTabsTicker()
+  document.addEventListener("astro:page-load", initYakkaTabsTicker)
+</script>

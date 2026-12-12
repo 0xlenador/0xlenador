@@ -1,0 +1,510 @@
+---
+// ============================================================================
+// src/components/views/YakkaSkillsView.astro
+// Catálogo de habilidades de Yakkamon: Dashboard vacío + Tabla completa
+// ============================================================================
+
+import YakkaTabs from "../YakkaTabs.astro"
+import { getYakkaSkillsCatalog } from "../../data/yakkamon"
+import { getLangFromUrl, useTranslations } from "../../i18n/utils"
+import { getElementDef } from "../../lib/yakkamon/elements"
+import {
+  ACTION_ICON_SVG,
+  RARITY_THEMES,
+  formatSkillPower,
+  resolveActionKind,
+  resolveRarityLabel,
+  type SkillSectionI18n,
+} from "../../lib/yakkamon/skillsUi"
+
+const lang = getLangFromUrl(Astro.url)
+const t = useTranslations(lang)
+
+const catalog = getYakkaSkillsCatalog()
+const skills = catalog.skills
+
+const skillI18n: SkillSectionI18n = {
+  levelPrefix: t("yakkamon.viewer.levelPrefix"),
+  modalPower: t("yakkamon.viewer.modal.power"),
+  modalSignatureTag: t("yakkamon.viewer.modal.signatureTag"),
+  modalSkillUnlockedAt: t("yakkamon.viewer.modal.skillUnlockedAt"),
+  modalSkillActive: t("yakkamon.viewer.modal.skillActive"),
+  modalBandPrefix: t("yakkamon.viewer.modal.bandPrefix"),
+  modalPendingTag: t("yakkamon.viewer.modal.pendingTag"),
+  modalAimPrefix: t("yakkamon.viewer.modal.aimPrefix"),
+  rarityCommon: t("yakkamon.viewer.modal.rarityCommon"),
+  rarityUncommon: t("yakkamon.viewer.modal.rarityUncommon"),
+  rarityRare: t("yakkamon.viewer.modal.rarityRare"),
+  rarityLegendary: t("yakkamon.viewer.modal.rarityLegendary"),
+  rarityGuaranteed: t("yakkamon.viewer.modal.rarityGuaranteed"),
+}
+
+const rangeLabelMap: Record<string, string> = {
+  melee: t("yakkamon.skills.range.melee"),
+  ranged: t("yakkamon.skills.range.ranged"),
+  magic: t("yakkamon.skills.range.magic"),
+}
+
+const rarityOrder = ["common", "uncommon", "rare", "legendary", "guaranteed"]
+const uniqueTypes = [...new Set(skills.map((s) => s.type).filter(Boolean))].sort()
+const uniqueRarities = rarityOrder.filter((r) => skills.some((s) => s.rarity === r))
+
+const showingTemplate = t("yakkamon.skills.table.showing")
+
+function formatLevelBand(band?: [number, number]): string {
+  if (!band || band.length !== 2) return "—"
+  const [min, max] = band
+  const prefix = t("yakkamon.viewer.levelPrefix")
+  return min === max ? `${prefix}${min}` : `${prefix}${min}–${max}`
+}
+
+function formatRange(range?: string): string {
+  if (!range) return "—"
+  const key = range.trim().toLowerCase()
+  return rangeLabelMap[key] || range
+}
+---
+
+<main class="w-full max-w-full lg:max-w-[1400px] mx-auto px-2 sm:px-4 pt-2 pb-14 overflow-clip">
+  <!-- 3 Tabs compartidas de Yakkamon -->
+  <YakkaTabs activeTab="habilidades" />
+
+  <!-- Encabezado compacto + Dashboard Vacío -->
+  <section
+    id="yakka-skills-dashboard"
+    class="relative rounded-3xl p-5 sm:p-7 mb-8 border border-white/10 bg-gradient-to-b from-white/[0.04] via-white/[0.015] to-transparent overflow-hidden shadow-2xl"
+  >
+    <div
+      class="pointer-events-none absolute -top-24 right-1/4 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl"
+    >
+    </div>
+
+    <div
+      class="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5 px-1"
+    >
+      <div>
+        <span
+          class="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-400 font-semibold block mb-1"
+        >
+          {t("yakkamon.skills.hero.badge")}
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none">
+          {t("yakkamon.skills.hero.heading")}{" "}
+          <span class="text-emerald-400">{t("yakkamon.skills.hero.headingAccent")}</span>
+        </h1>
+        <p class="font-sans text-xs sm:text-sm text-white/70 mt-1.5 max-w-2xl">
+          {t("yakkamon.skills.hero.desc").replace("{total}", String(catalog.total))}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="section-prompt text-[11px] font-mono uppercase tracking-wider text-white/70">
+          {t("yakkamon.skills.dashboard.title")}
+        </span>
+        <span
+          class="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-[10px] font-mono text-terminal-muted"
+        >
+          {t("yakkamon.skills.dashboard.badge")}
+        </span>
+      </div>
+    </div>
+
+    <!-- Contenedor de Dashboard vacío -->
+    <div
+      class="relative z-10 rounded-2xl border border-dashed border-white/15 bg-black/25 min-h-[150px] px-6 py-8 flex flex-col items-center justify-center text-center"
+    >
+      <div
+        class="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/40 mb-2.5"
+        aria-hidden="true"
+      >
+        <svg
+          class="w-4 h-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        >
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      </div>
+      <div class="text-xs font-mono font-bold uppercase tracking-wider text-white/65">
+        {t("yakkamon.skills.dashboard.emptyTitle")}
+      </div>
+      <p class="font-sans text-xs text-terminal-muted mt-1 max-w-md">
+        {t("yakkamon.skills.dashboard.emptyDesc")}
+      </p>
+    </div>
+  </section>
+
+  <!-- Tabla de Habilidades -->
+  <section
+    id="yakka-skills-table-section"
+    data-total={String(skills.length)}
+    data-showing-template={showingTemplate}
+  >
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4 px-1">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <h2 class="section-prompt text-lg sm:text-xl font-bold text-white tracking-tight">
+          {t("yakkamon.skills.table.title")}
+        </h2>
+        <span
+          id="yakka-skills-count"
+          class="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-[11px] font-mono text-emerald-300 font-semibold tabular-nums"
+        >
+          {
+            showingTemplate
+              .replace("{visible}", String(skills.length))
+              .replace("{total}", String(skills.length))
+          }
+        </span>
+      </div>
+
+      <!-- Filtros compactos de la tabla -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div
+          class="inline-flex items-center rounded-xl bg-black/40 border border-white/10 p-0.5"
+          role="group"
+          aria-label={t("yakkamon.skills.table.colType")}
+        >
+          <button
+            type="button"
+            data-usage-btn="all"
+            aria-pressed="true"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+          >
+            {t("yakkamon.skills.table.filterAll")} ({catalog.total})
+          </button>
+          <button
+            type="button"
+            data-usage-btn="battle"
+            aria-pressed="false"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer text-white/60 hover:text-white border border-transparent"
+          >
+            {t("yakkamon.skills.table.filterBattle")} ({catalog.battleCount})
+          </button>
+          <button
+            type="button"
+            data-usage-btn="work"
+            aria-pressed="false"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer text-white/60 hover:text-white border border-transparent"
+          >
+            {t("yakkamon.skills.table.filterWork")} ({catalog.workCount})
+          </button>
+        </div>
+
+        <label for="yakka-skills-search" class="sr-only">
+          {t("yakkamon.skills.table.searchPlaceholder")}
+        </label>
+        <input
+          id="yakka-skills-search"
+          type="search"
+          placeholder={t("yakkamon.skills.table.searchPlaceholder")}
+          class="input-premium h-8 px-3 rounded-xl text-xs font-mono w-full sm:w-56"
+        />
+
+        <label for="yakka-skills-type-filter" class="sr-only">
+          {t("yakkamon.skills.table.filterTypeAll")}
+        </label>
+        <select
+          id="yakka-skills-type-filter"
+          class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono capitalize cursor-pointer"
+        >
+          <option value="all">{t("yakkamon.skills.table.filterTypeAll")}</option>
+          {
+            uniqueTypes.map((typeName) => (
+              <option value={typeName} class="capitalize">
+                {typeName}
+              </option>
+            ))
+          }
+        </select>
+
+        <label for="yakka-skills-rarity-filter" class="sr-only">
+          {t("yakkamon.skills.table.filterRarityAll")}
+        </label>
+        <select
+          id="yakka-skills-rarity-filter"
+          class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+        >
+          <option value="all">{t("yakkamon.skills.table.filterRarityAll")}</option>
+          {
+            uniqueRarities.map((rarityKey) => (
+              <option value={rarityKey}>{resolveRarityLabel(rarityKey, skillI18n)}</option>
+            ))
+          }
+        </select>
+
+        <button
+          id="yakka-skills-reset"
+          type="button"
+          class="hidden h-8 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-mono text-white/75 hover:text-white transition-colors cursor-pointer"
+        >
+          {t("yakkamon.skills.table.resetFilters")}
+        </button>
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-terminal-border overflow-hidden bg-black/30">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th scope="col">{t("yakkamon.skills.table.colName")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colType")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colPower")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colRange")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colLevels")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colDescription")}</th>
+            </tr>
+          </thead>
+          <tbody id="yakka-skills-tbody">
+            {
+              skills.map((skill) => {
+                const rarityKey = (skill.rarity || "common").trim().toLowerCase()
+                const rarityTheme = RARITY_THEMES[rarityKey] || RARITY_THEMES.common
+                const rarityLabel = resolveRarityLabel(skill.rarity, skillI18n)
+                const elemDef = getElementDef(skill.type || "normal")
+                const actionKind = resolveActionKind(skill, skill.usage)
+                const actionDef = ACTION_ICON_SVG[actionKind]
+                const powerText = formatSkillPower(skill.power)
+                const isAttack = skill.classes?.includes("attack")
+                const searchBlob = [
+                  skill.dexId,
+                  skill.name,
+                  skill.type,
+                  skill.rarity,
+                  skill.range || "",
+                  skill.condition || "",
+                  skill.description || "",
+                ]
+                  .join(" ")
+                  .toLowerCase()
+
+                return (
+                  <tr
+                    data-skill-row
+                    data-usage={skill.usage}
+                    data-type={(skill.type || "normal").toLowerCase()}
+                    data-rarity={rarityKey}
+                    data-search={searchBlob}
+                  >
+                    <td class="min-w-[210px]">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <svg
+                          viewBox="0 0 16 16"
+                          width="15"
+                          height="15"
+                          aria-hidden="true"
+                          class="shrink-0"
+                          style={`color: ${actionDef.color}`}
+                          set:html={actionDef.inner}
+                        />
+                        <span class="font-bold text-white">{skill.name}</span>
+                        <span
+                          class={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold leading-none ${rarityTheme.pill}`}
+                        >
+                          {rarityLabel}
+                        </span>
+                        {skill.pending && (
+                          <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-zinc-500/25 text-zinc-300 border border-zinc-400/35 leading-none">
+                            {t("yakkamon.viewer.modal.pendingTag")}
+                          </span>
+                        )}
+                      </div>
+                      <div class="text-[10px] font-mono text-white/40 mt-0.5 pl-[23px]">
+                        {skill.dexId}
+                      </div>
+                    </td>
+
+                    <td class="whitespace-nowrap">
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          class={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border uppercase ${elemDef.badge}`}
+                        >
+                          <svg
+                            viewBox="0 0 16 16"
+                            width="11"
+                            height="11"
+                            aria-hidden="true"
+                            class="shrink-0"
+                            style={`color: ${elemDef.iconHex}`}
+                            set:html={elemDef.svgInner}
+                          />
+                          <span>{skill.type}</span>
+                        </span>
+                        <span
+                          class:list={[
+                            "px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold border",
+                            skill.usage === "battle"
+                              ? "bg-purple-500/10 text-purple-200 border-purple-400/25"
+                              : "bg-amber-500/10 text-amber-200 border-amber-400/25",
+                          ]}
+                        >
+                          {skill.usage === "battle"
+                            ? t("yakkamon.skills.usage.battle")
+                            : t("yakkamon.skills.usage.work")}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td class="whitespace-nowrap tabular-nums">
+                      {powerText ? (
+                        <span
+                          class:list={[
+                            "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border",
+                            isAttack
+                              ? "bg-rose-500/15 text-rose-200 border-rose-400/35"
+                              : "bg-cyan-500/10 text-cyan-200 border-cyan-400/30",
+                          ]}
+                        >
+                          {powerText}
+                        </span>
+                      ) : (
+                        <span class="text-white/30">—</span>
+                      )}
+                    </td>
+
+                    <td class="whitespace-nowrap">
+                      {skill.range ? (
+                        <div class="flex flex-col">
+                          <span class="text-xs font-mono text-white/90">
+                            {formatRange(skill.range)}
+                          </span>
+                          {skill.aim && (
+                            <span class="text-[10px] font-mono text-white/45 capitalize">
+                              {t("yakkamon.viewer.modal.aimPrefix")}: {skill.aim}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span class="text-white/30">—</span>
+                      )}
+                    </td>
+
+                    <td class="whitespace-nowrap tabular-nums text-xs font-mono text-white/85">
+                      {formatLevelBand(skill.levelBand)}
+                    </td>
+
+                    <td class="min-w-[260px] max-w-xl font-sans text-xs sm:text-[13px] text-white/80 leading-relaxed">
+                      {skill.condition && (
+                        <span class="font-semibold text-white">{skill.condition}: </span>
+                      )}
+                      <span>{skill.description}</span>
+                    </td>
+                  </tr>
+                )
+              })
+            }
+
+            <tr id="yakka-skills-empty-row" class="hidden">
+              <td colspan="6" class="text-center py-10 text-xs font-mono text-terminal-muted">
+                {t("yakkamon.skills.table.empty")}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  function initYakkaSkillsTable() {
+    const section = document.getElementById("yakka-skills-table-section")
+    if (!section || section.dataset.init === "true") return
+    section.dataset.init = "true"
+
+    const total = Number.parseInt(section.dataset.total || "0", 10)
+    const showingTpl = section.dataset.showingTemplate || "{visible} / {total}"
+    const countEl = document.getElementById("yakka-skills-count")
+    const searchInput = document.getElementById("yakka-skills-search") as HTMLInputElement | null
+    const typeSelect = document.getElementById(
+      "yakka-skills-type-filter",
+    ) as HTMLSelectElement | null
+    const raritySelect = document.getElementById(
+      "yakka-skills-rarity-filter",
+    ) as HTMLSelectElement | null
+    const resetBtn = document.getElementById("yakka-skills-reset") as HTMLButtonElement | null
+    const emptyRow = document.getElementById("yakka-skills-empty-row")
+    const usageBtns = Array.from(
+      section.querySelectorAll<HTMLButtonElement>("button[data-usage-btn]"),
+    )
+    const rows = Array.from(section.querySelectorAll<HTMLTableRowElement>("tr[data-skill-row]"))
+
+    let activeUsage = "all"
+
+    const activeBtnClass =
+      "px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+    const idleBtnClass =
+      "px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer text-white/60 hover:text-white border border-transparent"
+
+    function applyFilters() {
+      const q = (searchInput?.value || "").trim().toLowerCase()
+      const selectedType = typeSelect?.value || "all"
+      const selectedRarity = raritySelect?.value || "all"
+
+      let visibleCount = 0
+      for (const row of rows) {
+        const matchUsage = activeUsage === "all" || row.dataset.usage === activeUsage
+        const matchType = selectedType === "all" || row.dataset.type === selectedType
+        const matchRarity = selectedRarity === "all" || row.dataset.rarity === selectedRarity
+        const matchQuery = !q || (row.dataset.search || "").includes(q)
+
+        const show = matchUsage && matchType && matchRarity && matchQuery
+        row.classList.toggle("hidden", !show)
+        if (show) visibleCount += 1
+      }
+
+      if (countEl) {
+        countEl.textContent = showingTpl
+          .replace("{visible}", String(visibleCount))
+          .replace("{total}", String(total))
+      }
+
+      if (emptyRow) {
+        emptyRow.classList.toggle("hidden", visibleCount > 0)
+      }
+
+      const hasFilters =
+        activeUsage !== "all" || selectedType !== "all" || selectedRarity !== "all" || q !== ""
+      if (resetBtn) {
+        resetBtn.classList.toggle("hidden", !hasFilters)
+      }
+    }
+
+    usageBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeUsage = btn.dataset.usageBtn || "all"
+        usageBtns.forEach((other) => {
+          const isActive = other === btn
+          other.setAttribute("aria-pressed", String(isActive))
+          other.className = isActive ? activeBtnClass : idleBtnClass
+        })
+        applyFilters()
+      })
+    })
+
+    searchInput?.addEventListener("input", applyFilters)
+    typeSelect?.addEventListener("change", applyFilters)
+    raritySelect?.addEventListener("change", applyFilters)
+
+    resetBtn?.addEventListener("click", () => {
+      activeUsage = "all"
+      usageBtns.forEach((btn) => {
+        const isAll = btn.dataset.usageBtn === "all"
+        btn.setAttribute("aria-pressed", String(isAll))
+        btn.className = isAll ? activeBtnClass : idleBtnClass
+      })
+      if (searchInput) searchInput.value = ""
+      if (typeSelect) typeSelect.value = "all"
+      if (raritySelect) raritySelect.value = "all"
+      applyFilters()
+    })
+  }
+
+  initYakkaSkillsTable()
+  document.addEventListener("astro:page-load", initYakkaSkillsTable)
+</script>

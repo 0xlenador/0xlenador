@@ -4,7 +4,7 @@
 // Página principal de Yakkamon ("Mi Yakkamon") en 0xLeñador
 // ============================================================================
 
-import GameTabs, { type GameTabItem } from "../GameTabs.astro"
+import YakkaTabs from "../YakkaTabs.astro"
 import FaqAccordion from "../FaqAccordion.astro"
 import directoryData from "../../content/data/directory.json"
 import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
@@ -156,29 +156,6 @@ const viewerI18n = {
   modalStaminaCalibrated: t("yakkamon.viewer.modal.staminaCalibrated"),
   modalStaminaEstimated: t("yakkamon.viewer.modal.staminaEstimated"),
 }
-
-const tabs: GameTabItem[] = [
-  {
-    id: "mi-yakkamon",
-    href: loc("/yakkamon"),
-    label: t("yakkamon.tabs.mine"),
-    icon: "/img/yakkamon/genesis/brazito.webp",
-  },
-  {
-    id: "yakkadex",
-    label: t("yakkamon.tabs.dex"),
-    icon: "/img/yakkamon/genesis/raigo.webp",
-    soon: true,
-    soonLabel: t("yakkamon.tabs.soon"),
-  },
-  {
-    id: "habilidades",
-    label: t("yakkamon.tabs.skills"),
-    icon: "/img/yakkamon/genesis/ondi.webp",
-    soon: true,
-    soonLabel: t("yakkamon.tabs.soon"),
-  },
-]
 
 const resourceKeyMap: Record<string, UiKey> = {
   wood: "yakkamon.res.wood",
@@ -377,67 +354,8 @@ const faqItems = [
 ---
 
 <main class="w-full max-w-full lg:max-w-[1400px] mx-auto px-2 sm:px-4 pt-2 pb-14 overflow-clip">
-  <!-- 3 Tabs: Mi Yakkamon (centro) · Yakkadex (Pronto) · Habilidades (Pronto) -->
-  <div class="mb-6">
-    <GameTabs tabs={tabs} activeTab="mi-yakkamon" barClass="yakka-tabs-bar">
-      <div
-        class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-white/60 px-1"
-      >
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span
-            class="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-md font-semibold"
-          >
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            {t("yakkamon.ticker.stage")}
-          </span>
-
-          <div
-            class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
-          >
-            <img
-              src="/img/sunflowerland/flower.jpg"
-              alt="FLOWER"
-              class="w-3 h-3 rounded-full object-contain"
-              loading="lazy"
-            />
-            <span class="text-white/50">$FLOWER:</span>
-            <span
-              id="yakka-ticker-flower"
-              class="text-white font-bold price-value"
-              data-coin-id="flower-2">—</span
-            >
-          </div>
-
-          <div
-            class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
-          >
-            <span class="text-white/50">{t("yakkamon.ticker.genesis")}:</span>
-            <span id="yakka-ticker-genesis" class="text-purple-300 font-bold">
-              {snapshot.ronin.genesisTotalSupply.toLocaleString(locale)}
-            </span>
-          </div>
-
-          <div
-            class="hidden sm:flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
-          >
-            <span class="text-white/50">{t("yakkamon.ticker.trainers")}:</span>
-            <span id="yakka-ticker-signups" class="text-white font-bold">
-              {snapshot.signups.claimed.toLocaleString(locale)}
-            </span>
-          </div>
-        </div>
-
-        <a
-          href={loc("/operaciones/yakkamon")}
-          data-astro-prefetch
-          class="inline-flex items-center gap-1 bg-black/25 hover:bg-emerald-500/10 px-2.5 py-1 rounded-md border border-white/10 hover:border-emerald-500/30 text-emerald-400 font-semibold transition-colors"
-        >
-          <span>{t("yakkamon.ticker.tutorial")}</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-    </GameTabs>
-  </div>
+  <!-- 3 Tabs: Mi Yakkamon · Yakkadex (Pronto) · Habilidades -->
+  <YakkaTabs activeTab="mi-yakkamon" />
 
   <!-- 1. HERO VISUAL + DASHBOARD COMPACTO -->
   <section
@@ -1551,11 +1469,8 @@ const faqItems = [
         if (!data) return
         const genesisCount = data?.ronin?.genesisTotalSupply
         if (typeof genesisCount === "number" && genesisCount > 0) {
-          const tickerG = document.getElementById("yakka-ticker-genesis")
           const kpiG = document.getElementById("yakka-kpi-genesis")
-          const fmt = genesisCount.toLocaleString()
-          if (tickerG) tickerG.textContent = fmt
-          if (kpiG) kpiG.textContent = fmt
+          if (kpiG) kpiG.textContent = genesisCount.toLocaleString()
 
           const viewerRoot = document.getElementById("yakka-genesis-viewer")
           const idInput = document.getElementById(
@@ -1567,11 +1482,8 @@ const faqItems = [
 
         const claimed = data?.signups?.claimed
         if (typeof claimed === "number" && claimed > 0) {
-          const tickerS = document.getElementById("yakka-ticker-signups")
           const kpiS = document.getElementById("yakka-kpi-signups")
-          const fmt = claimed.toLocaleString()
-          if (tickerS) tickerS.textContent = fmt
-          if (kpiS) kpiS.textContent = fmt
+          if (kpiS) kpiS.textContent = claimed.toLocaleString()
         }
       })
       .catch(() => {})

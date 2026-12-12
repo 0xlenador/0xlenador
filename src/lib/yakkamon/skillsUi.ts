@@ -41,14 +41,14 @@ export interface SkillSectionI18n {
   rarityGuaranteed: string
 }
 
-type ActionKind = "area" | "hit" | "buff" | "debuff" | "heal" | "stun" | "move"
+export type ActionKind = "area" | "hit" | "buff" | "debuff" | "heal" | "stun" | "move"
 
 interface RarityTheme {
   card: string
   pill: string
 }
 
-const RARITY_THEMES: Record<string, RarityTheme> = {
+export const RARITY_THEMES: Record<string, RarityTheme> = {
   common: {
     card: "border-white/15 bg-black/35",
     pill: "bg-[#8f8578]/85 text-white border border-white/15",
@@ -73,7 +73,7 @@ const RARITY_THEMES: Record<string, RarityTheme> = {
 
 const SVG_NS = "http://www.w3.org/2000/svg"
 
-const ACTION_ICON_SVG: Record<ActionKind, { color: string; inner: string }> = {
+export const ACTION_ICON_SVG: Record<ActionKind, { color: string; inner: string }> = {
   area: {
     color: "#cbd5e1",
     inner:
@@ -120,7 +120,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function resolveActionKind(info: YakkaSkillCatalogEntry | undefined, tone: string): ActionKind {
+export function resolveActionKind(
+  info: YakkaSkillCatalogEntry | undefined,
+  tone: string,
+): ActionKind {
   if (!info) return tone === "farm" ? "buff" : "hit"
   if (info.usage === "work") return "buff"
   const classes = info.classes || []
@@ -159,7 +162,7 @@ function createStarIcon(): SVGSVGElement {
   return svg
 }
 
-function resolveRarityLabel(rarity: string | undefined, i18n: SkillSectionI18n): string {
+export function resolveRarityLabel(rarity: string | undefined, i18n: SkillSectionI18n): string {
   switch ((rarity || "common").trim().toLowerCase()) {
     case "uncommon":
       return i18n.rarityUncommon
@@ -172,6 +175,13 @@ function resolveRarityLabel(rarity: string | undefined, i18n: SkillSectionI18n):
     default:
       return i18n.rarityCommon
   }
+}
+
+export function formatSkillPower(power: unknown): string | null {
+  if (power === undefined || power === null) return null
+  const text = String(power).trim()
+  if (!text || text === "0") return null
+  return text
 }
 
 function createSkillLevelHexagon(level: number): HTMLElement {
@@ -303,11 +313,7 @@ function createSkillCard(
   }
 
   // Pie de datos operativos clave (Elemento, PWR, Range, #dexId, Classes, Banda Nv)
-  const hasPower =
-    info?.power !== undefined &&
-    info.power !== null &&
-    String(info.power).trim() !== "" &&
-    String(info.power).trim() !== "0"
+  const powerLabel = formatSkillPower(info?.power)
 
   const techMeta: string[] = []
   if (info?.dexId) techMeta.push(info.dexId)
@@ -320,7 +326,7 @@ function createSkillCard(
     techMeta.push(`${i18n.modalBandPrefix} ${info.levelBand[0]}–${info.levelBand[1]}`)
   }
 
-  if (info?.type || hasPower || techMeta.length > 0) {
+  if (info?.type || powerLabel || techMeta.length > 0) {
     const footer = el(
       "div",
       "flex items-center justify-between gap-2 flex-wrap border-t border-white/[0.06] pt-1.5 mt-2",
@@ -332,12 +338,12 @@ function createSkillCard(
         createElementPill(info.type, { size: "xs", rounded: "tag", uppercase: true }),
       )
     }
-    if (hasPower) {
+    if (powerLabel) {
       leftChips.appendChild(
         el(
           "span",
           "px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-500/15 text-rose-200 border border-rose-400/35",
-          `${i18n.modalPower} ${String(info?.power)}`,
+          `${i18n.modalPower} ${powerLabel}`,
         ),
       )
     }

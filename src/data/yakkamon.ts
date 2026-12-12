@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Lang, UiKey } from "../i18n/ui"
 import { getLocalizedPath, useTranslations } from "../i18n/utils"
+import type { YakkaSkillCatalogEntry } from "../lib/yakkamon/skillsUi"
 import genesisJson from "../content/data/yakka/genesis.json"
 import expansionsJson from "../content/data/yakka/expansions.json"
 
@@ -192,27 +193,69 @@ export function getYakkaBuildSnapshot(): YakkaBuildSnapshot {
   return fallback
 }
 
-export function buildYakkamonPageSchema(lang: Lang, site: URL | undefined) {
-  const t = useTranslations(lang)
-  const pageUrl = new URL(getLocalizedPath("/yakkamon", lang), site).href
-  const directoryUrl = new URL(getLocalizedPath("/directorio", lang), site).href
-  const title = t("yakkamon.seo.title")
-  const description = t("yakkamon.seo.description")
+export interface YakkaSkillsCatalogData {
+  total: number
+  battleCount: number
+  workCount: number
+  skills: YakkaSkillCatalogEntry[]
+}
 
+export function getYakkaSkillsCatalog(): YakkaSkillsCatalogData {
+  const fallback: YakkaSkillsCatalogData = {
+    total: 0,
+    battleCount: 0,
+    workCount: 0,
+    skills: [],
+  }
+
+  try {
+    const filePath = path.resolve(process.cwd(), "public/api/yakka/skills.json")
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"))
+      const skills = Array.isArray(parsed?.skills)
+        ? (parsed.skills as YakkaSkillCatalogEntry[])
+        : []
+      return {
+        total: typeof parsed?.total === "number" ? parsed.total : skills.length,
+        battleCount:
+          typeof parsed?.battleCount === "number"
+            ? parsed.battleCount
+            : skills.filter((s) => s.usage === "battle").length,
+        workCount:
+          typeof parsed?.workCount === "number"
+            ? parsed.workCount
+            : skills.filter((s) => s.usage === "work").length,
+        skills,
+      }
+    }
+  } catch (e) {
+    console.error("Error leyendo public/api/yakka/skills.json en build:", e)
+  }
+
+  return fallback
+}
+
+function buildPageSchemaGraph(params: {
+  pageUrl: string
+  title: string
+  description: string
+  articleBody: string
+  breadcrumbs: Array<{ name: string; item: string }>
+}) {
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebPage",
-        "@id": pageUrl,
-        url: pageUrl,
-        name: title,
-        description,
+        "@id": params.pageUrl,
+        url: params.pageUrl,
+        name: params.title,
+        description: params.description,
         mainEntity: {
           "@type": "Article",
-          headline: title,
-          description,
-          articleBody: `${t("yakkamon.hero.tagline")} ${t("yakkamon.basics.p1")}`,
+          headline: params.title,
+          description: params.description,
+          articleBody: params.articleBody,
           author: {
             "@type": "Organization",
             name: "0x Leñador",
@@ -221,21 +264,49 @@ export function buildYakkamonPageSchema(lang: Lang, site: URL | undefined) {
       },
       {
         "@type": "BreadcrumbList",
-        itemListElement: [
-          {
-            "@type": "ListItem",
-            position: 1,
-            name: t("yakkamon.breadcrumb.root"),
-            item: directoryUrl,
-          },
-          {
-            "@type": "ListItem",
-            position: 2,
-            name: t("yakkamon.breadcrumb.current"),
-            item: pageUrl,
-          },
-        ],
+        itemListElement: params.breadcrumbs.map((crumb, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: crumb.name,
+          item: crumb.item,
+        })),
       },
     ],
   }
+}
+
+export function buildYakkamonPageSchema(lang: Lang, site: URL | undefined) {
+  const t = useTranslations(lang)
+  const pageUrl = new URL(getLocalizedPath("/yakkamon", lang), site).href
+  const directoryUrl = new URL(getLocalizedPath("/directorio", lang), site).href
+
+  return buildPageSchemaGraph({
+    pageUrl,
+    title: t("yakkamon.seo.title"),
+    description: t("yakkamon.seo.description"),
+    articleBody: `${t("yakkamon.hero.tagline")} ${t("yakkamon.basics.p1")}`,
+    breadcrumbs: [
+      { name: t("yakkamon.breadcrumb.root"), item: directoryUrl },
+      { name: t("yakkamon.breadcrumb.current"), item: pageUrl },
+    ],
+  })
+}
+
+export function buildYakkaSkillsPageSchema(lang: Lang, site: URL | undefined) {
+  const t = useTranslations(lang)
+  const pageUrl = new URL(getLocalizedPath("/yakka-skills", lang), site).href
+  const yakkamonUrl = new URL(getLocalizedPath("/yakkamon", lang), site).href
+  const directoryUrl = new URL(getLocalizedPath("/directorio", lang), site).href
+
+  return buildPageSchemaGraph({
+    pageUrl,
+    title: t("yakkamon.skills.seo.title"),
+    description: t("yakkamon.skills.seo.description"),
+    articleBody: t("yakkamon.skills.seo.description"),
+    breadcrumbs: [
+      { name: t("yakkamon.breadcrumb.root"), item: directoryUrl },
+      { name: t("yakkamon.breadcrumb.current"), item: yakkamonUrl },
+      { name: t("yakkamon.skills.breadcrumb.current"), item: pageUrl },
+    ],
+  })
 }
