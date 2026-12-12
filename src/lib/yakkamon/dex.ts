@@ -435,11 +435,15 @@ const DEX_RARITY_LABELS: Record<string, { es: string; en: string }> = {
 }
 
 export const DEX_RARITY_BADGES: Record<string, string> = {
-  common: "bg-slate-900/95 text-slate-200 border-slate-400/50",
-  uncommon: "bg-emerald-950/95 text-emerald-200 border-emerald-400/50",
-  exotic: "bg-amber-950/95 text-amber-200 border-amber-400/55",
-  rare: "bg-sky-950/95 text-sky-200 border-sky-400/55",
-  legendary: "bg-purple-950/95 text-purple-200 border-purple-400/60",
+  common:
+    "bg-[#716a61] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
+  uncommon:
+    "bg-[#389b3b] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
+  exotic:
+    "bg-[#c97a1e] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
+  rare: "bg-[#2b8bc4] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] [text-shadow:0_1px_1px_rgba(0,0,0,0.65)]",
+  legendary:
+    "bg-[#c9921a] text-white border border-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] [text-shadow:0_1px_1px_rgba(0,0,0,0.75)]",
 }
 
 export function localizeArchetype(id: string, lang: YakkaLang): string {

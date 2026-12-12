@@ -5,6 +5,7 @@ export interface GameTabItem {
   label: string
   mobileLabel?: string
   icon: string
+  iconClass?: string
   soon?: boolean
   soonLabel?: string
 }
@@ -51,7 +52,8 @@ const { tabs, activeTab, barClass = "" } = Astro.props
               src={tab.icon}
               alt={tab.label}
               class:list={[
-                "w-4 h-4 sm:w-5 sm:h-5 object-contain drop-shadow-md shrink-0",
+                "w-4 h-4 sm:w-5 sm:h-5 drop-shadow-md shrink-0",
+                tab.iconClass || "object-contain",
                 isActive
                   ? "opacity-100 scale-110"
                   : isSoon
