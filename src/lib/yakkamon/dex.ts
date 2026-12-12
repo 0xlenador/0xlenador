@@ -1,0 +1,625 @@
+// ============================================================================
+// src/lib/yakkamon/dex.ts
+// Tipos, localización bilingüe y helpers reutilizables del catálogo Yakkadex
+// ============================================================================
+
+import type { YakkaSkillCatalogEntry } from "./skillsUi"
+import { localizeElementType, type YakkaLang } from "./terms"
+
+export interface YakkaSpeciesArchetypeWeight {
+  id: string
+  weight: number
+  pct: number
+  primaryStat: "hp" | "atk" | "def" | "spd"
+  icon: string
+}
+
+export interface YakkaSpeciesBasicAttack {
+  id: string
+  name: string
+  element: string
+  power: number
+  shape: {
+    kind: string
+    length?: number
+    width?: number
+    radius?: number
+  }
+}
+
+export interface YakkaSpeciesSkillRef {
+  id: string
+  dexId: string | null
+  name: string
+  nameEn?: string
+  description?: string
+  descriptionEn?: string
+  condition?: string
+  conditionEn?: string
+  scope?: string
+  target?: string
+  usage: "battle" | "work"
+  type: string
+  rarity: string
+  classes?: string[]
+  power?: number | string | null
+  levelBand?: [number, number] | null
+  pending?: boolean
+}
+
+export interface YakkaSpeciesAuraRef {
+  id: string
+  dexId?: string | null
+  name: string
+  nameEn?: string
+  description: string
+  descriptionEn?: string
+  inGameConfigured?: boolean
+}
+
+export interface YakkaSpeciesScheduleStep {
+  level: number
+  pick: {
+    pools: Record<string, number>
+    usage?: string
+  }
+}
+
+export interface YakkaSpeciesSpawn {
+  zoneId: string
+  zoneName: string
+  zoneNameEn?: string
+  timeOfDay: "any" | "day" | "night"
+  share: number
+  schedule: { phase: string; every: number } | null
+  section: string
+  rarityInZone: string
+}
+
+export interface YakkaSpeciesExoticContract {
+  sure: { speciesId: string; internalId: string; name: string; amount: number }
+  lucky: {
+    speciesId: string
+    internalId: string
+    name: string
+    amount: number
+    chance: number
+    pityStep: number
+  }
+}
+
+export interface YakkaSpeciesGymAppearance {
+  gymId: string
+  gymName: string
+  gymNameEn?: string
+  theme: string
+  league: string
+  variant: number | null
+  fight: number
+  level: number
+  nickname: string | null
+  reserve: boolean
+  archetype: string | null
+  tierPercent: number | null
+  skills: string[]
+  presetStats: { hp: number; atk: number; def: number; spd: number } | null
+}
+
+export interface YakkaSpeciesGenesisInfo {
+  isGenesis: boolean
+  genesisTierId: string
+  dexNumber: string
+  supply: number
+  freeMint: number
+  airdrop: number
+  leaderboard: number
+  event: number
+  circulating: number
+  pctOf22k: number
+  eggImg: string
+  roleDistribution: string
+  abilityNote: string
+}
+
+export interface YakkaSpeciesEntry {
+  id: string
+  internalId: string
+  dexId: string
+  dexNumber: number
+  name: string
+  nameEn?: string
+  img: string
+  earlyAccess: boolean
+  type: string
+  typeIcon: string
+  rarity: string
+  activityPattern: "diurnal" | "nocturnal"
+  activityIcon: string
+  baseStats: {
+    hp: number
+    atk: number
+    def: number
+    spd: number
+    total: number
+  }
+  archetypes: YakkaSpeciesArchetypeWeight[]
+  basicAttack: YakkaSpeciesBasicAttack
+  typeMatchups: {
+    strongVs: string[]
+    resistedBy: string[]
+    weakTo: string[]
+    resists: string[]
+  }
+  hunts: string[]
+  diet: {
+    feedGroup: string
+    feedIcon: string
+    primaryFeed: string
+    primaryFeedIcon: string
+    favoriteSnack: string | null
+    favoriteSnackName: string | null
+    favoriteSnackNameEn?: string | null
+    favoriteSnackIcon: string | null
+    compatibleSnacks: string[]
+  }
+  signatureSkills: YakkaSpeciesSkillRef[]
+  legendaryAura: YakkaSpeciesAuraRef | null
+  speciesSkills: YakkaSpeciesSkillRef[]
+  learnSchedule: {
+    starting: Record<string, { pools: Record<string, number>; earliest?: boolean }>
+    shown: YakkaSpeciesScheduleStep[]
+    usesDefaultSchedule: boolean
+  }
+  poolSummary: {
+    speciesCount: number
+    typeCount: number
+    genericCount: number
+    workSpeciesCount: number
+    battleSpeciesCount: number
+  }
+  farming: {
+    typeJobs: Array<{ job: string; unlockLevel: number; icon: string | null }>
+    compatibleNodes: Array<{
+      id: string
+      resource: string
+      name: string
+      nameEn?: string
+      requiresType: string | null
+      regenMs: number | null
+      bottomless: boolean
+      resourceIcon: string | null
+    }>
+    compatibleCrops: Array<{
+      id: string
+      name: string
+      nameEn?: string
+      role: "grower" | "partner"
+      cycleMs: number
+      yield: number
+      icon: string | null
+    }>
+    canIrrigate: boolean
+  }
+  safari: {
+    unlockChannel: string
+    spawns: YakkaSpeciesSpawn[]
+    starterRoam: boolean
+    isMysteryBell: boolean
+    safariGymUnlock: {
+      gymId: string
+      gymName: string
+      gymNameEn?: string
+      zoneId: string | null
+      section: string | null
+    } | null
+    earlyUnlock: { zoneId: string; fromLevel: number } | null
+    exoticContract: YakkaSpeciesExoticContract | null
+  }
+  gymAppearances: YakkaSpeciesGymAppearance[]
+  genesis: YakkaSpeciesGenesisInfo | null
+}
+
+export interface YakkaTypeSummary {
+  id: string
+  icon: string
+  defaultActivityPattern: "diurnal" | "nocturnal"
+  basicAttack: YakkaSpeciesBasicAttack
+  matchups: {
+    strongVs: string[]
+    resistedBy: string[]
+    weakTo: string[]
+    resists: string[]
+  }
+  hunts: string[]
+  feedGroup: string
+  primaryFeed: string
+  farmingJobs: Array<{ job: string; unlockLevel: number }>
+  canIrrigate: boolean
+  speciesCount: number
+}
+
+export interface YakkaSnackEntry {
+  id: string
+  name: string
+  nameEn?: string
+  icon: string
+  rung: string
+  stars: number
+  types: "all" | string[]
+  cost: {
+    resource: string
+    amount: number
+    resourceIcon: string | null
+  }
+  unlockLevel: number
+  baseCatchOdds: number
+  fleeOdds: number
+  charmOdds: number
+  quirk: number
+  steady: boolean
+}
+
+export interface YakkaBiomeSummary {
+  id: string
+  name: string
+  nameEn?: string
+  ground: string
+  spawns: Array<{
+    speciesId: string
+    internalId: string
+    name: string
+    timeOfDay: "any" | "day" | "night"
+    share: number
+    schedule: { phase: string; every: number } | null
+    section: string
+  }>
+}
+
+export interface YakkaGymTeamMember {
+  speciesId: string
+  internalId: string
+  name: string
+  level: number
+  nickname: string | null
+  reserve: boolean
+  build: {
+    archetype?: string
+    tierPercent?: number
+    skills?: string[]
+    stats?: { hp: number; atk: number; def: number; spd: number }
+  } | null
+  ai: { healBelowPercent?: number; itemBudget?: number } | null
+}
+
+export interface YakkaDojoGymSummary {
+  id: string
+  name: string
+  nameEn?: string
+  theme: string
+  themeIcon: string
+  gate: { team: YakkaGymTeamMember[] }
+  leagues: Record<
+    string,
+    Array<{
+      fights: Array<{
+        team: YakkaGymTeamMember[]
+        ai: Record<string, unknown> | null
+      }>
+    }>
+  >
+}
+
+export interface YakkaSpeciesCatalogData {
+  meta: {
+    version: number
+    source: string
+    activeSpeciesCount: number
+    totalDexSlots: number
+    placeholderCount: number
+    formulas: {
+      roleSplit: {
+        fighterChance: number
+        farmerChance: number
+        maxCombatLevel: number
+        maxFarmLevel: number
+        milestones: Array<{ level: number; statPercent: number }>
+        farmerLv5WorkSpeedPercent: number
+        farmerLv5RestBonusSlots: number
+        staminaPerChunk: number
+      }
+      archetypeModifiers: Record<string, { hp: number; atk: number; def: number; spd: number }>
+      growthTiers: Record<string, { min: number; max: number; chance: number }>
+      rarityScaling: {
+        rarityWeight: number
+        tierBase: number
+        expBase: number
+        rarityRanks: Record<string, number>
+        scalingRarities: string[]
+      }
+      basicAttackSpeed: {
+        formula: string
+        minAtkPerSec: number
+        maxAtkPerSec: number
+      }
+    }
+  }
+  types: YakkaTypeSummary[]
+  snacks: YakkaSnackEntry[]
+  biomes: YakkaBiomeSummary[]
+  gyms: YakkaDojoGymSummary[]
+  species: YakkaSpeciesEntry[]
+}
+
+export interface YakkaSpeciesEsOverlay {
+  locale: string
+  version: number
+  sourceTotal: number
+  snacks: Record<string, { sourceEn?: { name?: string }; name: string }>
+  zones: Record<string, { sourceEn?: { name?: string }; name: string }>
+  gyms: Record<string, { sourceEn?: { name?: string }; name: string }>
+  nodes: Record<string, { sourceEn?: { name?: string }; name: string }>
+  crops: Record<string, { sourceEn?: { name?: string }; name: string }>
+  auras: Record<
+    string,
+    { sourceEn?: { name?: string; description?: string }; name: string; description: string }
+  >
+  entries: Record<string, { sourceEn?: { name?: string }; name: string }>
+}
+
+const ARCHETYPE_LABELS: Record<string, { es: string; en: string }> = {
+  balanced: { es: "Equilibrado", en: "Balanced" },
+  bruiser: { es: "Pegador", en: "Bruiser" },
+  tank: { es: "Tanque", en: "Tank" },
+  swift: { es: "Veloz", en: "Swift" },
+  glassCannon: { es: "Cañón de cristal", en: "Glass Cannon" },
+  support: { es: "Apoyo", en: "Support" },
+}
+
+const JOB_LABELS: Record<string, { es: string; en: string }> = {
+  haul: { es: "Cargar al cocinero", en: "Hauling" },
+  regen: { es: "Regenerar nodos", en: "Regenerate" },
+  cook: { es: "Cocinar alimento", en: "Cooking" },
+  dig: { es: "Excavar veta", en: "Dig Seam" },
+  grow: { es: "Cultivar", en: "Grow crops" },
+  irrigate: { es: "Regar parcelas", en: "Irrigate" },
+}
+
+const FEED_LABELS: Record<string, { es: string; en: string }> = {
+  "plant-feed": { es: "Alimento vegetal", en: "Plant Feed" },
+  "mineral-feed": { es: "Alimento mineral", en: "Mineral Feed" },
+  "energy-feed": { es: "Alimento energético", en: "Energy Feed" },
+  "chargrass-feed": { es: "Alimento hierba ígnea", en: "Chargrass Feed" },
+  "firefruit-feed": { es: "Alimento fruta de fuego", en: "Firefruit Feed" },
+  "embercrop-feed": { es: "Alimento cultivo ascua", en: "Embercrop Feed" },
+}
+
+const RESOURCE_LABELS: Record<string, { es: string; en: string }> = {
+  berry: { es: "Baya", en: "Berry" },
+  wood: { es: "Madera", en: "Wood" },
+  stone: { es: "Piedra", en: "Stone" },
+  water: { es: "Agua", en: "Water" },
+  clay: { es: "Arcilla", en: "Clay" },
+  lumber: { es: "Tablón", en: "Lumber" },
+  ore: { es: "Mineral", en: "Ore" },
+  grass: { es: "Hierba silvestre", en: "Grass" },
+  rockfruit: { es: "Fruta de roca", en: "Rockfruit" },
+  firefruit: { es: "Fruta de fuego", en: "Firefruit" },
+  chargrass: { es: "Hierba ígnea", en: "Chargrass" },
+  embercrop: { es: "Cultivos ascua", en: "Ember Crops" },
+  crystalcrop: { es: "Cultivos cristal", en: "Crystal Crops" },
+  clayBrick: { es: "Ladrillo de arcilla", en: "Clay Brick" },
+}
+
+const SAFARI_SECTION_LABELS: Record<string, { es: string; en: string }> = {
+  farWest: { es: "Extremo Oeste", en: "Far West" },
+  west: { es: "Oeste", en: "West" },
+  centre: { es: "Centro", en: "Centre" },
+  east: { es: "Este", en: "East" },
+  farEast: { es: "Extremo Este", en: "Far East" },
+}
+
+const UNLOCK_CHANNEL_LABELS: Record<string, { es: string; en: string }> = {
+  safari_wild: { es: "Safari salvaje", en: "Safari Wild" },
+  safari_gym_unlock: { es: "Gimnasio Safari", en: "Safari Gym" },
+  exotic_contract: { es: "Campana Exótica", en: "Exotic Contract" },
+  genesis_nft: { es: "Genesis NFT", en: "Genesis NFT" },
+  unreleased: { es: "Próximamente", en: "Upcoming" },
+}
+
+const DEX_RARITY_LABELS: Record<string, { es: string; en: string }> = {
+  common: { es: "Común", en: "Common" },
+  uncommon: { es: "Poco común", en: "Uncommon" },
+  exotic: { es: "Exótico", en: "Exotic" },
+  rare: { es: "Raro", en: "Rare" },
+  legendary: { es: "Legendario", en: "Legendary" },
+}
+
+export const DEX_RARITY_BADGES: Record<string, string> = {
+  common: "bg-slate-900/95 text-slate-200 border-slate-400/50",
+  uncommon: "bg-emerald-950/95 text-emerald-200 border-emerald-400/50",
+  exotic: "bg-amber-950/95 text-amber-200 border-amber-400/55",
+  rare: "bg-sky-950/95 text-sky-200 border-sky-400/55",
+  legendary: "bg-purple-950/95 text-purple-200 border-purple-400/60",
+}
+
+export function localizeArchetype(id: string, lang: YakkaLang): string {
+  const entry = ARCHETYPE_LABELS[id]
+  return entry ? entry[lang] : id
+}
+
+export function localizeFarmJob(id: string, lang: YakkaLang): string {
+  const entry = JOB_LABELS[id]
+  return entry ? entry[lang] : id
+}
+
+export function localizeFeedName(id: string, lang: YakkaLang): string {
+  const entry = FEED_LABELS[id]
+  return entry ? entry[lang] : id
+}
+
+export function localizeResourceName(id: string, lang: YakkaLang): string {
+  const entry = RESOURCE_LABELS[id]
+  return entry ? entry[lang] : id
+}
+
+export function localizeSafariSection(section: string, lang: YakkaLang): string {
+  const entry = SAFARI_SECTION_LABELS[section]
+  return entry ? entry[lang] : section
+}
+
+export function localizeUnlockChannel(channel: string, lang: YakkaLang): string {
+  const entry = UNLOCK_CHANNEL_LABELS[channel]
+  return entry ? entry[lang] : channel
+}
+
+export function localizeDexRarity(rarity: string, lang: YakkaLang): string {
+  const key = (rarity || "").trim().toLowerCase()
+  const entry = DEX_RARITY_LABELS[key]
+  return entry ? entry[lang] : rarity
+}
+
+export function localizeTypeList(types: string[], lang: YakkaLang): string {
+  return types.map((t) => localizeElementType(t, lang)).join(", ")
+}
+
+export function formatCycleDuration(ms: number | null | undefined, lang: YakkaLang): string {
+  if (!ms || !Number.isFinite(ms)) return "∞"
+  const sec = Math.round(ms / 1000)
+  if (sec < 60) return `${sec}s`
+  const min = ms / 60000
+  const clean = Number.isInteger(min) ? String(min) : min.toFixed(2).replace(/\.?0+$/, "")
+  return lang === "es" ? `${clean} min` : `${clean} min`
+}
+
+function readLocalizedName<T extends { sourceEn?: { name?: string }; name: string }>(
+  overlayItem: T | undefined,
+  sourceName: string,
+  lang: YakkaLang,
+): string {
+  if (lang === "en" || !overlayItem) return sourceName
+  if (overlayItem.sourceEn?.name && overlayItem.sourceEn.name !== sourceName) return sourceName
+  return overlayItem.name || sourceName
+}
+
+export function applyDexCatalogLocalization(
+  catalog: YakkaSpeciesCatalogData,
+  overlay: YakkaSpeciesEsOverlay | null,
+  skillsById: Map<string, YakkaSkillCatalogEntry>,
+  lang: YakkaLang,
+): YakkaSpeciesCatalogData {
+  const enrichSkillRef = (ref: YakkaSpeciesSkillRef): YakkaSpeciesSkillRef => {
+    const full = skillsById.get(ref.id)
+    if (!full) return { ...ref, nameEn: ref.nameEn ?? ref.name }
+    return {
+      ...ref,
+      dexId: full.dexId,
+      name: full.name,
+      nameEn: full.nameEn ?? ref.name,
+      description: full.description,
+      descriptionEn: full.descriptionEn,
+      condition: full.condition,
+      conditionEn: full.conditionEn,
+      usage: full.usage,
+      type: full.type,
+      rarity: full.rarity,
+      classes: full.classes,
+      power: full.power ?? ref.power ?? null,
+      levelBand: full.levelBand ?? ref.levelBand ?? null,
+      pending: full.pending ?? ref.pending,
+    }
+  }
+
+  return {
+    ...catalog,
+    snacks: catalog.snacks.map((sn) => ({
+      ...sn,
+      nameEn: sn.name,
+      name: readLocalizedName(overlay?.snacks?.[sn.id], sn.name, lang),
+    })),
+    biomes: catalog.biomes.map((b) => ({
+      ...b,
+      nameEn: b.name,
+      name: readLocalizedName(overlay?.zones?.[b.id], b.name, lang),
+    })),
+    gyms: catalog.gyms.map((g) => ({
+      ...g,
+      nameEn: g.name,
+      name: readLocalizedName(overlay?.gyms?.[g.id], g.name, lang),
+    })),
+    species: catalog.species.map((sp) => {
+      const auraOv = sp.legendaryAura ? overlay?.auras?.[sp.legendaryAura.id] : undefined
+      const auraEnName = sp.legendaryAura?.name ?? ""
+      const auraEnDesc = sp.legendaryAura?.description ?? ""
+      const auraFresh = !auraOv?.sourceEn?.name || auraOv.sourceEn.name === auraEnName
+      const auraDescFresh =
+        !auraOv?.sourceEn?.description || auraOv.sourceEn.description === auraEnDesc
+
+      return {
+        ...sp,
+        nameEn: sp.name,
+        name: readLocalizedName(overlay?.entries?.[sp.id], sp.name, lang),
+        signatureSkills: sp.signatureSkills.map(enrichSkillRef),
+        speciesSkills: sp.speciesSkills.map(enrichSkillRef),
+        legendaryAura: sp.legendaryAura
+          ? {
+              ...sp.legendaryAura,
+              nameEn: auraEnName,
+              descriptionEn: auraEnDesc,
+              name: lang === "en" || !auraFresh ? auraEnName : auraOv?.name || auraEnName,
+              description:
+                lang === "en" || !auraDescFresh ? auraEnDesc : auraOv?.description || auraEnDesc,
+            }
+          : null,
+        diet: {
+          ...sp.diet,
+          favoriteSnackNameEn: sp.diet.favoriteSnackName,
+          favoriteSnackName:
+            sp.diet.favoriteSnack && sp.diet.favoriteSnackName
+              ? readLocalizedName(
+                  overlay?.snacks?.[sp.diet.favoriteSnack],
+                  sp.diet.favoriteSnackName,
+                  lang,
+                )
+              : null,
+        },
+        farming: {
+          ...sp.farming,
+          compatibleNodes: sp.farming.compatibleNodes.map((n) => ({
+            ...n,
+            nameEn: n.name,
+            name: readLocalizedName(overlay?.nodes?.[n.id], n.name, lang),
+          })),
+          compatibleCrops: sp.farming.compatibleCrops.map((c) => ({
+            ...c,
+            nameEn: c.name,
+            name: readLocalizedName(overlay?.crops?.[c.id], c.name, lang),
+          })),
+        },
+        safari: {
+          ...sp.safari,
+          spawns: sp.safari.spawns.map((s) => ({
+            ...s,
+            zoneNameEn: s.zoneName,
+            zoneName: readLocalizedName(overlay?.zones?.[s.zoneId], s.zoneName, lang),
+          })),
+          safariGymUnlock: sp.safari.safariGymUnlock
+            ? {
+                ...sp.safari.safariGymUnlock,
+                gymNameEn: sp.safari.safariGymUnlock.gymName,
+                gymName: readLocalizedName(
+                  overlay?.gyms?.[sp.safari.safariGymUnlock.gymId],
+                  sp.safari.safariGymUnlock.gymName,
+                  lang,
+                ),
+              }
+            : null,
+        },
+        gymAppearances: sp.gymAppearances.map((ga) => ({
+          ...ga,
+          gymNameEn: ga.gymName,
+          gymName: readLocalizedName(overlay?.gyms?.[ga.gymId], ga.gymName, lang),
+        })),
+      }
+    }),
+  }
+}

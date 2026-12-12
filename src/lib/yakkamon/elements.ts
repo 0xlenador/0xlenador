@@ -112,6 +112,14 @@ export function getElementDef(rawElem: string): ElementStyleDef {
   return ELEMENT_DEFS[rawElem.trim().toLowerCase()] || ELEMENT_DEFS.normal
 }
 
+export function getOfficialTypeIcon(rawElem: string): string {
+  const normalized = (rawElem || "normal").trim().toLowerCase()
+  const key = normalized === "flying" ? "wind" : normalized
+  return ELEMENT_DEFS[key]
+    ? `/img/yakkamon/types/type_${key}.svg`
+    : "/img/yakkamon/types/type_normal.svg"
+}
+
 export function createElementIcon(rawElem: string, sizePx = 12): SVGSVGElement {
   const def = getElementDef(rawElem)
   const svg = document.createElementNS(SVG_NS, "svg")

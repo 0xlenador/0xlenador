@@ -179,12 +179,12 @@ interface ParsedGenesisMonster {
 }
 
 const LOCAL_GENESIS_SPRITES: Record<string, string> = {
-  brazito: "/img/yakkamon/genesis/brazito.webp",
-  raigo: "/img/yakkamon/genesis/raigo.webp",
-  ondi: "/img/yakkamon/genesis/ondi.webp",
-  kova: "/img/yakkamon/genesis/kova.webp",
-  salu: "/img/yakkamon/genesis/salu.webp",
-  malandrix: "/img/yakkamon/genesis/malandrix.webp",
+  brazito: "/img/yakkamon/species/brazito.webp",
+  raigo: "/img/yakkamon/species/raigo.webp",
+  ondi: "/img/yakkamon/species/ondi.webp",
+  kova: "/img/yakkamon/species/kova.webp",
+  salu: "/img/yakkamon/species/salu.webp",
+  malandrix: "/img/yakkamon/species/malandrix.webp",
 }
 
 const KNOWN_MULTI_KEYS = new Set([

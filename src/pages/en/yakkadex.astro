@@ -1,0 +1,20 @@
+---
+import Layout from "../../layouts/Layout.astro"
+import YakkadexView from "../../components/views/YakkadexView.astro"
+import { useTranslations } from "../../i18n"
+import { getYakkaDexCatalog, buildYakkaDexPageSchema } from "../../data/yakkadex"
+
+const lang = "en"
+const t = useTranslations(lang)
+const catalog = getYakkaDexCatalog(lang)
+const schema = buildYakkaDexPageSchema(lang, Astro.site)
+---
+
+<Layout
+  lang={lang}
+  title={t("yakkamon.dex.seo.title")}
+  description={t("yakkamon.dex.seo.description")}
+  schema={schema}
+>
+  <YakkadexView lang={lang} catalog={catalog} />
+</Layout>

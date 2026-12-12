@@ -612,3 +612,88 @@ export function getFarmPerks(rawType: string | null, farmLevel: number): FarmPer
 
   return items
 }
+
+export interface TheoreticalSpeciesProjection {
+  combatLevel: number
+  farmLevel: number
+  milestoneBonusPct: number
+  tierKey: string
+  tierPctRange: [number, number]
+  hp: number
+  atk: number
+  def: number
+  spd: number
+  atkPerSec: number
+  farmStamina: number
+  farmStaminaRange: [number, number]
+  farmChunks: number
+}
+
+/**
+ * Proyecta stats teóricos de combate (`1..60`) y stamina de granja (`1..10`)
+ * directamente desde los stats base de una especie, arquetipo y Growth Tier oficial.
+ */
+export function projectSpeciesTheoreticalStats(params: {
+  speciesId: string
+  archetypeId?: string | null
+  tierKey?: string | null
+  tierPct?: number | null
+  combatLevel?: number
+  farmLevel?: number
+  baseOverride?: { hp: number; atk: number; def: number; spd: number; rarity: string }
+}): TheoreticalSpeciesProjection | null {
+  const slug = (params.speciesId || "").trim().toLowerCase()
+  const sp = SPECIES_BASE_MAP[slug] || params.baseOverride
+  if (!sp) return null
+
+  const archKey = (params.archetypeId || "balanced").replace(/\s+/g, "").toLowerCase()
+  const arch = ARCHETYPE_MAP[archKey] || ARCHETYPE_MAP.balanced
+  const tierKey = (params.tierKey || "B").trim().toUpperCase()
+  const tierDef = GROWTH_TIERS.find((t) => t.key === tierKey) || GROWTH_TIERS[4]
+  const rawPct =
+    params.tierPct !== undefined && params.tierPct !== null
+      ? params.tierPct
+      : (tierDef.min + tierDef.max) / 2
+
+  const effTp = resolveTierPercent(sp, arch, rawPct)
+  const combatLevel = Math.min(
+    FIGHTER_MAX_LEVEL,
+    Math.max(1, Math.round(params.combatLevel ?? FIGHTER_MAX_LEVEL)),
+  )
+  const farmLevel = Math.min(
+    FARM_MAX_LEVEL,
+    Math.max(1, Math.round(params.farmLevel ?? FARM_MAX_LEVEL)),
+  )
+
+  const hp = evalCombatStat("hp", sp.hp * arch.hp * effTp, combatLevel)
+  const atk = evalCombatStat("atk", sp.atk * arch.atk * effTp, combatLevel)
+  const def = evalCombatStat("def", sp.def * arch.def * effTp, combatLevel)
+  const spd = evalCombatStat("spd", sp.spd * arch.spd * effTp, combatLevel)
+
+  const hpNorm = sp.rarity === "rare" || sp.rarity === "legendary" ? Math.max(1, 0.5 / arch.hp) : 1
+  const lv1BaseHp = sp.hp * arch.hp * 0.7 * hpNorm
+  const calcFarmAt = (pct: number): number => {
+    const farmEff = resolveTierPercent(sp, arch, pct)
+    return evalSr(lv1BaseHp, sp.hp * arch.hp * farmEff * hpNorm, farmLevel)
+  }
+
+  const farmMin = calcFarmAt(tierDef.min)
+  const farmMax = calcFarmAt(tierDef.max)
+  const farmMid = calcFarmAt(rawPct)
+
+  return {
+    combatLevel,
+    farmLevel,
+    milestoneBonusPct: getCombatMilestonePct(combatLevel),
+    tierKey: tierDef.key,
+    tierPctRange: [Math.round(tierDef.min * 100), Math.round(tierDef.max * 100)],
+    hp,
+    atk,
+    def,
+    spd,
+    atkPerSec: calcActionsPerSec(spd),
+    farmStamina: farmMid,
+    farmStaminaRange: [Math.min(farmMin, farmMax), Math.max(farmMin, farmMax)],
+    farmChunks: Math.floor(farmMid / STAMINA_PER_CHUNK),
+  }
+}

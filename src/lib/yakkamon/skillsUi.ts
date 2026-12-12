@@ -472,6 +472,26 @@ function createSkillCard(
   return card
 }
 
+export function renderDexSkillCard(
+  skill: YakkaSkillCatalogEntry,
+  i18n: SkillSectionI18n,
+  isSignature = false,
+): HTMLElement {
+  const key = skill.name.trim().toLowerCase()
+  return createSkillCard(
+    skill.name,
+    {
+      learnLevels: new Map(),
+      signatureSet: isSignature ? new Set([key]) : new Set(),
+    },
+    new Map([[key, skill]]),
+    i18n,
+    skill.usage === "work" ? "farm" : "combat",
+    60,
+    10,
+  )
+}
+
 export function createRichSkillSection(
   title: string,
   skills: string[],

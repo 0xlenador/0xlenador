@@ -1,0 +1,2527 @@
+---
+// ============================================================================
+// src/components/views/YakkadexView.astro
+// Vista completa bilingüe de /yakkadex y /en/yakkadex (39 especies oficiales)
+// ============================================================================
+import { useTranslations, getLocalizedPath } from "../../i18n"
+import YakkaTabs from "../YakkaTabs.astro"
+import {
+  DEX_RARITY_BADGES,
+  localizeArchetype,
+  localizeDexRarity,
+  localizeFarmJob,
+  localizeFeedName,
+  localizeResourceName,
+  localizeSafariSection,
+  localizeUnlockChannel,
+  type YakkaSpeciesCatalogData,
+} from "../../lib/yakkamon/dex"
+import { ELEMENT_DEFS, getOfficialTypeIcon } from "../../lib/yakkamon/elements"
+import { calcActionsPerSec } from "../../lib/yakkamon/mechanics"
+import { localizeElementType, type YakkaLang } from "../../lib/yakkamon/terms"
+
+interface Props {
+  lang: YakkaLang
+  catalog: YakkaSpeciesCatalogData
+}
+
+const { lang, catalog } = Astro.props
+const t = useTranslations(lang)
+const loc = (p: string) => getLocalizedPath(p, lang)
+const lvPrefix = lang === "es" ? "Nv." : "Lv."
+
+const species = catalog.species
+const rarityOrder = ["common", "uncommon", "exotic", "rare", "legendary"]
+const jobFilterOrder = ["haul", "regen", "cook", "dig", "irrigate"]
+const allArchetypes = ["balanced", "bruiser", "tank", "swift", "glassCannon", "support"]
+const growthTiers = ["S", "A", "B", "C", "D", "E", "F"]
+
+const clientI18n = {
+  lang,
+  modeBase: t("yakkamon.dex.sim.modeBase"),
+  modeSim: t("yakkamon.dex.sim.modeSim"),
+  buildPrimary: t("yakkamon.dex.sim.buildPrimary"),
+  showing: t("yakkamon.dex.filter.showing"),
+  staminaShort: t("yakkamon.dex.table.staminaShort"),
+  atkPerSec: t("yakkamon.viewer.modal.atkPerSec"),
+  powerShort: t("yakkamon.viewer.modal.power"),
+  sigTag: t("yakkamon.viewer.modal.signatureTag"),
+  pendingTag: t("yakkamon.viewer.modal.pendingTag"),
+  aimPrefix: t("yakkamon.viewer.modal.aimPrefix"),
+  bandPrefix: t("yakkamon.viewer.modal.bandPrefix"),
+  diurnal: t("yakkamon.dex.filter.diurnal"),
+  nocturnal: t("yakkamon.dex.filter.nocturnal"),
+  earlyAccess: "EA",
+  skillUnlockedAt: t("yakkamon.viewer.modal.skillUnlockedAt"),
+  skillActive: t("yakkamon.viewer.modal.skillActive"),
+  baseStatsTitle: t("yakkamon.dex.modal.baseStatsTitle"),
+  simStatsTitle: t("yakkamon.dex.modal.simStatsTitle"),
+  archetypeWeightsTitle: t("yakkamon.dex.modal.archetypeWeightsTitle"),
+  primaryStatLabel: t("yakkamon.dex.modal.primaryStatLabel"),
+  roleSplitTitle: t("yakkamon.dex.modal.roleSplitTitle"),
+  basicAttackTitle: t("yakkamon.dex.modal.basicAttackTitle"),
+  shapeSingle: t("yakkamon.dex.modal.shapeSingle"),
+  shapeLine: t("yakkamon.dex.modal.shapeLine"),
+  shapeCircle: t("yakkamon.dex.modal.shapeCircle"),
+  matchupsTitle: t("yakkamon.dex.modal.matchupsTitle"),
+  huntsTitle: t("yakkamon.dex.modal.huntsTitle"),
+  resistedBy: t("yakkamon.dex.modal.resistedBy"),
+  matchupTitle: t("yakkamon.viewer.modal.matchupTitle"),
+  matchupStrong: t("yakkamon.viewer.modal.matchupStrong"),
+  matchupResists: t("yakkamon.viewer.modal.matchupResists"),
+  matchupWeak: t("yakkamon.viewer.modal.matchupWeak"),
+  matchupMultStrong: t("yakkamon.viewer.modal.matchupMultStrong"),
+  matchupMultResists: t("yakkamon.viewer.modal.matchupMultResists"),
+  matchupMultWeak: t("yakkamon.viewer.modal.matchupMultWeak"),
+  auraTitle: t("yakkamon.dex.modal.auraTitle"),
+  signatureTitle: t("yakkamon.dex.modal.signatureTitle"),
+  speciesSkillsTitle: t("yakkamon.dex.modal.speciesSkillsTitle"),
+  learnScheduleTitle: t("yakkamon.dex.modal.learnScheduleTitle"),
+  startingSlotsTitle: t("yakkamon.dex.modal.startingSlotsTitle"),
+  poolEligibilityTitle: t("yakkamon.dex.modal.poolEligibilityTitle"),
+  defaultScheduleNote: t("yakkamon.dex.modal.defaultScheduleNote"),
+  dietTitle: t("yakkamon.dex.modal.dietTitle"),
+  feedGroupLabel: t("yakkamon.dex.modal.feedGroupLabel"),
+  primaryFeedLabel: t("yakkamon.dex.modal.primaryFeedLabel"),
+  favoriteSnackLabel: t("yakkamon.dex.modal.favoriteSnackLabel"),
+  compatibleSnacksLabel: t("yakkamon.dex.modal.compatibleSnacksLabel"),
+  farmTitle: t("yakkamon.dex.modal.farmTitle"),
+  jobsLabel: t("yakkamon.dex.modal.jobsLabel"),
+  nodesLabel: t("yakkamon.dex.modal.nodesLabel"),
+  cropsLabel: t("yakkamon.dex.modal.cropsLabel"),
+  growerRole: t("yakkamon.dex.modal.growerRole"),
+  partnerRole: t("yakkamon.dex.modal.partnerRole"),
+  noCrops: t("yakkamon.dex.modal.noCrops"),
+  obtainTitle: t("yakkamon.dex.modal.obtainTitle"),
+  safariSpawnsLabel: t("yakkamon.dex.modal.safariSpawnsLabel"),
+  safariGymLabel: t("yakkamon.dex.modal.safariGymLabel"),
+  exoticContractLabel: t("yakkamon.dex.modal.exoticContractLabel"),
+  earlyUnlockLabel: t("yakkamon.dex.modal.earlyUnlockLabel"),
+  genesisLabel: t("yakkamon.dex.modal.genesisLabel"),
+  gymsAppearancesTitle: t("yakkamon.dex.modal.gymsAppearancesTitle"),
+  noGymAppearances: t("yakkamon.dex.modal.noGymAppearances"),
+  reserveTag: t("yakkamon.dex.modal.reserveTag"),
+  allDay: t("yakkamon.dex.modal.allDay"),
+  dayOnly: t("yakkamon.dex.modal.dayOnly"),
+  nightOnly: t("yakkamon.dex.modal.nightOnly"),
+  sureReq: t("yakkamon.dex.modal.sureReq"),
+  luckyReq: t("yakkamon.dex.modal.luckyReq"),
+  unreleasedNote: t("yakkamon.dex.modal.unreleasedNote"),
+  roamTag: t("yakkamon.dex.table.roamTag"),
+  bellTag: t("yakkamon.dex.table.bellTag"),
+  combatLvLabel: t("yakkamon.dex.sim.combatLv"),
+  farmLvLabel: t("yakkamon.dex.sim.farmLv"),
+  tierLabel: t("yakkamon.dex.sim.tier"),
+  buildLabel: t("yakkamon.dex.sim.build"),
+  milestoneBonus: t("yakkamon.viewer.modal.milestoneBonus"),
+  rarityCommon: t("yakkamon.viewer.modal.rarityCommon"),
+  rarityUncommon: t("yakkamon.viewer.modal.rarityUncommon"),
+  rarityRare: t("yakkamon.viewer.modal.rarityRare"),
+  rarityLegendary: t("yakkamon.viewer.modal.rarityLegendary"),
+  rarityGuaranteed: t("yakkamon.viewer.modal.rarityGuaranteed"),
+}
+
+const channelTagStyle: Record<string, string> = {
+  safari_wild: "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
+  safari_gym_unlock: "bg-cyan-500/15 text-cyan-200 border-cyan-400/35",
+  exotic_contract: "bg-amber-500/15 text-amber-200 border-amber-400/35",
+  genesis_nft: "bg-purple-500/15 text-purple-200 border-purple-400/40",
+  unreleased: "bg-white/5 text-terminal-muted border-white/15",
+}
+---
+
+<div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  <YakkaTabs activeTab="yakkadex" />
+
+  <!-- Breadcrumb + Compact Hero -->
+  <section class="space-y-4">
+    <nav
+      aria-label="Breadcrumb"
+      class="flex items-center gap-2 text-xs font-mono text-terminal-muted"
+    >
+      <a href={loc("/")} class="hover:text-emerald-400 transition-colors">
+        {t("nav.inicio")}
+      </a>
+      <span>/</span>
+      <a href={loc("/yakkamon")} class="hover:text-emerald-400 transition-colors">
+        {t("yakkamon.breadcrumb.current")}
+      </a>
+      <span>/</span>
+      <span class="text-white">{t("yakkamon.dex.breadcrumb.current")}</span>
+    </nav>
+
+    <div
+      class="relative overflow-hidden rounded-2xl border border-terminal-border bg-gradient-to-br from-terminal-surface via-terminal-bg to-black p-5 sm:p-6"
+    >
+      <div
+        class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl"
+      >
+      </div>
+      <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2 max-w-3xl">
+          <div class="inline-flex items-center gap-2">
+            <span
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
+            >
+              <img src="/img/yakkamon/icons/book.svg" alt="" class="w-3.5 h-3.5 object-contain" />
+              {t("yakkamon.dex.hero.badge")}
+            </span>
+            <span class="text-[11px] font-mono text-terminal-muted">
+              Early Access · 39/60 Dex
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            {t("yakkamon.dex.hero.heading")}{" "}
+            <span
+              class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300"
+            >
+              {t("yakkamon.dex.hero.headingAccent")}
+            </span>
+          </h1>
+          <p class="text-xs sm:text-sm text-terminal-secondary leading-relaxed">
+            {
+              t("yakkamon.dex.hero.desc")
+                .replace("{total}", String(catalog.meta.activeSpeciesCount))
+                .replace("{slots}", String(catalog.meta.totalDexSlots))
+            }
+          </p>
+        </div>
+
+        <!-- Preview showcase sprites strip -->
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+          {
+            ["pudge", "moogma", "brazito", "malandrix", "raigo", "ondi"].map((slug) => {
+              const display = species.find((s) => s.id === slug)?.name ?? slug
+              return (
+                <button
+                  type="button"
+                  data-open-species={slug}
+                  class="group w-12 h-12 rounded-xl bg-black/55 border border-white/10 hover:border-emerald-400/50 flex items-center justify-center transition-all cursor-pointer"
+                  title={display}
+                >
+                  <img
+                    src={`/img/yakkamon/species/${slug}.webp`}
+                    alt={display}
+                    width="48"
+                    height="48"
+                    class="w-9 h-9 object-contain pixelated group-hover:scale-110 transition-transform"
+                  />
+                </button>
+              )
+            })
+          }
+        </div>
+      </div>
+
+      <!-- Bento KPIs -->
+      <div class="relative mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-xl border border-white/10 bg-black/40 p-3 flex items-center gap-3">
+          <div
+            class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0"
+          >
+            <img src="/img/yakkamon/icons/paw.webp" alt="" class="w-5 h-5 object-contain" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase text-terminal-muted truncate">
+              {t("yakkamon.dex.kpi.activeSpecies")}
+            </div>
+            <div class="text-lg font-black text-white leading-tight">
+              {catalog.meta.activeSpeciesCount}
+            </div>
+            <div class="text-[10px] font-mono text-emerald-300/80 truncate">
+              {
+                t("yakkamon.dex.kpi.totalSlots")
+                  .replace("{total}", String(catalog.meta.totalDexSlots))
+                  .replace("{placeholders}", String(catalog.meta.placeholderCount))
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-white/10 bg-black/40 p-3 flex items-center gap-3">
+          <div
+            class="w-9 h-9 rounded-lg bg-orange-500/15 border border-orange-400/25 flex items-center justify-center shrink-0"
+          >
+            <img src="/img/yakkamon/types/type_fire.svg" alt="" class="w-5 h-5 object-contain" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase text-terminal-muted truncate">
+              {t("yakkamon.dex.kpi.types")}
+            </div>
+            <div class="text-lg font-black text-white leading-tight">
+              {catalog.types.length}
+            </div>
+            <div class="text-[10px] font-mono text-orange-200/80 truncate">
+              {t("yakkamon.dex.kpi.typesSub")}
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-white/10 bg-black/40 p-3 flex items-center gap-3">
+          <div
+            class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-400/25 flex items-center justify-center shrink-0"
+          >
+            <img
+              src="/img/yakkamon/feeds/plant_feed.webp"
+              alt=""
+              class="w-5 h-5 object-contain pixelated"
+            />
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase text-terminal-muted truncate">
+              {t("yakkamon.dex.kpi.snacks")}
+            </div>
+            <div class="text-lg font-black text-white leading-tight">
+              {catalog.snacks.length}
+            </div>
+            <div class="text-[10px] font-mono text-amber-200/80 truncate">
+              {t("yakkamon.dex.kpi.snacksSub")}
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-white/10 bg-black/40 p-3 flex items-center gap-3">
+          <div
+            class="w-9 h-9 rounded-lg bg-purple-500/15 border border-purple-400/25 flex items-center justify-center shrink-0"
+          >
+            <img
+              src="/img/yakkamon/icons/gym_bell.png"
+              alt=""
+              class="w-5 h-5 object-contain pixelated"
+            />
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-mono uppercase text-terminal-muted truncate">
+              {t("yakkamon.dex.kpi.gyms")}
+            </div>
+            <div class="text-lg font-black text-white leading-tight">
+              {catalog.gyms.length} Dojo · 54 PvE
+            </div>
+            <div class="text-[10px] font-mono text-purple-200/80 truncate">
+              {t("yakkamon.dex.kpi.gymsSub").replace("{dojos}", String(catalog.gyms.length))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="relative mt-3 text-[11px] font-mono text-terminal-muted flex items-center gap-2">
+        <img
+          src="/img/yakkamon/icons/star_circle.png"
+          alt=""
+          class="w-3.5 h-3.5 object-contain shrink-0"
+        />
+        <span>{t("yakkamon.dex.kpi.roleSplit")}</span>
+      </p>
+    </div>
+  </section>
+
+  <!-- Main Yakkadex Table Panel -->
+  <section class="dashboard-card overflow-hidden">
+    <!-- Top Header + Mode Switch + Showing Count -->
+    <div class="px-4 sm:px-5 py-4 border-b border-terminal-border space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+            <img
+              src="/img/yakkamon/icons/boxing_glove.webp"
+              alt=""
+              class="w-4 h-4 object-contain"
+            />
+            <span>{t("yakkamon.dex.table.title")}</span>
+            <span
+              id="dex-showing-badge"
+              class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-white/10 text-terminal-secondary border border-white/10"
+            >
+              {
+                t("yakkamon.dex.filter.showing")
+                  .replace("{visible}", String(species.length))
+                  .replace("{total}", String(species.length))
+              }
+            </span>
+          </h2>
+          <p class="text-[11px] font-mono text-terminal-muted mt-0.5">
+            {t("yakkamon.dex.table.clickHint")}
+          </p>
+        </div>
+
+        <!-- Global Stat Mode & Simulator Controls -->
+        <div
+          class="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-2.5 py-2"
+        >
+          <span class="text-[10px] font-mono uppercase text-terminal-muted px-1">
+            {t("yakkamon.dex.sim.modeLabel")}:
+          </span>
+          <button type="button" id="dex-mode-base" class="sim-preset-btn sim-preset-active">
+            {t("yakkamon.dex.sim.modeBase")}
+          </button>
+          <button type="button" id="dex-mode-sim" class="sim-preset-btn">
+            {t("yakkamon.dex.sim.modeSim")}
+          </button>
+
+          <div
+            id="dex-sim-controls"
+            class="hidden flex-wrap items-center gap-2 pl-2 border-l border-white/10"
+          >
+            <label class="flex items-center gap-1 text-[11px] font-mono text-terminal-secondary">
+              <span>{t("yakkamon.dex.sim.combatLv")}</span>
+              <input
+                id="dex-sim-combat-lv"
+                type="number"
+                min="1"
+                max="60"
+                value="60"
+                class="w-12 rounded-md bg-terminal-bg border border-terminal-border px-1.5 py-0.5 text-xs text-white text-center font-mono"
+              />
+            </label>
+            <label class="flex items-center gap-1 text-[11px] font-mono text-terminal-secondary">
+              <span>{t("yakkamon.dex.sim.farmLv")}</span>
+              <input
+                id="dex-sim-farm-lv"
+                type="number"
+                min="1"
+                max="10"
+                value="10"
+                class="w-11 rounded-md bg-terminal-bg border border-terminal-border px-1.5 py-0.5 text-xs text-white text-center font-mono"
+              />
+            </label>
+            <label class="flex items-center gap-1 text-[11px] font-mono text-terminal-secondary">
+              <span>{t("yakkamon.dex.sim.tier")}</span>
+              <select
+                id="dex-sim-tier"
+                class="rounded-md bg-terminal-bg border border-terminal-border px-1.5 py-0.5 text-xs text-white font-mono"
+              >
+                {
+                  growthTiers.map((tk) => (
+                    <option value={tk} selected={tk === "B"}>
+                      {tk}
+                    </option>
+                  ))
+                }
+              </select>
+            </label>
+            <label class="flex items-center gap-1 text-[11px] font-mono text-terminal-secondary">
+              <span>{t("yakkamon.dex.sim.build")}</span>
+              <select
+                id="dex-sim-build"
+                class="rounded-md bg-terminal-bg border border-terminal-border px-1.5 py-0.5 text-xs text-white font-mono"
+              >
+                <option value="primary" selected>{t("yakkamon.dex.sim.buildPrimary")}</option>
+                {
+                  allArchetypes.map((aId) => (
+                    <option value={aId}>{localizeArchetype(aId, lang)}</option>
+                  ))
+                }
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+        <div class="lg:col-span-4 relative">
+          <input
+            id="dex-search"
+            type="search"
+            placeholder={t("yakkamon.dex.filter.searchPlaceholder")}
+            class="input-premium w-full rounded-lg px-3 py-1.5 text-xs font-mono"
+          />
+        </div>
+        <select
+          id="dex-filter-rarity"
+          class="lg:col-span-2 rounded-lg bg-terminal-bg border border-terminal-border px-2.5 py-1.5 text-xs font-mono text-white"
+        >
+          <option value="all">{t("yakkamon.dex.filter.allRarities")}</option>
+          {rarityOrder.map((r) => <option value={r}>{localizeDexRarity(r, lang)}</option>)}
+        </select>
+        <select
+          id="dex-filter-channel"
+          class="lg:col-span-2 rounded-lg bg-terminal-bg border border-terminal-border px-2.5 py-1.5 text-xs font-mono text-white"
+        >
+          <option value="all">{t("yakkamon.dex.filter.allChannels")}</option>
+          <option value="safari_wild">{t("yakkamon.dex.filter.channelWild")}</option>
+          <option value="safari_gym_unlock">{t("yakkamon.dex.filter.channelGym")}</option>
+          <option value="exotic_contract">{t("yakkamon.dex.filter.channelExotic")}</option>
+          <option value="genesis_nft">{t("yakkamon.dex.filter.channelGenesis")}</option>
+          <option value="unreleased">{t("yakkamon.dex.filter.channelUnreleased")}</option>
+        </select>
+        <select
+          id="dex-filter-pattern"
+          class="lg:col-span-2 rounded-lg bg-terminal-bg border border-terminal-border px-2.5 py-1.5 text-xs font-mono text-white"
+        >
+          <option value="all">{t("yakkamon.dex.filter.allPatterns")}</option>
+          <option value="diurnal">{t("yakkamon.dex.filter.diurnal")}</option>
+          <option value="nocturnal">{t("yakkamon.dex.filter.nocturnal")}</option>
+        </select>
+        <div class="lg:col-span-2 flex gap-2">
+          <select
+            id="dex-filter-job"
+            class="w-full rounded-lg bg-terminal-bg border border-terminal-border px-2.5 py-1.5 text-xs font-mono text-white"
+          >
+            <option value="all">{t("yakkamon.dex.filter.allJobs")}</option>
+            {jobFilterOrder.map((jId) => <option value={jId}>{localizeFarmJob(jId, lang)}</option>)}
+          </select>
+          <button
+            type="button"
+            id="dex-reset-btn"
+            class="shrink-0 rounded-lg border border-terminal-border bg-black/40 hover:border-emerald-400/50 px-2.5 py-1.5 text-xs font-mono text-terminal-secondary hover:text-white transition-colors cursor-pointer"
+          >
+            {t("yakkamon.dex.filter.reset")}
+          </button>
+        </div>
+      </div>
+
+      <!-- 13 Type Icon Pills Bar -->
+      <div class="flex flex-wrap items-center gap-1.5" id="dex-type-pills">
+        <button
+          type="button"
+          data-type-filter="all"
+          class="dex-type-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-mono font-bold border border-emerald-400/60 bg-emerald-500/20 text-emerald-200 cursor-pointer transition-all"
+        >
+          {t("yakkamon.dex.filter.allTypes")}
+        </button>
+        {
+          catalog.types.map((tp) => {
+            const def = ELEMENT_DEFS[tp.id] ?? ELEMENT_DEFS.normal
+            return (
+              <button
+                type="button"
+                data-type-filter={tp.id}
+                class={`dex-type-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold border opacity-75 hover:opacity-100 cursor-pointer transition-all ${def.badge}`}
+                title={`${localizeElementType(tp.id, lang)} (${tp.speciesCount})`}
+              >
+                <img src={tp.icon} alt="" class="w-3.5 h-3.5 object-contain shrink-0" />
+                <span>{localizeElementType(tp.id, lang)}</span>
+                <span class="text-[9px] opacity-70">{tp.speciesCount}</span>
+              </button>
+            )
+          })
+        }
+      </div>
+    </div>
+
+    <!-- Dense Sortable Table -->
+    <div class="overflow-x-auto custom-scrollbar">
+      <table class="ops-table w-full text-left border-collapse" id="yakkadex-table">
+        <thead>
+          <tr
+            class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted border-b border-terminal-border bg-black/35 select-none"
+          >
+            <th class="w-8 px-2 py-2.5 text-center">{t("yakkamon.dex.table.colOrder")}</th>
+            <th
+              class="px-2.5 py-2.5 cursor-pointer hover:text-white transition-colors"
+              data-sort-key="dexNumber"
+            >
+              {t("yakkamon.dex.table.colDex")} ↕
+            </th>
+            <th
+              class="px-3 py-2.5 cursor-pointer hover:text-white transition-colors min-w-[180px]"
+              data-sort-key="name"
+            >
+              {t("yakkamon.dex.table.colSpecies")} ↕
+            </th>
+            <th class="px-2.5 py-2.5 min-w-[140px]">
+              {t("yakkamon.dex.table.colTypeRarity")}
+            </th>
+            <th
+              class="px-2.5 py-2.5 text-right cursor-pointer hover:text-emerald-300 transition-colors"
+              data-sort-key="hp"
+            >
+              {t("yakkamon.dex.table.colHp")} ↕
+            </th>
+            <th
+              class="px-2.5 py-2.5 text-right cursor-pointer hover:text-rose-300 transition-colors"
+              data-sort-key="atk"
+            >
+              {t("yakkamon.dex.table.colAtk")} ↕
+            </th>
+            <th
+              class="px-2.5 py-2.5 text-right cursor-pointer hover:text-sky-300 transition-colors"
+              data-sort-key="def"
+            >
+              {t("yakkamon.dex.table.colDef")} ↕
+            </th>
+            <th
+              class="px-2.5 py-2.5 text-right cursor-pointer hover:text-amber-300 transition-colors"
+              data-sort-key="spd"
+            >
+              {t("yakkamon.dex.table.colSpd")} ↕
+            </th>
+            <th
+              class="px-2.5 py-2.5 text-right cursor-pointer hover:text-cyan-300 transition-colors"
+              data-sort-key="total"
+            >
+              {t("yakkamon.dex.table.colTotal")} ↕
+            </th>
+            <th class="px-3 py-2.5 min-w-[175px]">
+              {t("yakkamon.dex.table.colArchetypes")}
+            </th>
+            <th class="px-3 py-2.5 min-w-[175px]">
+              {t("yakkamon.dex.table.colSkills")}
+            </th>
+            <th class="px-3 py-2.5 min-w-[170px]">
+              {t("yakkamon.dex.table.colDietFarm")}
+            </th>
+            <th class="px-3 py-2.5 min-w-[175px]">
+              {t("yakkamon.dex.table.colObtain")}
+            </th>
+          </tr>
+        </thead>
+        <tbody id="yakkadex-tbody" class="divide-y divide-white/[0.06] text-xs">
+          {
+            species.map((sp, idx) => {
+              const def = ELEMENT_DEFS[sp.type] ?? ELEMENT_DEFS.normal
+              const rarityBadge = DEX_RARITY_BADGES[sp.rarity] ?? DEX_RARITY_BADGES.common
+              const channelStyle =
+                channelTagStyle[sp.safari.unlockChannel] ?? channelTagStyle.unreleased
+              const jobsKeyList = sp.farming.typeJobs.map((j) => j.job)
+              if (sp.farming.canIrrigate) jobsKeyList.push("irrigate")
+              const baseRate = calcActionsPerSec(sp.baseStats.spd)
+              const favSnackObj = catalog.snacks.find((sn) => sn.id === sp.diet.favoriteSnack)
+              const searchBlob = [
+                sp.name,
+                sp.id,
+                sp.internalId,
+                sp.dexId,
+                sp.type,
+                localizeElementType(sp.type, "es"),
+                localizeElementType(sp.type, "en"),
+                sp.rarity,
+                ...sp.signatureSkills.map((s) => `${s.name} ${s.nameEn ?? ""}`),
+                sp.legendaryAura ? `${sp.legendaryAura.name} ${sp.legendaryAura.nameEn ?? ""}` : "",
+                ...sp.safari.spawns.map((s) => s.zoneName),
+              ]
+                .join(" ")
+                .toLowerCase()
+
+              return (
+                <tr
+                  data-species-row={sp.id}
+                  data-dex={sp.dexNumber}
+                  data-name={sp.name.toLowerCase()}
+                  data-type={sp.type}
+                  data-rarity={sp.rarity}
+                  data-pattern={sp.activityPattern}
+                  data-channel={sp.safari.unlockChannel}
+                  data-jobs={jobsKeyList.join(",")}
+                  data-search={searchBlob}
+                  class="hover:bg-white/[0.045] transition-colors cursor-pointer group"
+                >
+                  <td
+                    data-row-index
+                    class="px-2 py-2.5 text-center font-mono text-[11px] text-terminal-muted"
+                  >
+                    {idx + 1}
+                  </td>
+                  <td class="px-2.5 py-2.5 font-mono text-[11px] font-bold text-terminal-secondary">
+                    {sp.dexId}
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-10 h-10 rounded-xl bg-black/55 border border-white/10 group-hover:border-emerald-400/40 flex items-center justify-center shrink-0">
+                        <img
+                          src={sp.img}
+                          alt={sp.name}
+                          width="40"
+                          height="40"
+                          loading="lazy"
+                          class="w-8 h-8 object-contain pixelated group-hover:scale-110 transition-transform"
+                        />
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
+                            {sp.name}
+                          </span>
+                          <img
+                            src={sp.activityIcon}
+                            alt={sp.activityPattern}
+                            title={
+                              sp.activityPattern === "nocturnal"
+                                ? t("yakkamon.dex.filter.nocturnal")
+                                : t("yakkamon.dex.filter.diurnal")
+                            }
+                            class="w-3.5 h-3.5 object-contain shrink-0"
+                          />
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-0.5 text-[10px] font-mono text-terminal-muted">
+                          <span>{sp.internalId}</span>
+                          {sp.genesis && (
+                            <span class="px-1 py-0 rounded bg-purple-500/20 text-purple-200 border border-purple-400/35 text-[9px]">
+                              GENESIS
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-2.5 py-2.5">
+                    <div class="flex flex-col items-start gap-1">
+                      <span
+                        class={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-semibold ${def.badge}`}
+                      >
+                        <img src={sp.typeIcon} alt="" class="w-3.5 h-3.5 object-contain" />
+                        <span>{localizeElementType(sp.type, lang)}</span>
+                      </span>
+                      <span
+                        class={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-bold ${rarityBadge}`}
+                      >
+                        {localizeDexRarity(sp.rarity, lang)}
+                      </span>
+                    </div>
+                  </td>
+                  <td class="px-2.5 py-2.5 text-right font-mono">
+                    <div data-stat-hp class="font-bold text-emerald-300 tabular-nums">
+                      {sp.baseStats.hp}
+                    </div>
+                    <div
+                      data-stat-sta
+                      class="hidden text-[9px] text-emerald-400/80 whitespace-nowrap"
+                    />
+                  </td>
+                  <td class="px-2.5 py-2.5 text-right font-mono">
+                    <div data-stat-atk class="font-bold text-rose-300 tabular-nums">
+                      {sp.baseStats.atk}
+                    </div>
+                    <div class="text-[9px] text-terminal-muted truncate">
+                      {sp.basicAttack.name} ({sp.basicAttack.power})
+                    </div>
+                  </td>
+                  <td class="px-2.5 py-2.5 text-right font-mono">
+                    <div data-stat-def class="font-bold text-sky-300 tabular-nums">
+                      {sp.baseStats.def}
+                    </div>
+                  </td>
+                  <td class="px-2.5 py-2.5 text-right font-mono">
+                    <div data-stat-spd class="font-bold text-amber-300 tabular-nums">
+                      {sp.baseStats.spd}
+                    </div>
+                    <div data-stat-rate class="text-[9px] text-amber-200/75 tabular-nums">
+                      {baseRate.toFixed(2)} atk/s
+                    </div>
+                  </td>
+                  <td class="px-2.5 py-2.5 text-right font-mono">
+                    <span
+                      data-stat-total
+                      class="inline-block px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-black text-white tabular-nums"
+                    >
+                      {sp.baseStats.total}
+                    </span>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <div class="flex flex-col gap-1">
+                      {sp.archetypes.map((arch) => (
+                        <div class="flex items-center gap-1.5 text-[10px] font-mono">
+                          <img src={arch.icon} alt="" class="w-3.5 h-3.5 object-contain shrink-0" />
+                          <span class="text-white font-semibold tabular-nums">{arch.pct}%</span>
+                          <span class="text-terminal-secondary truncate">
+                            {localizeArchetype(arch.id, lang)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <div class="space-y-1">
+                      <div class="flex flex-wrap gap-1">
+                        {sp.signatureSkills.map((sig) => (
+                          <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold bg-amber-500/15 text-amber-200 border border-amber-400/30">
+                            ★ {sig.name}
+                          </span>
+                        ))}
+                      </div>
+                      {sp.legendaryAura && (
+                        <div class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold bg-purple-500/20 text-purple-200 border border-purple-400/40">
+                          {t("yakkamon.dex.table.auraTag")}: {sp.legendaryAura.name}
+                        </div>
+                      )}
+                      <div class="text-[10px] font-mono text-terminal-muted">
+                        {t("yakkamon.dex.table.skillsCountTag").replace(
+                          "{n}",
+                          String(sp.poolSummary.speciesCount),
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-1.5 text-[10px] font-mono text-terminal-secondary">
+                        <img
+                          src={sp.diet.feedIcon}
+                          alt=""
+                          class="w-4 h-4 object-contain pixelated shrink-0"
+                        />
+                        <span class="truncate">{localizeFeedName(sp.diet.feedGroup, lang)}</span>
+                      </div>
+                      {sp.diet.favoriteSnackIcon && favSnackObj && (
+                        <div class="flex items-center gap-1 text-[10px] font-mono text-amber-200/90">
+                          <img
+                            src={sp.diet.favoriteSnackIcon}
+                            alt=""
+                            class="w-3.5 h-3.5 object-contain pixelated shrink-0"
+                          />
+                          <span class="truncate">{sp.diet.favoriteSnackName}</span>
+                          <span class="text-[9px] text-emerald-300 shrink-0">
+                            {Math.round(Math.min(0.95, favSnackObj.baseCatchOdds * 1.5) * 100)}%
+                          </span>
+                        </div>
+                      )}
+                      {(sp.farming.typeJobs.length > 0 || sp.farming.canIrrigate) && (
+                        <div class="flex flex-wrap items-center gap-1">
+                          {sp.farming.typeJobs.map((tj) => (
+                            <span class="inline-flex items-center gap-1 rounded bg-white/5 border border-white/10 px-1 py-0.5 text-[9px] font-mono text-terminal-secondary">
+                              {tj.icon && (
+                                <img src={tj.icon} alt="" class="w-2.5 h-2.5 object-contain" />
+                              )}
+                              <span>{localizeFarmJob(tj.job, lang)}</span>
+                            </span>
+                          ))}
+                          {sp.farming.canIrrigate && (
+                            <span class="inline-flex items-center gap-1 rounded bg-sky-500/15 border border-sky-400/25 px-1 py-0.5 text-[9px] font-mono text-sky-200">
+                              <img
+                                src="/img/yakkamon/icons/watering_can.png"
+                                alt=""
+                                class="w-2.5 h-2.5 object-contain"
+                              />
+                              <span>{localizeFarmJob("irrigate", lang)}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <div class="space-y-1">
+                      <span
+                        class={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-bold ${channelStyle}`}
+                      >
+                        {localizeUnlockChannel(sp.safari.unlockChannel, lang)}
+                      </span>
+                      {sp.safari.spawns.length > 0 && (
+                        <div class="flex flex-col gap-0.5 text-[10px] font-mono text-terminal-secondary">
+                          {sp.safari.spawns.map((sw) => (
+                            <div class="flex items-center gap-1">
+                              <span>{sw.zoneName}</span>
+                              <span class="text-terminal-muted">
+                                ({localizeSafariSection(sw.section, lang)})
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {sp.safari.starterRoam && (
+                        <div class="text-[9px] font-mono text-emerald-300">
+                          • {t("yakkamon.dex.table.roamTag")}
+                        </div>
+                      )}
+                      {sp.safari.isMysteryBell && (
+                        <div class="text-[9px] font-mono text-amber-300">
+                          • {t("yakkamon.dex.table.bellTag")}
+                        </div>
+                      )}
+                      {sp.genesis && (
+                        <div class="text-[10px] font-mono text-purple-300">
+                          Supply: {sp.genesis.supply.toLocaleString("en-US")}
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })
+          }
+        </tbody>
+      </table>
+      <div
+        id="yakkadex-empty"
+        class="hidden py-10 text-center text-xs font-mono text-terminal-muted"
+      >
+        {t("yakkamon.dex.table.empty")}
+      </div>
+    </div>
+  </section>
+
+  <!-- Reference Knowledge Sub-Tabs (Types Matrix, 19 Snacks & Diets, 3 Safari Biomes, 5 Dojos) -->
+  <section class="dashboard-card overflow-hidden">
+    <div class="px-4 sm:px-5 py-3 border-b border-terminal-border flex flex-wrap gap-2 bg-black/30">
+      <button type="button" data-ref-tab="types" class="sim-preset-btn sim-preset-active">
+        {t("yakkamon.dex.ref.tabTypes")}
+      </button>
+      <button type="button" data-ref-tab="snacks" class="sim-preset-btn">
+        {t("yakkamon.dex.ref.tabSnacks")}
+      </button>
+      <button type="button" data-ref-tab="biomes" class="sim-preset-btn">
+        {t("yakkamon.dex.ref.tabBiomes")}
+      </button>
+      <button type="button" data-ref-tab="dojos" class="sim-preset-btn">
+        {t("yakkamon.dex.ref.tabDojos")}
+      </button>
+    </div>
+
+    <!-- Tab 1: 13 Elemental Types -->
+    <div data-ref-panel="types" class="p-4 sm:p-5 space-y-3">
+      <p class="text-xs font-mono text-terminal-muted">{t("yakkamon.dex.ref.typesDesc")}</p>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="ops-table w-full text-left border-collapse text-xs">
+          <thead>
+            <tr
+              class="text-[10px] font-mono uppercase text-terminal-muted border-b border-terminal-border bg-black/35"
+            >
+              <th class="px-3 py-2">{t("yakkamon.skills.table.colType")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.basicCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.strongCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.weakCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.resistsCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.jobsCropsCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.dietCol")}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/[0.06]">
+            {
+              catalog.types.map((tp) => {
+                const def = ELEMENT_DEFS[tp.id] ?? ELEMENT_DEFS.normal
+                return (
+                  <tr class="hover:bg-white/[0.03]">
+                    <td class="px-3 py-2.5">
+                      <span
+                        class={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-mono font-bold ${def.badge}`}
+                      >
+                        <img src={tp.icon} alt="" class="w-4 h-4 object-contain" />
+                        <span>{localizeElementType(tp.id, lang)}</span>
+                        <span class="opacity-65">({tp.speciesCount})</span>
+                      </span>
+                    </td>
+                    <td class="px-3 py-2.5 font-mono text-[11px] text-white">
+                      {tp.basicAttack.name} · PWR {tp.basicAttack.power}
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <div class="flex flex-wrap gap-1">
+                        {tp.matchups.strongVs.map((target) => (
+                          <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-emerald-500/15 text-emerald-200 border border-emerald-400/30">
+                            <img src={getOfficialTypeIcon(target)} alt="" class="w-3 h-3" />
+                            <span>{localizeElementType(target, lang)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <div class="flex flex-wrap gap-1">
+                        {tp.matchups.weakTo.map((wk) => (
+                          <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-rose-500/15 text-rose-200 border border-rose-400/30">
+                            <img src={getOfficialTypeIcon(wk)} alt="" class="w-3 h-3" />
+                            <span>{localizeElementType(wk, lang)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <div class="flex flex-wrap gap-1">
+                        {tp.matchups.resists.map((rs) => (
+                          <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-sky-500/15 text-sky-200 border border-sky-400/30">
+                            <img src={getOfficialTypeIcon(rs)} alt="" class="w-3 h-3" />
+                            <span>{localizeElementType(rs, lang)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td class="px-3 py-2.5 font-mono text-[10px] text-terminal-secondary">
+                      {tp.farmingJobs.length > 0
+                        ? tp.farmingJobs
+                            .map(
+                              (j) => `${localizeFarmJob(j.job, lang)} ${lvPrefix}${j.unlockLevel}`,
+                            )
+                            .join(" · ")
+                        : tp.canIrrigate
+                          ? `${localizeFarmJob("irrigate", lang)} ${lvPrefix}1`
+                          : "—"}
+                    </td>
+                    <td class="px-3 py-2.5 font-mono text-[10px] text-terminal-secondary">
+                      <div>{localizeFeedName(tp.feedGroup, lang)}</div>
+                      <div class="text-terminal-muted">
+                        {tp.defaultActivityPattern === "nocturnal"
+                          ? t("yakkamon.dex.filter.nocturnal")
+                          : t("yakkamon.dex.filter.diurnal")}
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab 2: 19 Snacks & 3 Diets -->
+    <div data-ref-panel="snacks" class="hidden p-4 sm:p-5 space-y-4">
+      <p class="text-xs font-mono text-terminal-muted">{t("yakkamon.dex.ref.snacksDesc")}</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {
+          [
+            {
+              id: "plant-feed",
+              sig: "chargrass-feed",
+              types: ["normal", "grass", "bug", "wind", "fire"],
+            },
+            {
+              id: "mineral-feed",
+              sig: "firefruit-feed",
+              types: ["water", "rock", "electric", "ice"],
+            },
+            {
+              id: "energy-feed",
+              sig: "embercrop-feed",
+              types: ["dark", "psychic", "spirit", "dragon"],
+            },
+          ].map((diet) => (
+            <div class="rounded-xl border border-white/10 bg-black/40 p-3 space-y-2">
+              <div class="flex items-center gap-2.5">
+                <img
+                  src={`/img/yakkamon/feeds/${diet.id.replace("-", "_")}.webp`}
+                  alt={diet.id}
+                  class="w-7 h-7 object-contain pixelated"
+                />
+                <div>
+                  <div class="text-xs font-bold text-white">{localizeFeedName(diet.id, lang)}</div>
+                  <div class="text-[10px] font-mono text-amber-300">
+                    + {localizeFeedName(diet.sig, lang)} (80 HP)
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                {diet.types.map((tp) => (
+                  <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-white/5 border border-white/10 text-terminal-secondary">
+                    <img src={getOfficialTypeIcon(tp)} alt="" class="w-3 h-3" />
+                    <span>{localizeElementType(tp, lang)}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="ops-table w-full text-left border-collapse text-xs">
+          <thead>
+            <tr
+              class="text-[10px] font-mono uppercase text-terminal-muted border-b border-terminal-border bg-black/35"
+            >
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.snackCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.rungStarsCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.costUnlockCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.oddsCol")}</th>
+              <th class="px-3 py-2">{t("yakkamon.dex.ref.typesCol")}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/[0.06]">
+            {
+              catalog.snacks.map((sn) => (
+                <tr class="hover:bg-white/[0.03]">
+                  <td class="px-3 py-2">
+                    <div class="flex items-center gap-2">
+                      <img
+                        src={sn.icon}
+                        alt={sn.name}
+                        class="w-6 h-6 object-contain pixelated shrink-0"
+                      />
+                      <span class="font-bold text-white">{sn.name}</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-2 font-mono text-[11px] text-amber-300">
+                    {"★".repeat(sn.stars)}{" "}
+                    <span class="text-terminal-muted capitalize">({sn.rung})</span>
+                  </td>
+                  <td class="px-3 py-2 font-mono text-[11px] text-terminal-secondary">
+                    <div class="flex items-center gap-1.5">
+                      {sn.cost.resourceIcon && (
+                        <img
+                          src={sn.cost.resourceIcon}
+                          alt=""
+                          class="w-4 h-4 object-contain pixelated"
+                        />
+                      )}
+                      <span>
+                        {sn.cost.amount}× {localizeResourceName(sn.cost.resource, lang)}
+                      </span>
+                      <span class="text-terminal-muted">
+                        · {lvPrefix}
+                        {sn.unlockLevel}
+                      </span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-2 font-mono text-[11px] tabular-nums">
+                    <span class="text-emerald-300 font-bold">
+                      {Math.round(sn.baseCatchOdds * 100)}%
+                    </span>{" "}
+                    /<span class="text-rose-300"> {Math.round(sn.fleeOdds * 100)}%</span> /
+                    <span class="text-purple-300"> {Math.round(sn.charmOdds * 100)}%</span>
+                  </td>
+                  <td class="px-3 py-2">
+                    {sn.types === "all" ? (
+                      <span class="text-[10px] font-mono text-emerald-300">
+                        {lang === "es" ? "Todos" : "All"}
+                      </span>
+                    ) : (
+                      <div class="flex flex-wrap gap-1">
+                        {sn.types.map((tp) => (
+                          <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-white/5 border border-white/10 text-terminal-secondary">
+                            <img src={getOfficialTypeIcon(tp)} alt="" class="w-3 h-3" />
+                            <span>{localizeElementType(tp, lang)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab 3: 3 Safari Biomes -->
+    <div data-ref-panel="biomes" class="hidden p-4 sm:p-5 space-y-4">
+      <p class="text-xs font-mono text-terminal-muted">{t("yakkamon.dex.ref.biomesDesc")}</p>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {
+          catalog.biomes.map((biome) => (
+            <div class="rounded-xl border border-white/10 bg-black/40 p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                <div>
+                  <h3 class="text-sm font-black text-white">{biome.name}</h3>
+                  <span class="text-[10px] font-mono text-terminal-muted">
+                    {biome.id} · {biome.spawns.length} spawns
+                  </span>
+                </div>
+              </div>
+              <div class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar pr-1">
+                {biome.spawns.map((sw) => (
+                  <button
+                    type="button"
+                    data-open-species={sw.speciesId}
+                    class="w-full flex items-center justify-between gap-2 rounded-lg border border-white/10 hover:border-emerald-400/40 bg-black/35 px-2.5 py-1.5 text-left transition-colors cursor-pointer"
+                  >
+                    <div class="flex items-center gap-2 min-w-0">
+                      <img
+                        src={`/img/yakkamon/species/${sw.speciesId}.webp`}
+                        alt={sw.name}
+                        class="w-7 h-7 object-contain pixelated shrink-0"
+                      />
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-white truncate">{sw.name}</div>
+                        <div class="text-[10px] font-mono text-terminal-muted">
+                          {localizeSafariSection(sw.section, lang)}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-right font-mono text-[10px] shrink-0">
+                      <div class="flex items-center justify-end gap-1 text-terminal-secondary">
+                        {sw.timeOfDay === "day" && (
+                          <img src="/img/yakkamon/icons/day.png" alt="day" class="w-3 h-3" />
+                        )}
+                        {sw.timeOfDay === "night" && (
+                          <img src="/img/yakkamon/icons/night.png" alt="night" class="w-3 h-3" />
+                        )}
+                        <span>w={sw.share}</span>
+                      </div>
+                      {sw.schedule && (
+                        <div class="text-amber-300">
+                          {sw.schedule.phase}/{sw.schedule.every}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- Tab 4: 5 Main Dojo Teams -->
+    <div data-ref-panel="dojos" class="hidden p-4 sm:p-5 space-y-4">
+      <p class="text-xs font-mono text-terminal-muted">{t("yakkamon.dex.ref.dojosDesc")}</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {
+          catalog.gyms.map((gym) => (
+            <div class="rounded-xl border border-white/10 bg-black/40 p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                <div class="flex items-center gap-2">
+                  <img src={gym.themeIcon} alt={gym.theme} class="w-5 h-5" />
+                  <h3 class="text-sm font-black text-white">{gym.name}</h3>
+                </div>
+                <span class="text-[10px] font-mono uppercase text-terminal-muted">
+                  {localizeElementType(gym.theme, lang)}
+                </span>
+              </div>
+
+              <div class="space-y-2 text-xs">
+                <div class="text-[10px] font-mono uppercase text-terminal-muted">
+                  {t("yakkamon.dex.ref.gateTeam")}
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  {gym.gate.team.map((m) => (
+                    <button
+                      type="button"
+                      data-open-species={m.speciesId}
+                      class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 hover:border-emerald-400/40 bg-black/45 px-2 py-1 text-[11px] font-mono text-white cursor-pointer"
+                    >
+                      <img
+                        src={`/img/yakkamon/species/${m.speciesId}.webp`}
+                        alt={m.name}
+                        class="w-5 h-5 object-contain pixelated"
+                      />
+                      <span>{m.nickname ?? m.name}</span>
+                      <span class="text-emerald-300">
+                        {lvPrefix}
+                        {m.level}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {["rookie", "veteran"].map((lg) => {
+                  const variants = gym.leagues[lg] ?? []
+                  if (variants.length === 0) return null
+                  return (
+                    <div class="pt-1 space-y-1">
+                      <div class="text-[10px] font-mono uppercase text-amber-300/90">
+                        {lg === "rookie"
+                          ? t("yakkamon.dex.ref.rookieLeague")
+                          : t("yakkamon.dex.ref.veteranLeague")}
+                      </div>
+                      <div class="space-y-1.5">
+                        {variants.map((variant, vIdx) => (
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-[9px] font-mono text-terminal-muted">
+                              #{vIdx + 1}:
+                            </span>
+                            {variant.fights.flatMap((fight) =>
+                              fight.team.map((m) => (
+                                <button
+                                  type="button"
+                                  data-open-species={m.speciesId}
+                                  class="inline-flex items-center gap-1 rounded-lg border border-white/10 hover:border-amber-400/40 bg-black/45 px-2 py-0.5 text-[10px] font-mono text-terminal-secondary hover:text-white cursor-pointer"
+                                >
+                                  <img
+                                    src={`/img/yakkamon/species/${m.speciesId}.webp`}
+                                    alt={m.name}
+                                    class="w-4 h-4 object-contain pixelated"
+                                  />
+                                  <span>{m.nickname ?? m.name}</span>
+                                  <span class="text-amber-300">
+                                    {lvPrefix}
+                                    {m.level}
+                                  </span>
+                                </button>
+                              )),
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Complete Species Dossier Modal -->
+<div
+  id="yakkadex-modal"
+  role="dialog"
+  aria-modal="true"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
+>
+  <div
+    class="relative w-full max-w-4xl max-h-[92vh] rounded-2xl border border-white/15 bg-terminal-bg shadow-2xl flex flex-col overflow-hidden"
+  >
+    <div
+      class="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-emerald-500/15 via-cyan-500/5 to-transparent"
+    >
+    </div>
+
+    <!-- Modal Header -->
+    <header
+      class="relative z-10 px-4 py-3.5 sm:px-6 border-b border-white/10 bg-[#18181b]/90 flex items-center justify-between gap-3 shrink-0"
+    >
+      <div class="flex items-center gap-3 min-w-0">
+        <div
+          class="w-12 h-12 rounded-xl bg-black/60 border border-white/15 flex items-center justify-center shrink-0"
+        >
+          <img
+            id="dex-modal-sprite"
+            src="/img/yakkamon/species/pudge.webp"
+            alt=""
+            width="64"
+            height="64"
+            class="w-10 h-10 object-contain pixelated"
+          />
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="dex-modal-dex" class="text-xs font-mono font-bold text-emerald-300">#001</span
+            >
+            <h2 id="dex-modal-title" class="text-base sm:text-lg font-black text-white truncate">
+              Pudge
+            </h2>
+            <span id="dex-modal-internal" class="text-[11px] font-mono text-terminal-muted">
+              waddla
+            </span>
+          </div>
+          <div id="dex-modal-badges" class="flex items-center gap-1.5 flex-wrap mt-1"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          id="dex-modal-prev"
+          class="rounded-lg border border-white/10 hover:border-white/25 bg-black/40 px-2.5 py-1.5 text-xs font-mono text-terminal-secondary hover:text-white cursor-pointer"
+          title={t("yakkamon.dex.modal.prev")}
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          id="dex-modal-next"
+          class="rounded-lg border border-white/10 hover:border-white/25 bg-black/40 px-2.5 py-1.5 text-xs font-mono text-terminal-secondary hover:text-white cursor-pointer"
+          title={t("yakkamon.dex.modal.next")}
+        >
+          →
+        </button>
+        <button
+          type="button"
+          id="dex-modal-close"
+          class="rounded-lg border border-white/15 hover:border-rose-400/50 bg-black/50 px-3 py-1.5 text-xs font-mono font-bold text-white cursor-pointer"
+        >
+          {t("yakkamon.dex.modal.close")} ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Dossier Content -->
+    <div
+      id="dex-modal-body"
+      class="relative z-10 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5"
+    >
+    </div>
+  </div>
+</div>
+
+<!-- Embedded Data Payload (100% localized SSR JSON) -->
+<script
+  type="application/json"
+  id="yakkadex-payload"
+  set:html={JSON.stringify({ catalog, i18n: clientI18n })}
+/>
+
+<script>
+  import {
+    DEX_RARITY_BADGES,
+    formatCycleDuration,
+    localizeArchetype,
+    localizeDexRarity,
+    localizeFarmJob,
+    localizeFeedName,
+    localizeResourceName,
+    localizeSafariSection,
+    localizeUnlockChannel,
+    type YakkaSpeciesCatalogData,
+    type YakkaSpeciesEntry,
+    type YakkaSpeciesSkillRef,
+  } from "../../lib/yakkamon/dex"
+  import { createElementPill, createMatchupDiagramSection } from "../../lib/yakkamon/elements"
+  import {
+    calcActionsPerSec,
+    getTypeMatchups,
+    projectSpeciesTheoreticalStats,
+  } from "../../lib/yakkamon/mechanics"
+  import { renderDexSkillCard, type SkillSectionI18n } from "../../lib/yakkamon/skillsUi"
+  import type { YakkaSkillCatalogEntry } from "../../lib/yakkamon/skillsUi"
+  import { localizeElementType, type YakkaLang } from "../../lib/yakkamon/terms"
+
+  interface DexPayload {
+    catalog: YakkaSpeciesCatalogData
+    i18n: Record<string, string> & { lang: YakkaLang }
+  }
+
+  function initYakkadex() {
+    const payloadEl = document.getElementById("yakkadex-payload")
+    if (!payloadEl?.textContent) return
+    const tableEl = document.getElementById("yakkadex-table")
+    if (!tableEl || tableEl.dataset.initialized === "1") return
+    tableEl.dataset.initialized = "1"
+    const { catalog, i18n } = JSON.parse(payloadEl.textContent) as DexPayload
+    const lvPrefix = i18n.lang === "es" ? "Nv." : "Lv."
+    const speciesList = catalog.species
+    const speciesById = new Map(speciesList.map((s) => [s.id, s]))
+    const snackById = new Map(catalog.snacks.map((s) => [s.id, s]))
+    const biomeById = new Map(catalog.biomes.map((b) => [b.id, b]))
+
+    const locTerm = (key: string): string => {
+      const esMap: Record<string, string> = {
+        species: "especie",
+        type: "tipo",
+        generic: "genéricas",
+        combat: "combate",
+        battle: "combate",
+        work: "granja",
+        day: "día",
+        night: "noche",
+        gate: "Puerta",
+        rookie: "Rookie",
+        veteran: "Veteran",
+        land: "Isla",
+        safari: "Safari",
+        tower: "Torre",
+      }
+      const enMap: Record<string, string> = {
+        species: "species",
+        type: "type",
+        generic: "generic",
+        combat: "combat",
+        battle: "battle",
+        work: "work",
+        day: "day",
+        night: "night",
+        gate: "Gate",
+        rookie: "Rookie",
+        veteran: "Veteran",
+        land: "Land",
+        safari: "Safari",
+        tower: "Tower",
+      }
+      const tbl = i18n.lang === "es" ? esMap : enMap
+      return tbl[key] ?? key
+    }
+
+    const tbody = document.getElementById("yakkadex-tbody")
+    const emptyEl = document.getElementById("yakkadex-empty")
+    const showingBadge = document.getElementById("dex-showing-badge")
+    const searchInput = document.getElementById("dex-search") as HTMLInputElement | null
+    const raritySel = document.getElementById("dex-filter-rarity") as HTMLSelectElement | null
+    const channelSel = document.getElementById("dex-filter-channel") as HTMLSelectElement | null
+    const patternSel = document.getElementById("dex-filter-pattern") as HTMLSelectElement | null
+    const jobSel = document.getElementById("dex-filter-job") as HTMLSelectElement | null
+    const resetBtn = document.getElementById("dex-reset-btn")
+    const typePills = Array.from(document.querySelectorAll<HTMLElement>("[data-type-filter]"))
+
+    const modeBaseBtn = document.getElementById("dex-mode-base")
+    const modeSimBtn = document.getElementById("dex-mode-sim")
+    const simControls = document.getElementById("dex-sim-controls")
+    const simCombatLv = document.getElementById("dex-sim-combat-lv") as HTMLInputElement | null
+    const simFarmLv = document.getElementById("dex-sim-farm-lv") as HTMLInputElement | null
+    const simTierSel = document.getElementById("dex-sim-tier") as HTMLSelectElement | null
+    const simBuildSel = document.getElementById("dex-sim-build") as HTMLSelectElement | null
+
+    const modalEl = document.getElementById("yakkadex-modal")
+    const modalSprite = document.getElementById("dex-modal-sprite") as HTMLImageElement | null
+    const modalDex = document.getElementById("dex-modal-dex")
+    const modalTitle = document.getElementById("dex-modal-title")
+    const modalInternal = document.getElementById("dex-modal-internal")
+    const modalBadges = document.getElementById("dex-modal-badges")
+    const modalBody = document.getElementById("dex-modal-body")
+    const modalPrev = document.getElementById("dex-modal-prev")
+    const modalNext = document.getElementById("dex-modal-next")
+    const modalClose = document.getElementById("dex-modal-close")
+
+    const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>("[data-species-row]"))
+    let activeType = "all"
+    let simActive = false
+    let sortKey = "dexNumber"
+    let sortDir = 1
+    let currentModalId: string | null = null
+
+    const getArchForSpecies = (sp: YakkaSpeciesEntry, buildChoice: string): string => {
+      if (buildChoice !== "primary") return buildChoice
+      const sorted = [...sp.archetypes].sort((a, b) => b.weight - a.weight)
+      return sorted[0]?.id ?? "balanced"
+    }
+
+    const computeShownStats = (sp: YakkaSpeciesEntry) => {
+      if (!simActive) {
+        return {
+          hp: sp.baseStats.hp,
+          atk: sp.baseStats.atk,
+          def: sp.baseStats.def,
+          spd: sp.baseStats.spd,
+          total: sp.baseStats.total,
+          rate: calcActionsPerSec(sp.baseStats.spd),
+          sta: null as number | null,
+          chunks: null as number | null,
+        }
+      }
+      const cLv = Number(simCombatLv?.value || 60)
+      const fLv = Number(simFarmLv?.value || 10)
+      const tKey = simTierSel?.value || "B"
+      const bChoice = simBuildSel?.value || "primary"
+      const archId = getArchForSpecies(sp, bChoice)
+      const proj = projectSpeciesTheoreticalStats({
+        speciesId: sp.id,
+        archetypeId: archId,
+        tierKey: tKey,
+        combatLevel: cLv,
+        farmLevel: fLv,
+        baseOverride: { ...sp.baseStats, rarity: sp.rarity },
+      })
+      if (!proj) {
+        return {
+          hp: sp.baseStats.hp,
+          atk: sp.baseStats.atk,
+          def: sp.baseStats.def,
+          spd: sp.baseStats.spd,
+          total: sp.baseStats.total,
+          rate: calcActionsPerSec(sp.baseStats.spd),
+          sta: null,
+          chunks: null,
+        }
+      }
+      return {
+        hp: proj.hp,
+        atk: proj.atk,
+        def: proj.def,
+        spd: proj.spd,
+        total: proj.hp + proj.atk + proj.def + proj.spd,
+        rate: proj.atkPerSec,
+        sta: proj.farmStamina,
+        chunks: proj.farmChunks,
+      }
+    }
+
+    const updateTable = () => {
+      const q = (searchInput?.value || "").trim().toLowerCase()
+      const rarityVal = raritySel?.value || "all"
+      const channelVal = channelSel?.value || "all"
+      const patternVal = patternSel?.value || "all"
+      const jobVal = jobSel?.value || "all"
+
+      const rowStats = new Map<string, ReturnType<typeof computeShownStats>>()
+      for (const sp of speciesList) {
+        rowStats.set(sp.id, computeShownStats(sp))
+      }
+
+      const visibleRows: HTMLTableRowElement[] = []
+      for (const row of rows) {
+        const spId = row.dataset.speciesRow || ""
+        const sp = speciesById.get(spId)
+        if (!sp) continue
+
+        const jobs = (row.dataset.jobs || "").split(",").filter(Boolean)
+        const match =
+          (!q || (row.dataset.search || "").includes(q)) &&
+          (activeType === "all" || row.dataset.type === activeType) &&
+          (rarityVal === "all" || row.dataset.rarity === rarityVal) &&
+          (channelVal === "all" || row.dataset.channel === channelVal) &&
+          (patternVal === "all" || row.dataset.pattern === patternVal) &&
+          (jobVal === "all" || jobs.includes(jobVal))
+
+        row.classList.toggle("hidden", !match)
+        if (match) visibleRows.push(row)
+
+        const st = rowStats.get(spId)!
+        const hpEl = row.querySelector("[data-stat-hp]")
+        const staEl = row.querySelector("[data-stat-sta]")
+        const atkEl = row.querySelector("[data-stat-atk]")
+        const defEl = row.querySelector("[data-stat-def]")
+        const spdEl = row.querySelector("[data-stat-spd]")
+        const rateEl = row.querySelector("[data-stat-rate]")
+        const totEl = row.querySelector("[data-stat-total]")
+
+        if (hpEl) hpEl.textContent = String(st.hp)
+        if (staEl) {
+          if (simActive && st.sta !== null) {
+            staEl.textContent = i18n.staminaShort
+              .replace("{sta}", String(st.sta))
+              .replace("{chunks}", String(st.chunks ?? 0))
+            staEl.classList.remove("hidden")
+          } else {
+            staEl.classList.add("hidden")
+          }
+        }
+        if (atkEl) atkEl.textContent = String(st.atk)
+        if (defEl) defEl.textContent = String(st.def)
+        if (spdEl) spdEl.textContent = String(st.spd)
+        if (rateEl) {
+          rateEl.textContent = i18n.atkPerSec.replace("{rate}", st.rate.toFixed(2))
+        }
+        if (totEl) totEl.textContent = String(st.total)
+      }
+
+      visibleRows.sort((a, b) => {
+        const idA = a.dataset.speciesRow || ""
+        const idB = b.dataset.speciesRow || ""
+        const stA = rowStats.get(idA)
+        const stB = rowStats.get(idB)
+        let va: number | string = Number(a.dataset.dex || 0)
+        let vb: number | string = Number(b.dataset.dex || 0)
+        if (sortKey === "name") {
+          va = a.dataset.name || ""
+          vb = b.dataset.name || ""
+        } else if (sortKey === "hp" && stA && stB) {
+          va = stA.hp
+          vb = stB.hp
+        } else if (sortKey === "atk" && stA && stB) {
+          va = stA.atk
+          vb = stB.atk
+        } else if (sortKey === "def" && stA && stB) {
+          va = stA.def
+          vb = stB.def
+        } else if (sortKey === "spd" && stA && stB) {
+          va = stA.spd
+          vb = stB.spd
+        } else if (sortKey === "total" && stA && stB) {
+          va = stA.total
+          vb = stB.total
+        }
+        if (va < vb) return -1 * sortDir
+        if (va > vb) return 1 * sortDir
+        return 0
+      })
+
+      visibleRows.forEach((r, idx) => {
+        const orderCell = r.querySelector("[data-row-index]")
+        if (orderCell) orderCell.textContent = String(idx + 1)
+        tbody?.appendChild(r)
+      })
+      rows.filter((r) => r.classList.contains("hidden")).forEach((r) => tbody?.appendChild(r))
+
+      if (emptyEl) emptyEl.classList.toggle("hidden", visibleRows.length > 0)
+      if (showingBadge) {
+        showingBadge.textContent = i18n.showing
+          .replace("{visible}", String(visibleRows.length))
+          .replace("{total}", String(speciesList.length))
+      }
+    }
+
+    const mk = <K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string,
+    ): HTMLElementTagNameMap[K] => {
+      const node = document.createElement(tag)
+      if (className) node.className = className
+      if (text !== undefined) node.textContent = text
+      return node
+    }
+
+    const mkImg = (src: string, className: string, alt = ""): HTMLImageElement => {
+      const img = document.createElement("img")
+      img.src = src
+      img.alt = alt
+      img.className = className
+      return img
+    }
+
+    const buildCard = (titleText: string, iconSrc?: string) => {
+      const card = mk("div", "rounded-xl border border-white/10 bg-black/45 p-3.5 sm:p-4 space-y-3")
+      const hd = mk("div", "flex items-center gap-2 border-b border-white/10 pb-2")
+      if (iconSrc) hd.appendChild(mkImg(iconSrc, "w-4 h-4 object-contain shrink-0"))
+      hd.appendChild(
+        mk("h3", "text-xs font-mono font-bold uppercase tracking-wider text-white", titleText),
+      )
+      card.appendChild(hd)
+      return card
+    }
+
+    const toSkillCatalogEntry = (sk: YakkaSpeciesSkillRef): YakkaSkillCatalogEntry => ({
+      id: sk.id,
+      dexId: sk.dexId ?? "#000",
+      name: sk.name,
+      description: sk.description ?? "",
+      nameEn: sk.nameEn,
+      descriptionEn: sk.descriptionEn,
+      condition: sk.condition,
+      conditionEn: sk.conditionEn,
+      usage: sk.usage,
+      type: sk.type,
+      rarity: sk.rarity,
+      pool: "species",
+      classes: sk.classes ?? [],
+      power: sk.power ?? undefined,
+      levelBand: sk.levelBand ?? undefined,
+      pending: sk.pending,
+    })
+
+    const renderDossierModal = (sp: YakkaSpeciesEntry) => {
+      currentModalId = sp.id
+      if (modalSprite) {
+        modalSprite.src = sp.img
+        modalSprite.alt = sp.name
+      }
+      if (modalDex) modalDex.textContent = sp.dexId
+      if (modalTitle) modalTitle.textContent = sp.name
+      if (modalInternal) modalInternal.textContent = sp.internalId
+
+      if (modalBadges) {
+        modalBadges.replaceChildren()
+        modalBadges.appendChild(createElementPill(sp.type, { size: "xs", lang: i18n.lang }))
+
+        const rarBadge = mk(
+          "span",
+          `inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-bold ${DEX_RARITY_BADGES[sp.rarity] ?? DEX_RARITY_BADGES.common}`,
+          localizeDexRarity(sp.rarity, i18n.lang),
+        )
+        modalBadges.appendChild(rarBadge)
+
+        const patBadge = mk(
+          "span",
+          "inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-mono text-terminal-secondary",
+        )
+        patBadge.appendChild(mkImg(sp.activityIcon, "w-3 h-3 object-contain"))
+        patBadge.appendChild(
+          mk("span", "", sp.activityPattern === "nocturnal" ? i18n.nocturnal : i18n.diurnal),
+        )
+        modalBadges.appendChild(patBadge)
+
+        if (sp.earlyAccess) {
+          const ea = mk(
+            "span",
+            "inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-200",
+          )
+          ea.appendChild(
+            mkImg("/img/yakkamon/icons/early_access_badge.png", "w-3 h-3 object-contain"),
+          )
+          ea.appendChild(mk("span", "", i18n.earlyAccess))
+          modalBadges.appendChild(ea)
+        }
+
+        if (sp.genesis) {
+          modalBadges.appendChild(
+            mk(
+              "span",
+              "inline-flex items-center rounded-md border border-purple-400/45 bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-mono font-bold text-purple-200",
+              "GENESIS NFT",
+            ),
+          )
+        }
+      }
+
+      if (!modalBody) return
+      modalBody.replaceChildren()
+
+      // Section 1: Base Stats + Interactive Species Simulator + Archetypes & Basic Attack
+      const topGrid = mk("div", "grid grid-cols-1 lg:grid-cols-2 gap-4")
+
+      // 1A: Base + Live Simulator Card
+      const statsCard = buildCard(i18n.baseStatsTitle, "/img/yakkamon/icons/crossed_swords.png")
+      const baseRow = mk("div", "grid grid-cols-5 gap-1.5 text-center")
+      for (const [label, val, colorCls] of [
+        ["HP", sp.baseStats.hp, "text-emerald-300"],
+        ["ATK", sp.baseStats.atk, "text-rose-300"],
+        ["DEF", sp.baseStats.def, "text-sky-300"],
+        ["SPD", sp.baseStats.spd, "text-amber-300"],
+        ["TOTAL", sp.baseStats.total, "text-white"],
+      ] as const) {
+        const cell = mk("div", "rounded-lg border border-white/10 bg-black/50 py-2 px-1")
+        cell.appendChild(mk("div", "text-[9px] font-mono uppercase text-terminal-muted", label))
+        cell.appendChild(
+          mk("div", `text-sm font-black font-mono tabular-nums ${colorCls}`, String(val)),
+        )
+        baseRow.appendChild(cell)
+      }
+      statsCard.appendChild(baseRow)
+
+      // Per-modal interactive calculator synced cleanly
+      const simBox = mk(
+        "div",
+        "rounded-lg border border-emerald-500/25 bg-emerald-950/15 p-3 space-y-2.5",
+      )
+      simBox.appendChild(
+        mk("div", "text-[10px] font-mono font-bold uppercase text-emerald-300", i18n.simStatsTitle),
+      )
+
+      const ctrls = mk("div", "grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono")
+      const mkNumCtrl = (lbl: string, initVal: number, min: number, max: number) => {
+        const w = mk("label", "flex flex-col gap-1 text-terminal-muted")
+        w.appendChild(mk("span", "", lbl))
+        const inp = mk(
+          "input",
+          "rounded bg-terminal-bg border border-white/15 px-2 py-1 text-xs text-white font-mono",
+        )
+        inp.type = "number"
+        inp.min = String(min)
+        inp.max = String(max)
+        inp.value = String(initVal)
+        w.appendChild(inp)
+        return { w, inp }
+      }
+      const mkSelCtrl = (
+        lbl: string,
+        opts: Array<{ value: string; label: string; selected?: boolean }>,
+      ) => {
+        const w = mk("label", "flex flex-col gap-1 text-terminal-muted")
+        w.appendChild(mk("span", "", lbl))
+        const sel = mk(
+          "select",
+          "rounded bg-terminal-bg border border-white/15 px-1.5 py-1 text-xs text-white font-mono",
+        )
+        for (const o of opts) {
+          const opt = mk("option", "", o.label)
+          opt.value = o.value
+          if (o.selected) opt.selected = true
+          sel.appendChild(opt)
+        }
+        w.appendChild(sel)
+        return { w, sel }
+      }
+
+      const initCombatLv = Number(simCombatLv?.value || 60)
+      const initFarmLv = Number(simFarmLv?.value || 10)
+      const initTier = simTierSel?.value || "B"
+      const defaultArch = getArchForSpecies(sp, simBuildSel?.value || "primary")
+
+      const cCtrl = mkNumCtrl(i18n.combatLvLabel, initCombatLv, 1, 60)
+      const fCtrl = mkNumCtrl(i18n.farmLvLabel, initFarmLv, 1, 10)
+      const tCtrl = mkSelCtrl(
+        i18n.tierLabel,
+        ["S", "A", "B", "C", "D", "E", "F"].map((tk) => ({
+          value: tk,
+          label: tk,
+          selected: tk === initTier,
+        })),
+      )
+      const bCtrl = mkSelCtrl(
+        i18n.buildLabel,
+        ["balanced", "bruiser", "tank", "swift", "glassCannon", "support"].map((aId) => ({
+          value: aId,
+          label: localizeArchetype(aId, i18n.lang),
+          selected: aId === defaultArch,
+        })),
+      )
+      ctrls.append(cCtrl.w, fCtrl.w, tCtrl.w, bCtrl.w)
+      simBox.appendChild(ctrls)
+
+      const simReadout = mk("div", "grid grid-cols-5 gap-1.5 text-center")
+      const simNote = mk(
+        "div",
+        "text-[10px] font-mono text-terminal-secondary flex flex-wrap justify-between gap-2",
+      )
+      simBox.append(simReadout, simNote)
+
+      const refreshSimBox = () => {
+        const proj = projectSpeciesTheoreticalStats({
+          speciesId: sp.id,
+          archetypeId: bCtrl.sel.value,
+          tierKey: tCtrl.sel.value,
+          combatLevel: Number(cCtrl.inp.value || 60),
+          farmLevel: Number(fCtrl.inp.value || 10),
+          baseOverride: { ...sp.baseStats, rarity: sp.rarity },
+        })
+        simReadout.replaceChildren()
+        if (!proj) return
+        for (const [lbl, val, cls] of [
+          ["HP", proj.hp, "text-emerald-300"],
+          ["ATK", proj.atk, "text-rose-300"],
+          ["DEF", proj.def, "text-sky-300"],
+          ["SPD", proj.spd, "text-amber-300"],
+          ["STA", proj.farmStamina, "text-cyan-300"],
+        ] as const) {
+          const box = mk("div", "rounded bg-black/50 border border-white/10 py-1.5 px-1")
+          box.appendChild(mk("div", "text-[9px] font-mono text-terminal-muted", lbl))
+          box.appendChild(mk("div", `text-xs font-black font-mono ${cls}`, String(val)))
+          simReadout.appendChild(box)
+        }
+        simNote.textContent = `${i18n.atkPerSec.replace("{rate}", proj.atkPerSec.toFixed(2))} · STA [${proj.farmStaminaRange[0]}–${proj.farmStaminaRange[1]}] (${proj.farmChunks}c) · ${i18n.milestoneBonus.replace("{pct}", String(proj.milestoneBonusPct))}`
+      }
+      ;[cCtrl.inp, fCtrl.inp].forEach((el) => el.addEventListener("input", refreshSimBox))
+      ;[tCtrl.sel, bCtrl.sel].forEach((el) => el.addEventListener("change", refreshSimBox))
+      refreshSimBox()
+
+      statsCard.appendChild(simBox)
+      topGrid.appendChild(statsCard)
+
+      // 1B: Archetype Weights + Basic Attack + Role Split
+      const archCard = buildCard(
+        i18n.archetypeWeightsTitle,
+        "/img/yakkamon/roles/role_balanced.png",
+      )
+      const archList = mk("div", "space-y-2")
+      for (const arch of sp.archetypes) {
+        const row = mk("div", "flex items-center justify-between gap-2 text-xs font-mono")
+        const left = mk("div", "flex items-center gap-2")
+        left.appendChild(mkImg(arch.icon, "w-4 h-4 object-contain"))
+        left.appendChild(mk("span", "font-bold text-white", localizeArchetype(arch.id, i18n.lang)))
+        left.appendChild(
+          mk(
+            "span",
+            "text-[10px] text-terminal-muted",
+            `(${i18n.primaryStatLabel} ${arch.primaryStat.toUpperCase()})`,
+          ),
+        )
+        const right = mk("span", "font-bold text-emerald-300 tabular-nums", `${arch.pct}%`)
+        row.append(left, right)
+        archList.appendChild(row)
+      }
+      archCard.appendChild(archList)
+
+      const basicBox = mk("div", "rounded-lg border border-white/10 bg-black/40 p-2.5 space-y-1")
+      basicBox.appendChild(
+        mk("div", "text-[10px] font-mono uppercase text-terminal-muted", i18n.basicAttackTitle),
+      )
+      const shapeDesc =
+        sp.basicAttack.shape.kind === "line"
+          ? i18n.shapeLine
+              .replace("{l}", String(sp.basicAttack.shape.length ?? 5))
+              .replace("{w}", String(sp.basicAttack.shape.width ?? 2))
+          : sp.basicAttack.shape.kind === "circle"
+            ? i18n.shapeCircle.replace("{r}", String(sp.basicAttack.shape.radius ?? 2.5))
+            : i18n.shapeSingle
+      basicBox.appendChild(
+        mk(
+          "div",
+          "text-xs font-mono font-bold text-amber-200",
+          `${sp.basicAttack.name} · PWR ${sp.basicAttack.power} · ${shapeDesc} · ${localizeElementType(sp.basicAttack.element, i18n.lang)}`,
+        ),
+      )
+      archCard.appendChild(basicBox)
+
+      const splitBox = mk("div", "text-[11px] font-mono text-terminal-secondary pt-1")
+      const splitDefault =
+        i18n.lang === "es"
+          ? `50% Luchador (${lvPrefix}60) / 50% Granjero (${lvPrefix}10)`
+          : `50% Fighter (${lvPrefix}60) / 50% Farmer (${lvPrefix}10)`
+      splitBox.textContent = sp.genesis
+        ? `${i18n.roleSplitTitle}: ${sp.genesis.roleDistribution}`
+        : `${i18n.roleSplitTitle}: ${splitDefault}`
+      archCard.appendChild(splitBox)
+      topGrid.appendChild(archCard)
+      modalBody.appendChild(topGrid)
+
+      // Section 2: Matchups Diagram + Hunts + Resisted By
+      const matchupCard = buildCard(i18n.matchupsTitle, sp.typeIcon)
+      const matchupSummary = getTypeMatchups(sp.type)
+      if (matchupSummary) {
+        matchupCard.appendChild(
+          createMatchupDiagramSection(sp.type, matchupSummary, {
+            lang: i18n.lang,
+            matchupTitle: i18n.matchupTitle,
+            matchupStrong: i18n.matchupStrong,
+            matchupResists: i18n.matchupResists,
+            matchupWeak: i18n.matchupWeak,
+            matchupMultStrong: i18n.matchupMultStrong,
+            matchupMultResists: i18n.matchupMultResists,
+            matchupMultWeak: i18n.matchupMultWeak,
+          }),
+        )
+      }
+
+      const huntsAndResistRow = mk("div", "grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1")
+      const huntsBox = mk("div", "rounded-lg border border-white/10 bg-black/35 p-2.5 space-y-1.5")
+      const huntsTitle = mk(
+        "div",
+        "flex items-center gap-1.5 text-[10px] font-mono uppercase text-emerald-300 font-bold",
+      )
+      huntsTitle.appendChild(mkImg("/img/yakkamon/icons/hunting.png", "w-3.5 h-3.5 object-contain"))
+      huntsTitle.appendChild(mk("span", "", i18n.huntsTitle))
+      huntsBox.appendChild(huntsTitle)
+      const huntsList = mk("div", "flex flex-wrap gap-1")
+      sp.hunts.forEach((h) =>
+        huntsList.appendChild(createElementPill(h, { size: "xs", lang: i18n.lang })),
+      )
+      huntsBox.appendChild(huntsList)
+
+      const resByBox = mk("div", "rounded-lg border border-white/10 bg-black/35 p-2.5 space-y-1.5")
+      resByBox.appendChild(
+        mk("div", "text-[10px] font-mono uppercase text-amber-300 font-bold", i18n.resistedBy),
+      )
+      const resByList = mk("div", "flex flex-wrap gap-1")
+      sp.typeMatchups.resistedBy.forEach((r) =>
+        resByList.appendChild(createElementPill(r, { size: "xs", lang: i18n.lang })),
+      )
+      resByBox.appendChild(resByList)
+      huntsAndResistRow.append(huntsBox, resByBox)
+      matchupCard.appendChild(huntsAndResistRow)
+      modalBody.appendChild(matchupCard)
+
+      // Section 3: Skills, Aura, Signature, Exclusive Pool & Learn Schedule
+      const skillsCard = buildCard(i18n.speciesSkillsTitle, "/img/yakkamon/icons/sword.png")
+      const skillCardI18n: SkillSectionI18n = {
+        lang: i18n.lang,
+        levelPrefix: lvPrefix,
+        modalPower: i18n.powerShort,
+        modalSignatureTag: i18n.sigTag,
+        modalSkillUnlockedAt: i18n.skillUnlockedAt,
+        modalSkillActive: i18n.skillActive,
+        modalBandPrefix: i18n.bandPrefix,
+        modalPendingTag: i18n.pendingTag,
+        modalAimPrefix: i18n.aimPrefix,
+        rarityCommon: i18n.rarityCommon,
+        rarityUncommon: i18n.rarityUncommon,
+        rarityRare: i18n.rarityRare,
+        rarityLegendary: i18n.rarityLegendary,
+        rarityGuaranteed: i18n.rarityGuaranteed,
+      }
+
+      if (sp.legendaryAura) {
+        const auraBox = mk(
+          "div",
+          "rounded-xl border border-purple-400/40 bg-purple-950/25 p-3 space-y-1",
+        )
+        auraBox.appendChild(
+          mk(
+            "div",
+            "text-[11px] font-mono font-bold text-purple-200",
+            `${i18n.auraTitle}: ${sp.legendaryAura.name}`,
+          ),
+        )
+        auraBox.appendChild(mk("p", "text-xs text-purple-100/90", sp.legendaryAura.description))
+        skillsCard.appendChild(auraBox)
+      }
+
+      if (sp.signatureSkills.length > 0) {
+        skillsCard.appendChild(
+          mk(
+            "div",
+            "text-[10px] font-mono uppercase text-amber-300 font-bold",
+            i18n.signatureTitle,
+          ),
+        )
+        const sigGrid = mk("div", "grid grid-cols-1 sm:grid-cols-2 gap-2")
+        sp.signatureSkills.forEach((sk) =>
+          sigGrid.appendChild(renderDexSkillCard(toSkillCatalogEntry(sk), skillCardI18n, true)),
+        )
+        skillsCard.appendChild(sigGrid)
+      }
+
+      if (sp.speciesSkills.length > 0) {
+        skillsCard.appendChild(
+          mk(
+            "div",
+            "text-[10px] font-mono uppercase text-terminal-muted font-bold pt-1",
+            `${i18n.speciesSkillsTitle} (${sp.speciesSkills.length})`,
+          ),
+        )
+        const poolGrid = mk("div", "grid grid-cols-1 sm:grid-cols-2 gap-2")
+        sp.speciesSkills.forEach((sk) => {
+          const isSig = sp.signatureSkills.some((s) => s.id === sk.id)
+          poolGrid.appendChild(renderDexSkillCard(toSkillCatalogEntry(sk), skillCardI18n, isSig))
+        })
+        skillsCard.appendChild(poolGrid)
+      }
+
+      // Starting slots + Learn schedule + Eligibility counts
+      const schedGrid = mk("div", "grid grid-cols-1 md:grid-cols-2 gap-3 pt-1")
+      const schedBox = mk("div", "rounded-lg border border-white/10 bg-black/35 p-3 space-y-2")
+      schedBox.appendChild(
+        mk(
+          "div",
+          "text-[10px] font-mono uppercase text-cyan-300 font-bold",
+          i18n.learnScheduleTitle,
+        ),
+      )
+      sp.learnSchedule.shown.forEach((step) => {
+        const poolsStr = Object.entries(step.pick.pools)
+          .map(([k, v]) => `${locTerm(k)} ${v}%`)
+          .join(" / ")
+        const usageStr = step.pick.usage ? ` [${locTerm(step.pick.usage)}]` : ""
+        schedBox.appendChild(
+          mk(
+            "div",
+            "text-[11px] font-mono text-terminal-secondary",
+            `${lvPrefix}${step.level}: ${poolsStr}${usageStr}`,
+          ),
+        )
+      })
+      if (sp.learnSchedule.usesDefaultSchedule) {
+        schedBox.appendChild(
+          mk("div", "text-[10px] font-mono text-terminal-muted", i18n.defaultScheduleNote),
+        )
+      }
+
+      const poolBox = mk("div", "rounded-lg border border-white/10 bg-black/35 p-3 space-y-2")
+      poolBox.appendChild(
+        mk(
+          "div",
+          "text-[10px] font-mono uppercase text-terminal-muted font-bold",
+          i18n.poolEligibilityTitle,
+        ),
+      )
+      poolBox.appendChild(
+        mk(
+          "div",
+          "text-[11px] font-mono text-terminal-secondary",
+          i18n.lang === "es"
+            ? `Especie: ${sp.poolSummary.speciesCount} (Combate ${sp.poolSummary.battleSpeciesCount} / Granja ${sp.poolSummary.workSpeciesCount}) · Tipo: ${sp.poolSummary.typeCount} · Genéricas: ${sp.poolSummary.genericCount}`
+            : `Species: ${sp.poolSummary.speciesCount} (Battle ${sp.poolSummary.battleSpeciesCount} / Work ${sp.poolSummary.workSpeciesCount}) · Type: ${sp.poolSummary.typeCount} · Generic: ${sp.poolSummary.genericCount}`,
+        ),
+      )
+      poolBox.appendChild(
+        mk(
+          "div",
+          "text-[10px] font-mono uppercase text-terminal-muted font-bold pt-1",
+          i18n.startingSlotsTitle,
+        ),
+      )
+      Object.entries(sp.learnSchedule.starting).forEach(([slotName, slotCfg]) => {
+        const pDesc = Object.entries(slotCfg.pools || {})
+          .map(([k, v]) => `${locTerm(k)} ${v}%`)
+          .join(" / ")
+        poolBox.appendChild(
+          mk("div", "text-[10px] font-mono text-terminal-muted", `${locTerm(slotName)}: ${pDesc}`),
+        )
+      })
+      schedGrid.append(schedBox, poolBox)
+      skillsCard.appendChild(schedGrid)
+      modalBody.appendChild(skillsCard)
+
+      // Section 4: Diet + Compatible Snacks & Section 5: Farm Profile
+      const dietFarmGrid = mk("div", "grid grid-cols-1 lg:grid-cols-2 gap-4")
+
+      const dietCard = buildCard(i18n.dietTitle, sp.diet.feedIcon)
+      const feedRow = mk("div", "grid grid-cols-2 gap-2 text-xs")
+      const fgBox = mk(
+        "div",
+        "rounded-lg border border-white/10 bg-black/40 p-2.5 flex items-center gap-2",
+      )
+      fgBox.appendChild(mkImg(sp.diet.feedIcon, "w-6 h-6 object-contain pixelated shrink-0"))
+      const fgText = mk("div")
+      fgText.appendChild(
+        mk("div", "text-[9px] font-mono uppercase text-terminal-muted", i18n.feedGroupLabel),
+      )
+      fgText.appendChild(
+        mk("div", "font-bold text-white", localizeFeedName(sp.diet.feedGroup, i18n.lang)),
+      )
+      fgBox.appendChild(fgText)
+
+      const pfBox = mk(
+        "div",
+        "rounded-lg border border-white/10 bg-black/40 p-2.5 flex items-center gap-2",
+      )
+      pfBox.appendChild(mkImg(sp.diet.primaryFeedIcon, "w-6 h-6 object-contain pixelated shrink-0"))
+      const pfText = mk("div")
+      pfText.appendChild(
+        mk("div", "text-[9px] font-mono uppercase text-terminal-muted", i18n.primaryFeedLabel),
+      )
+      pfText.appendChild(
+        mk("div", "font-bold text-amber-200", localizeFeedName(sp.diet.primaryFeed, i18n.lang)),
+      )
+      pfBox.appendChild(pfText)
+      feedRow.append(fgBox, pfBox)
+      dietCard.appendChild(feedRow)
+
+      if (sp.diet.favoriteSnackIcon && sp.diet.favoriteSnackName) {
+        const favCard = mk(
+          "div",
+          "rounded-lg border border-amber-400/35 bg-amber-950/20 p-2.5 flex items-center gap-2.5",
+        )
+        favCard.appendChild(
+          mkImg(sp.diet.favoriteSnackIcon, "w-7 h-7 object-contain pixelated shrink-0"),
+        )
+        const favInfo = mk("div")
+        favInfo.appendChild(
+          mk("div", "text-[9px] font-mono uppercase text-amber-300", i18n.favoriteSnackLabel),
+        )
+        favInfo.appendChild(mk("div", "text-xs font-bold text-white", sp.diet.favoriteSnackName))
+        favCard.appendChild(favInfo)
+        dietCard.appendChild(favCard)
+      }
+
+      dietCard.appendChild(
+        mk(
+          "div",
+          "text-[10px] font-mono uppercase text-terminal-muted",
+          i18n.compatibleSnacksLabel,
+        ),
+      )
+      const snackGrid = mk("div", "flex flex-wrap gap-1.5")
+      sp.diet.compatibleSnacks.forEach((snId) => {
+        const sn = snackById.get(snId)
+        if (!sn) return
+        const chip = mk(
+          "span",
+          "inline-flex items-center gap-1 rounded-md border border-white/10 bg-black/40 px-2 py-1 text-[10px] font-mono text-terminal-secondary",
+        )
+        chip.appendChild(mkImg(sn.icon, "w-3.5 h-3.5 object-contain pixelated"))
+        chip.appendChild(mk("span", "", `${sn.name} (${Math.round(sn.baseCatchOdds * 100)}%)`))
+        snackGrid.appendChild(chip)
+      })
+      dietCard.appendChild(snackGrid)
+      dietFarmGrid.appendChild(dietCard)
+
+      const farmCard = buildCard(i18n.farmTitle, "/img/yakkamon/icons/sprout_soil.webp")
+      farmCard.appendChild(
+        mk("div", "text-[10px] font-mono uppercase text-terminal-muted", i18n.jobsLabel),
+      )
+      const jobsWrap = mk("div", "flex flex-wrap gap-1.5")
+      sp.farming.typeJobs.forEach((tj) => {
+        const chip = mk(
+          "span",
+          "inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2 py-1 text-[10px] font-mono text-emerald-200",
+        )
+        if (tj.icon) chip.appendChild(mkImg(tj.icon, "w-3 h-3 object-contain"))
+        chip.appendChild(
+          mk("span", "", `${localizeFarmJob(tj.job, i18n.lang)} (${lvPrefix}${tj.unlockLevel})`),
+        )
+        jobsWrap.appendChild(chip)
+      })
+      if (sp.farming.canIrrigate) {
+        const irChip = mk(
+          "span",
+          "inline-flex items-center gap-1 rounded-md border border-sky-400/35 bg-sky-500/15 px-2 py-1 text-[10px] font-mono text-sky-200",
+        )
+        irChip.appendChild(mkImg("/img/yakkamon/icons/watering_can.png", "w-3 h-3 object-contain"))
+        irChip.appendChild(
+          mk("span", "", `${localizeFarmJob("irrigate", i18n.lang)} (${lvPrefix}1)`),
+        )
+        jobsWrap.appendChild(irChip)
+      }
+      const spdAbbr = i18n.lang === "es" ? "vel" : "spd"
+      jobsWrap.appendChild(
+        mk(
+          "span",
+          "inline-flex items-center rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-mono text-terminal-muted",
+          `${localizeFarmJob("grow", i18n.lang)} (${lvPrefix}1) · +10% ${spdAbbr} ${lvPrefix}5`,
+        ),
+      )
+      farmCard.appendChild(jobsWrap)
+
+      farmCard.appendChild(
+        mk("div", "text-[10px] font-mono uppercase text-terminal-muted pt-1", i18n.nodesLabel),
+      )
+      const nodesWrap = mk("div", "flex flex-wrap gap-1.5")
+      sp.farming.compatibleNodes.forEach((nd) => {
+        const chip = mk(
+          "span",
+          "inline-flex items-center gap-1 rounded-md border border-white/10 bg-black/40 px-2 py-1 text-[10px] font-mono text-terminal-secondary",
+        )
+        if (nd.resourceIcon)
+          chip.appendChild(mkImg(nd.resourceIcon, "w-3.5 h-3.5 object-contain pixelated"))
+        chip.appendChild(
+          mk("span", "", `${nd.name} (${formatCycleDuration(nd.regenMs, i18n.lang)})`),
+        )
+        nodesWrap.appendChild(chip)
+      })
+      farmCard.appendChild(nodesWrap)
+
+      farmCard.appendChild(
+        mk("div", "text-[10px] font-mono uppercase text-terminal-muted pt-1", i18n.cropsLabel),
+      )
+      if (sp.farming.compatibleCrops.length > 0) {
+        const cropsWrap = mk("div", "flex flex-wrap gap-1.5")
+        sp.farming.compatibleCrops.forEach((cr) => {
+          const roleTxt = cr.role === "grower" ? i18n.growerRole : i18n.partnerRole
+          const chip = mk(
+            "span",
+            "inline-flex items-center gap-1 rounded-md border border-amber-400/25 bg-amber-500/10 px-2 py-1 text-[10px] font-mono text-amber-200",
+          )
+          if (cr.icon) chip.appendChild(mkImg(cr.icon, "w-3.5 h-3.5 object-contain pixelated"))
+          chip.appendChild(
+            mk(
+              "span",
+              "",
+              `${cr.name} · ${roleTxt} (${formatCycleDuration(cr.cycleMs, i18n.lang)})`,
+            ),
+          )
+          cropsWrap.appendChild(chip)
+        })
+        farmCard.appendChild(cropsWrap)
+      } else {
+        farmCard.appendChild(mk("p", "text-[11px] font-mono text-terminal-muted", i18n.noCrops))
+      }
+
+      dietFarmGrid.appendChild(farmCard)
+      modalBody.appendChild(dietFarmGrid)
+
+      // Section 6: Safari Habitat, Exotic Contracts, Genesis & Gyms
+      const obtainCard = buildCard(i18n.obtainTitle, "/img/yakkamon/icons/gym_bell.png")
+      const channelPill = mk(
+        "div",
+        "text-xs font-mono font-bold text-white",
+        `${localizeUnlockChannel(sp.safari.unlockChannel, i18n.lang)}${sp.safari.starterRoam ? ` · ${i18n.roamTag}` : ""}${sp.safari.isMysteryBell ? ` · ${i18n.bellTag}` : ""}`,
+      )
+      obtainCard.appendChild(channelPill)
+
+      if (sp.safari.spawns.length > 0) {
+        obtainCard.appendChild(
+          mk("div", "text-[10px] font-mono uppercase text-terminal-muted", i18n.safariSpawnsLabel),
+        )
+        const spGrid = mk("div", "grid grid-cols-1 sm:grid-cols-2 gap-2")
+        sp.safari.spawns.forEach((sw) => {
+          const item = mk(
+            "div",
+            "rounded-lg border border-white/10 bg-black/40 p-2.5 text-[11px] font-mono text-terminal-secondary",
+          )
+          const timeLbl =
+            sw.timeOfDay === "day"
+              ? i18n.dayOnly
+              : sw.timeOfDay === "night"
+                ? i18n.nightOnly
+                : i18n.allDay
+          const weightLabel = i18n.lang === "es" ? "peso" : "weight"
+          const schLbl = sw.schedule ? ` · ${locTerm(sw.schedule.phase)}/${sw.schedule.every}` : ""
+          item.textContent = `${sw.zoneName} (${localizeSafariSection(sw.section, i18n.lang)}) · ${timeLbl} · ${weightLabel}=${sw.share}${schLbl}`
+          spGrid.appendChild(item)
+        })
+        obtainCard.appendChild(spGrid)
+      }
+
+      if (sp.safari.safariGymUnlock) {
+        obtainCard.appendChild(
+          mk(
+            "div",
+            "rounded-lg border border-cyan-400/30 bg-cyan-950/20 p-2.5 text-xs font-mono text-cyan-200",
+            `${i18n.safariGymLabel}: ${sp.safari.safariGymUnlock.gymName} (${localizeSafariSection(sp.safari.safariGymUnlock.section ?? "centre", i18n.lang)})`,
+          ),
+        )
+      }
+
+      if (sp.safari.exoticContract) {
+        const ec = sp.safari.exoticContract
+        const ecBox = mk(
+          "div",
+          "rounded-lg border border-amber-400/35 bg-amber-950/20 p-2.5 space-y-1 text-xs font-mono",
+        )
+        ecBox.appendChild(
+          mk("div", "text-[10px] uppercase text-amber-300 font-bold", i18n.exoticContractLabel),
+        )
+        ecBox.appendChild(
+          mk(
+            "div",
+            "text-white",
+            i18n.sureReq.replace("{n}", String(ec.sure.amount)).replace("{name}", ec.sure.name),
+          ),
+        )
+        ecBox.appendChild(
+          mk(
+            "div",
+            "text-terminal-secondary",
+            i18n.luckyReq
+              .replace("{pct}", String(Math.round(ec.lucky.chance * 100)))
+              .replace("{pity}", String(Math.round(ec.lucky.pityStep * 100)))
+              .replace("{n}", String(ec.lucky.amount))
+              .replace("{name}", ec.lucky.name),
+          ),
+        )
+        obtainCard.appendChild(ecBox)
+      }
+
+      if (sp.safari.earlyUnlock) {
+        const zoneName =
+          biomeById.get(sp.safari.earlyUnlock.zoneId)?.name ?? sp.safari.earlyUnlock.zoneId
+        const expLabel = i18n.lang === "es" ? "Expansión" : "Expansion"
+        obtainCard.appendChild(
+          mk(
+            "div",
+            "text-xs font-mono text-emerald-300",
+            `${i18n.earlyUnlockLabel}: ${zoneName} (${expLabel} >= ${sp.safari.earlyUnlock.fromLevel})`,
+          ),
+        )
+      }
+
+      if (sp.genesis) {
+        const gen = sp.genesis
+        const genBox = mk(
+          "div",
+          "rounded-xl border border-purple-400/40 bg-purple-950/25 p-3 flex items-center gap-3",
+        )
+        genBox.appendChild(mkImg(gen.eggImg, "w-10 h-10 object-contain pixelated shrink-0"))
+        const gt = mk("div", "text-xs font-mono space-y-0.5")
+        gt.appendChild(
+          mk(
+            "div",
+            "font-bold text-purple-200",
+            `${i18n.genesisLabel} · ${gen.supply.toLocaleString("en-US")} NFTs (${gen.pctOf22k}%)`,
+          ),
+        )
+        gt.appendChild(
+          mk(
+            "div",
+            "text-[11px] text-terminal-secondary",
+            `Free Mint: ${gen.freeMint.toLocaleString("en-US")} · Airdrop: ${gen.airdrop.toLocaleString("en-US")} · Leaderboard: ${gen.leaderboard.toLocaleString("en-US")} · Events: ${gen.event.toLocaleString("en-US")}`,
+          ),
+        )
+        genBox.appendChild(gt)
+        obtainCard.appendChild(genBox)
+      }
+
+      if (sp.safari.unlockChannel === "unreleased") {
+        obtainCard.appendChild(
+          mk("p", "text-xs font-mono text-terminal-muted", i18n.unreleasedNote),
+        )
+      }
+
+      // Gym / Dojo Appearances
+      obtainCard.appendChild(
+        mk(
+          "div",
+          "text-[10px] font-mono uppercase text-terminal-muted pt-1",
+          `${i18n.gymsAppearancesTitle} (${sp.gymAppearances.length})`,
+        ),
+      )
+      if (sp.gymAppearances.length > 0) {
+        const gymWrap = mk("div", "flex flex-wrap gap-1.5")
+        sp.gymAppearances.forEach((ga) => {
+          const archTxt = ga.archetype ? ` · ${localizeArchetype(ga.archetype, i18n.lang)}` : ""
+          const txt = `${ga.gymName} (${locTerm(ga.league)}${ga.variant ? ` #${ga.variant}` : ""}) ${lvPrefix}${ga.level}${archTxt}${ga.reserve ? ` [${i18n.reserveTag}]` : ""}`
+          gymWrap.appendChild(
+            mk(
+              "span",
+              "rounded border border-white/10 bg-black/40 px-2 py-0.5 text-[10px] font-mono text-terminal-secondary",
+              txt,
+            ),
+          )
+        })
+        obtainCard.appendChild(gymWrap)
+      } else {
+        obtainCard.appendChild(
+          mk("p", "text-[11px] font-mono text-terminal-muted", i18n.noGymAppearances),
+        )
+      }
+
+      modalBody.appendChild(obtainCard)
+    }
+
+    const openSpeciesModal = (speciesId: string) => {
+      const sp = speciesById.get(speciesId)
+      if (!sp || !modalEl) return
+      renderDossierModal(sp)
+      modalEl.classList.remove("hidden")
+      modalEl.classList.add("flex")
+      document.body.style.overflow = "hidden"
+    }
+
+    const closeModal = () => {
+      if (!modalEl) return
+      modalEl.classList.add("hidden")
+      modalEl.classList.remove("flex")
+      document.body.style.overflow = ""
+      currentModalId = null
+    }
+
+    const cycleModal = (delta: number) => {
+      if (!currentModalId) return
+      const visibleIds = rows
+        .filter((r) => !r.classList.contains("hidden"))
+        .map((r) => r.dataset.speciesRow || "")
+      const list = visibleIds.length > 0 ? visibleIds : speciesList.map((s) => s.id)
+      const idx = list.indexOf(currentModalId)
+      if (idx === -1) return
+      const nextIdx = (idx + delta + list.length) % list.length
+      openSpeciesModal(list[nextIdx])
+    }
+
+    // Bind row & card clicks
+    rows.forEach((row) =>
+      row.addEventListener("click", () => {
+        if (row.dataset.speciesRow) openSpeciesModal(row.dataset.speciesRow)
+      }),
+    )
+    document.querySelectorAll<HTMLElement>("[data-open-species]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        if (btn.dataset.openSpecies) openSpeciesModal(btn.dataset.openSpecies)
+      }),
+    )
+
+    modalClose?.addEventListener("click", closeModal)
+    modalPrev?.addEventListener("click", () => cycleModal(-1))
+    modalNext?.addEventListener("click", () => cycleModal(1))
+    modalEl?.addEventListener("click", (e) => {
+      if (e.target === modalEl) closeModal()
+    })
+    document.addEventListener("keydown", (e) => {
+      if (!currentModalId) return
+      if (e.key === "Escape") closeModal()
+      else if (e.key === "ArrowLeft") cycleModal(-1)
+      else if (e.key === "ArrowRight") cycleModal(1)
+    })
+
+    // Type pills & filters
+    typePills.forEach((pill) =>
+      pill.addEventListener("click", () => {
+        activeType = pill.dataset.typeFilter || "all"
+        typePills.forEach((p) => {
+          const isAct = p.dataset.typeFilter === activeType
+          p.classList.toggle("opacity-75", !isAct)
+          p.classList.toggle("ring-2", isAct)
+          p.classList.toggle("ring-emerald-400/70", isAct)
+        })
+        updateTable()
+      }),
+    )
+    ;[searchInput, raritySel, channelSel, patternSel, jobSel].forEach((el) => {
+      el?.addEventListener("input", updateTable)
+      el?.addEventListener("change", updateTable)
+    })
+
+    resetBtn?.addEventListener("click", () => {
+      if (searchInput) searchInput.value = ""
+      if (raritySel) raritySel.value = "all"
+      if (channelSel) channelSel.value = "all"
+      if (patternSel) patternSel.value = "all"
+      if (jobSel) jobSel.value = "all"
+      activeType = "all"
+      typePills.forEach((p) => {
+        const isAll = p.dataset.typeFilter === "all"
+        p.classList.toggle("opacity-75", !isAll)
+        p.classList.toggle("ring-2", isAll)
+        p.classList.toggle("ring-emerald-400/70", isAll)
+      })
+      updateTable()
+    })
+
+    // Sortable headers
+    document.querySelectorAll<HTMLElement>("[data-sort-key]").forEach((th) =>
+      th.addEventListener("click", () => {
+        const k = th.dataset.sortKey || "dexNumber"
+        if (sortKey === k) sortDir = -sortDir
+        else {
+          sortKey = k
+          sortDir = k === "dexNumber" || k === "name" ? 1 : -1
+        }
+        updateTable()
+      }),
+    )
+
+    // Mode toggle (Base vs Sim)
+    modeBaseBtn?.addEventListener("click", () => {
+      simActive = false
+      modeBaseBtn.classList.add("sim-preset-active")
+      modeSimBtn?.classList.remove("sim-preset-active")
+      simControls?.classList.add("hidden")
+      simControls?.classList.remove("flex")
+      updateTable()
+    })
+    modeSimBtn?.addEventListener("click", () => {
+      simActive = true
+      modeSimBtn.classList.add("sim-preset-active")
+      modeBaseBtn?.classList.remove("sim-preset-active")
+      simControls?.classList.remove("hidden")
+      simControls?.classList.add("flex")
+      updateTable()
+    })
+    ;[simCombatLv, simFarmLv].forEach((el) => el?.addEventListener("input", updateTable))
+    ;[simTierSel, simBuildSel].forEach((el) => el?.addEventListener("change", updateTable))
+
+    // Reference sub-tabs (Types, Snacks, Biomes, Dojos)
+    const refTabs = Array.from(document.querySelectorAll<HTMLElement>("[data-ref-tab]"))
+    const refPanels = Array.from(document.querySelectorAll<HTMLElement>("[data-ref-panel]"))
+    refTabs.forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.refTab || "types"
+        refTabs.forEach((b) => b.classList.toggle("sim-preset-active", b.dataset.refTab === id))
+        refPanels.forEach((p) => p.classList.toggle("hidden", p.dataset.refPanel !== id))
+      }),
+    )
+
+    // Open direct hash or query param ?species=brazito
+    const paramSpecies =
+      new URLSearchParams(window.location.search).get("species") ||
+      window.location.hash.replace(/^#/, "").trim()
+    if (paramSpecies && speciesById.has(paramSpecies.toLowerCase())) {
+      openSpeciesModal(paramSpecies.toLowerCase())
+    }
+  }
+
+  document.addEventListener("astro:page-load", initYakkadex)
+  if (document.readyState !== "loading") initYakkadex()
+  else document.addEventListener("DOMContentLoaded", initYakkadex)
+</script>
