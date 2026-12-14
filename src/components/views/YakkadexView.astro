@@ -32,16 +32,10 @@ const lvPrefix = lang === "es" ? "Nv." : "Lv."
 const species = catalog.species
 const rarityOrder = ["common", "uncommon", "exotic", "rare", "legendary"]
 const jobFilterOrder = ["haul", "regen", "cook", "dig", "irrigate"]
-const allArchetypes = ["balanced", "bruiser", "tank", "swift", "glassCannon", "support"]
-const growthTiers = ["S", "A", "B", "C", "D", "E", "F"]
 
 const clientI18n = {
   lang,
-  modeBase: t("yakkamon.dex.sim.modeBase"),
-  modeSim: t("yakkamon.dex.sim.modeSim"),
-  buildPrimary: t("yakkamon.dex.sim.buildPrimary"),
   showing: t("yakkamon.dex.filter.showing"),
-  staminaShort: t("yakkamon.dex.table.staminaShort"),
   atkPerSec: t("yakkamon.viewer.modal.atkPerSec"),
   powerShort: t("yakkamon.viewer.modal.power"),
   sigTag: t("yakkamon.viewer.modal.signatureTag"),
@@ -54,7 +48,6 @@ const clientI18n = {
   skillUnlockedAt: t("yakkamon.viewer.modal.skillUnlockedAt"),
   skillActive: t("yakkamon.viewer.modal.skillActive"),
   baseStatsTitle: t("yakkamon.dex.modal.baseStatsTitle"),
-  simStatsTitle: t("yakkamon.dex.modal.simStatsTitle"),
   archetypeWeightsTitle: t("yakkamon.dex.modal.archetypeWeightsTitle"),
   primaryStatLabel: t("yakkamon.dex.modal.primaryStatLabel"),
   roleSplitTitle: t("yakkamon.dex.modal.roleSplitTitle"),
@@ -108,11 +101,6 @@ const clientI18n = {
   unreleasedNote: t("yakkamon.dex.modal.unreleasedNote"),
   roamTag: t("yakkamon.dex.table.roamTag"),
   bellTag: t("yakkamon.dex.table.bellTag"),
-  combatLvLabel: t("yakkamon.dex.sim.combatLv"),
-  farmLvLabel: t("yakkamon.dex.sim.farmLv"),
-  tierLabel: t("yakkamon.dex.sim.tier"),
-  buildLabel: t("yakkamon.dex.sim.build"),
-  milestoneBonus: t("yakkamon.viewer.modal.milestoneBonus"),
   rarityCommon: t("yakkamon.viewer.modal.rarityCommon"),
   rarityUncommon: t("yakkamon.viewer.modal.rarityUncommon"),
   rarityRare: t("yakkamon.viewer.modal.rarityRare"),
@@ -303,7 +291,7 @@ const channelTagStyle: Record<string, string> = {
 
   <!-- Sección Tabla Principal del Yakkadex (formato gemelo a YakkaSkillsView) -->
   <section id="yakkadex-table-section" class="mb-10">
-    <!-- Cabecera + Switch Simulador + Filtros compactos -->
+    <!-- Cabecera + Filtros compactos -->
     <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3 px-1">
       <div class="flex items-center gap-2.5 flex-wrap">
         <h2 class="section-prompt text-lg sm:text-xl font-bold text-white tracking-tight">
@@ -324,31 +312,8 @@ const channelTagStyle: Record<string, string> = {
         </span>
       </div>
 
-      <!-- Controles principales: Modo Base/Simulador + Buscador + Selects -->
+      <!-- Controles principales: Buscador + Selects -->
       <div class="flex flex-wrap items-center gap-2">
-        <div
-          class="inline-flex items-center rounded-xl bg-black/40 border border-white/10 p-0.5"
-          role="group"
-          aria-label={t("yakkamon.dex.sim.modeLabel")}
-        >
-          <button
-            type="button"
-            id="dex-mode-base"
-            aria-pressed="true"
-            class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-          >
-            {t("yakkamon.dex.sim.modeBase")}
-          </button>
-          <button
-            type="button"
-            id="dex-mode-sim"
-            aria-pressed="false"
-            class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer text-white/60 hover:text-white border border-transparent"
-          >
-            {t("yakkamon.dex.sim.modeSim")}
-          </button>
-        </div>
-
         <input
           id="dex-search"
           type="search"
@@ -401,60 +366,6 @@ const channelTagStyle: Record<string, string> = {
           {t("yakkamon.dex.filter.reset")}
         </button>
       </div>
-    </div>
-
-    <!-- Barra Simulador Nv/Tier/Build (se despliega solo en modo Simulador) -->
-    <div
-      id="dex-sim-controls"
-      class="hidden flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-950/15 px-3.5 py-2.5 mb-3"
-    >
-      <label class="flex items-center gap-1.5 text-[11px] font-mono text-white/80">
-        <span>{t("yakkamon.dex.sim.combatLv")}</span>
-        <input
-          id="dex-sim-combat-lv"
-          type="number"
-          min="1"
-          max="60"
-          value="60"
-          class="input-premium h-7 w-14 rounded-lg px-2 text-xs text-center font-mono"
-        />
-      </label>
-      <label class="flex items-center gap-1.5 text-[11px] font-mono text-white/80">
-        <span>{t("yakkamon.dex.sim.farmLv")}</span>
-        <input
-          id="dex-sim-farm-lv"
-          type="number"
-          min="1"
-          max="10"
-          value="10"
-          class="input-premium h-7 w-12 rounded-lg px-2 text-xs text-center font-mono"
-        />
-      </label>
-      <label class="flex items-center gap-1.5 text-[11px] font-mono text-white/80">
-        <span>{t("yakkamon.dex.sim.tier")}</span>
-        <select
-          id="dex-sim-tier"
-          class="input-premium h-7 rounded-lg px-2 text-xs font-mono cursor-pointer"
-        >
-          {
-            growthTiers.map((tk) => (
-              <option value={tk} selected={tk === "B"}>
-                {tk}
-              </option>
-            ))
-          }
-        </select>
-      </label>
-      <label class="flex items-center gap-1.5 text-[11px] font-mono text-white/80">
-        <span>{t("yakkamon.dex.sim.build")}</span>
-        <select
-          id="dex-sim-build"
-          class="input-premium h-7 rounded-lg px-2 text-xs font-mono cursor-pointer"
-        >
-          <option value="primary" selected>{t("yakkamon.dex.sim.buildPrimary")}</option>
-          {allArchetypes.map((aId) => <option value={aId}>{localizeArchetype(aId, lang)}</option>)}
-        </select>
-      </label>
     </div>
 
     <!-- Barra compacta de los 13 Tipos Elementales -->
@@ -662,36 +573,34 @@ const channelTagStyle: Record<string, string> = {
                     </td>
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
-                      <div data-stat-hp class="font-bold text-emerald-300">
+                      <div class="font-bold text-emerald-300">
                         {sp.baseStats.hp}
                       </div>
-                      <div data-stat-sta class="hidden text-[9px] text-emerald-400/80" />
                     </td>
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
-                      <div data-stat-atk class="font-bold text-rose-300">
+                      <div class="font-bold text-rose-300">
                         {sp.baseStats.atk}
                       </div>
                     </td>
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
-                      <div data-stat-def class="font-bold text-sky-300">
+                      <div class="font-bold text-sky-300">
                         {sp.baseStats.def}
                       </div>
                     </td>
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
-                      <div data-stat-spd class="font-bold text-amber-300">
+                      <div class="font-bold text-amber-300">
                         {sp.baseStats.spd}
                       </div>
-                      <div data-stat-rate class="text-[10px] text-amber-200/70">
+                      <div class="text-[10px] text-amber-200/70">
                         {baseRate.toFixed(2)} atk/s
                       </div>
                     </td>
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
                       <span
-                        data-stat-total
                         class="inline-block px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 font-black text-white"
                       >
                         {sp.baseStats.total}
@@ -1344,11 +1253,7 @@ const channelTagStyle: Record<string, string> = {
     type YakkaSpeciesSkillRef,
   } from "../../lib/yakkamon/dex"
   import { createElementPill, createMatchupDiagramSection } from "../../lib/yakkamon/elements"
-  import {
-    calcActionsPerSec,
-    getTypeMatchups,
-    projectSpeciesTheoreticalStats,
-  } from "../../lib/yakkamon/mechanics"
+  import { getArchetypeWeights, getTypeMatchups } from "../../lib/yakkamon/mechanics"
   import { renderDexSkillCard, type SkillSectionI18n } from "../../lib/yakkamon/skillsUi"
   import type { YakkaSkillCatalogEntry } from "../../lib/yakkamon/skillsUi"
   import { localizeElementType, type YakkaLang } from "../../lib/yakkamon/terms"
@@ -1420,14 +1325,6 @@ const channelTagStyle: Record<string, string> = {
     const resetBtn = document.getElementById("dex-reset-btn")
     const typePills = Array.from(document.querySelectorAll<HTMLElement>("[data-type-filter]"))
 
-    const modeBaseBtn = document.getElementById("dex-mode-base")
-    const modeSimBtn = document.getElementById("dex-mode-sim")
-    const simControls = document.getElementById("dex-sim-controls")
-    const simCombatLv = document.getElementById("dex-sim-combat-lv") as HTMLInputElement | null
-    const simFarmLv = document.getElementById("dex-sim-farm-lv") as HTMLInputElement | null
-    const simTierSel = document.getElementById("dex-sim-tier") as HTMLSelectElement | null
-    const simBuildSel = document.getElementById("dex-sim-build") as HTMLSelectElement | null
-
     const modalEl = document.getElementById("yakkadex-modal")
     const modalSprite = document.getElementById("dex-modal-sprite") as HTMLImageElement | null
     const modalDex = document.getElementById("dex-modal-dex")
@@ -1442,66 +1339,9 @@ const channelTagStyle: Record<string, string> = {
 
     const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>("[data-species-row]"))
     let activeType = "all"
-    let simActive = false
     let sortKey = "dexNumber"
     let sortDir = 1
     let currentModalId: string | null = null
-
-    const getArchForSpecies = (sp: YakkaSpeciesEntry, buildChoice: string): string => {
-      if (buildChoice !== "primary") return buildChoice
-      const sorted = [...sp.archetypes].sort((a, b) => b.weight - a.weight)
-      return sorted[0]?.id ?? "balanced"
-    }
-
-    const computeShownStats = (sp: YakkaSpeciesEntry) => {
-      if (!simActive) {
-        return {
-          hp: sp.baseStats.hp,
-          atk: sp.baseStats.atk,
-          def: sp.baseStats.def,
-          spd: sp.baseStats.spd,
-          total: sp.baseStats.total,
-          rate: calcActionsPerSec(sp.baseStats.spd),
-          sta: null as number | null,
-          chunks: null as number | null,
-        }
-      }
-      const cLv = Number(simCombatLv?.value || 60)
-      const fLv = Number(simFarmLv?.value || 10)
-      const tKey = simTierSel?.value || "B"
-      const bChoice = simBuildSel?.value || "primary"
-      const archId = getArchForSpecies(sp, bChoice)
-      const proj = projectSpeciesTheoreticalStats({
-        speciesId: sp.id,
-        archetypeId: archId,
-        tierKey: tKey,
-        combatLevel: cLv,
-        farmLevel: fLv,
-        baseOverride: { ...sp.baseStats, rarity: sp.rarity },
-      })
-      if (!proj) {
-        return {
-          hp: sp.baseStats.hp,
-          atk: sp.baseStats.atk,
-          def: sp.baseStats.def,
-          spd: sp.baseStats.spd,
-          total: sp.baseStats.total,
-          rate: calcActionsPerSec(sp.baseStats.spd),
-          sta: null,
-          chunks: null,
-        }
-      }
-      return {
-        hp: proj.hp,
-        atk: proj.atk,
-        def: proj.def,
-        spd: proj.spd,
-        total: proj.hp + proj.atk + proj.def + proj.spd,
-        rate: proj.atkPerSec,
-        sta: proj.farmStamina,
-        chunks: proj.farmChunks,
-      }
-    }
 
     const syncResetVisibility = () => {
       const hasFilters =
@@ -1522,11 +1362,6 @@ const channelTagStyle: Record<string, string> = {
       const jobVal = jobSel?.value || "all"
       syncResetVisibility()
 
-      const rowStats = new Map<string, ReturnType<typeof computeShownStats>>()
-      for (const sp of speciesList) {
-        rowStats.set(sp.id, computeShownStats(sp))
-      }
-
       const visibleRows: HTMLTableRowElement[] = []
       for (const row of rows) {
         const spId = row.dataset.speciesRow || ""
@@ -1544,61 +1379,31 @@ const channelTagStyle: Record<string, string> = {
 
         row.classList.toggle("hidden", !match)
         if (match) visibleRows.push(row)
-
-        const st = rowStats.get(spId)!
-        const hpEl = row.querySelector("[data-stat-hp]")
-        const staEl = row.querySelector("[data-stat-sta]")
-        const atkEl = row.querySelector("[data-stat-atk]")
-        const defEl = row.querySelector("[data-stat-def]")
-        const spdEl = row.querySelector("[data-stat-spd]")
-        const rateEl = row.querySelector("[data-stat-rate]")
-        const totEl = row.querySelector("[data-stat-total]")
-
-        if (hpEl) hpEl.textContent = String(st.hp)
-        if (staEl) {
-          if (simActive && st.sta !== null) {
-            staEl.textContent = i18n.staminaShort
-              .replace("{sta}", String(st.sta))
-              .replace("{chunks}", String(st.chunks ?? 0))
-            staEl.classList.remove("hidden")
-          } else {
-            staEl.classList.add("hidden")
-          }
-        }
-        if (atkEl) atkEl.textContent = String(st.atk)
-        if (defEl) defEl.textContent = String(st.def)
-        if (spdEl) spdEl.textContent = String(st.spd)
-        if (rateEl) {
-          rateEl.textContent = i18n.atkPerSec.replace("{rate}", st.rate.toFixed(2))
-        }
-        if (totEl) totEl.textContent = String(st.total)
       }
 
       visibleRows.sort((a, b) => {
-        const idA = a.dataset.speciesRow || ""
-        const idB = b.dataset.speciesRow || ""
-        const stA = rowStats.get(idA)
-        const stB = rowStats.get(idB)
+        const spA = speciesById.get(a.dataset.speciesRow || "")
+        const spB = speciesById.get(b.dataset.speciesRow || "")
         let va: number | string = Number(a.dataset.dex || 0)
         let vb: number | string = Number(b.dataset.dex || 0)
         if (sortKey === "name") {
           va = a.dataset.name || ""
           vb = b.dataset.name || ""
-        } else if (sortKey === "hp" && stA && stB) {
-          va = stA.hp
-          vb = stB.hp
-        } else if (sortKey === "atk" && stA && stB) {
-          va = stA.atk
-          vb = stB.atk
-        } else if (sortKey === "def" && stA && stB) {
-          va = stA.def
-          vb = stB.def
-        } else if (sortKey === "spd" && stA && stB) {
-          va = stA.spd
-          vb = stB.spd
-        } else if (sortKey === "total" && stA && stB) {
-          va = stA.total
-          vb = stB.total
+        } else if (sortKey === "hp" && spA && spB) {
+          va = spA.baseStats.hp
+          vb = spB.baseStats.hp
+        } else if (sortKey === "atk" && spA && spB) {
+          va = spA.baseStats.atk
+          vb = spB.baseStats.atk
+        } else if (sortKey === "def" && spA && spB) {
+          va = spA.baseStats.def
+          vb = spB.baseStats.def
+        } else if (sortKey === "spd" && spA && spB) {
+          va = spA.baseStats.spd
+          vb = spB.baseStats.spd
+        } else if (sortKey === "total" && spA && spB) {
+          va = spA.baseStats.total
+          vb = spB.baseStats.total
         }
         if (va < vb) return -1 * sortDir
         if (va > vb) return 1 * sortDir
@@ -1727,7 +1532,7 @@ const channelTagStyle: Record<string, string> = {
       if (!modalBody) return
       modalBody.replaceChildren()
 
-      // Section 1: Base Stats + Interactive Species Simulator + Archetypes & Basic Attack
+      // Section 1: Official Base Stats + Basic Attack / Role Split + Official Archetype Weights & Multipliers
       const topGrid = mk("div", "grid grid-cols-1 lg:grid-cols-2 gap-4")
 
       const statsCard = buildCard(i18n.baseStatsTitle, "/img/yakkamon/icons/crossed_swords.png")
@@ -1748,131 +1553,6 @@ const channelTagStyle: Record<string, string> = {
       }
       statsCard.appendChild(baseRow)
 
-      const simBox = mk(
-        "div",
-        "rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-3 space-y-2.5",
-      )
-      simBox.appendChild(
-        mk("div", "text-[10px] font-mono font-bold uppercase text-emerald-300", i18n.simStatsTitle),
-      )
-
-      const ctrls = mk("div", "grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono")
-      const mkNumCtrl = (lbl: string, initVal: number, min: number, max: number) => {
-        const w = mk("label", "flex flex-col gap-1 text-terminal-muted")
-        w.appendChild(mk("span", "", lbl))
-        const inp = mk("input", "input-premium h-7 rounded-lg px-2 text-xs font-mono")
-        inp.type = "number"
-        inp.min = String(min)
-        inp.max = String(max)
-        inp.value = String(initVal)
-        w.appendChild(inp)
-        return { w, inp }
-      }
-      const mkSelCtrl = (
-        lbl: string,
-        opts: Array<{ value: string; label: string; selected?: boolean }>,
-      ) => {
-        const w = mk("label", "flex flex-col gap-1 text-terminal-muted")
-        w.appendChild(mk("span", "", lbl))
-        const sel = mk("select", "input-premium h-7 rounded-lg px-1.5 text-xs font-mono")
-        for (const o of opts) {
-          const opt = mk("option", "", o.label)
-          opt.value = o.value
-          if (o.selected) opt.selected = true
-          sel.appendChild(opt)
-        }
-        w.appendChild(sel)
-        return { w, sel }
-      }
-
-      const initCombatLv = Number(simCombatLv?.value || 60)
-      const initFarmLv = Number(simFarmLv?.value || 10)
-      const initTier = simTierSel?.value || "B"
-      const defaultArch = getArchForSpecies(sp, simBuildSel?.value || "primary")
-
-      const cCtrl = mkNumCtrl(i18n.combatLvLabel, initCombatLv, 1, 60)
-      const fCtrl = mkNumCtrl(i18n.farmLvLabel, initFarmLv, 1, 10)
-      const tCtrl = mkSelCtrl(
-        i18n.tierLabel,
-        ["S", "A", "B", "C", "D", "E", "F"].map((tk) => ({
-          value: tk,
-          label: tk,
-          selected: tk === initTier,
-        })),
-      )
-      const bCtrl = mkSelCtrl(
-        i18n.buildLabel,
-        ["balanced", "bruiser", "tank", "swift", "glassCannon", "support"].map((aId) => ({
-          value: aId,
-          label: localizeArchetype(aId, i18n.lang),
-          selected: aId === defaultArch,
-        })),
-      )
-      ctrls.append(cCtrl.w, fCtrl.w, tCtrl.w, bCtrl.w)
-      simBox.appendChild(ctrls)
-
-      const simReadout = mk("div", "grid grid-cols-5 gap-1.5 text-center")
-      const simNote = mk(
-        "div",
-        "text-[10px] font-mono text-terminal-secondary flex flex-wrap justify-between gap-2",
-      )
-      simBox.append(simReadout, simNote)
-
-      const refreshSimBox = () => {
-        const proj = projectSpeciesTheoreticalStats({
-          speciesId: sp.id,
-          archetypeId: bCtrl.sel.value,
-          tierKey: tCtrl.sel.value,
-          combatLevel: Number(cCtrl.inp.value || 60),
-          farmLevel: Number(fCtrl.inp.value || 10),
-          baseOverride: { ...sp.baseStats, rarity: sp.rarity },
-        })
-        simReadout.replaceChildren()
-        if (!proj) return
-        for (const [lbl, val, cls] of [
-          ["HP", proj.hp, "text-emerald-300"],
-          ["ATK", proj.atk, "text-rose-300"],
-          ["DEF", proj.def, "text-sky-300"],
-          ["SPD", proj.spd, "text-amber-300"],
-          ["STA", proj.farmStamina, "text-cyan-300"],
-        ] as const) {
-          const box = mk("div", "rounded-lg bg-black/45 border border-white/10 py-1.5 px-1")
-          box.appendChild(mk("div", "text-[9px] font-mono text-terminal-muted", lbl))
-          box.appendChild(mk("div", `text-xs font-black font-mono ${cls}`, String(val)))
-          simReadout.appendChild(box)
-        }
-        simNote.textContent = `${i18n.atkPerSec.replace("{rate}", proj.atkPerSec.toFixed(2))} · STA [${proj.farmStaminaRange[0]}–${proj.farmStaminaRange[1]}] (${proj.farmChunks}c) · ${i18n.milestoneBonus.replace("{pct}", String(proj.milestoneBonusPct))}`
-      }
-      ;[cCtrl.inp, fCtrl.inp].forEach((el) => el.addEventListener("input", refreshSimBox))
-      ;[tCtrl.sel, bCtrl.sel].forEach((el) => el.addEventListener("change", refreshSimBox))
-      refreshSimBox()
-
-      statsCard.appendChild(simBox)
-      topGrid.appendChild(statsCard)
-
-      const archCard = buildCard(
-        i18n.archetypeWeightsTitle,
-        "/img/yakkamon/roles/role_balanced.png",
-      )
-      const archList = mk("div", "space-y-2")
-      for (const arch of sp.archetypes) {
-        const row = mk("div", "flex items-center justify-between gap-2 text-xs font-mono")
-        const left = mk("div", "flex items-center gap-2")
-        left.appendChild(mkImg(arch.icon, "w-4 h-4 object-contain"))
-        left.appendChild(mk("span", "font-bold text-white", localizeArchetype(arch.id, i18n.lang)))
-        left.appendChild(
-          mk(
-            "span",
-            "text-[10px] text-terminal-muted",
-            `(${i18n.primaryStatLabel} ${arch.primaryStat.toUpperCase()})`,
-          ),
-        )
-        const right = mk("span", "font-bold text-emerald-300 tabular-nums", `${arch.pct}%`)
-        row.append(left, right)
-        archList.appendChild(row)
-      }
-      archCard.appendChild(archList)
-
       const basicBox = mk("div", "rounded-lg border border-white/10 bg-black/40 p-2.5 space-y-1")
       basicBox.appendChild(
         mk("div", "text-[10px] font-mono uppercase text-terminal-muted", i18n.basicAttackTitle),
@@ -1892,9 +1572,9 @@ const channelTagStyle: Record<string, string> = {
           `${sp.basicAttack.name} · PWR ${sp.basicAttack.power} · ${shapeDesc} · ${localizeElementType(sp.basicAttack.element, i18n.lang)}`,
         ),
       )
-      archCard.appendChild(basicBox)
+      statsCard.appendChild(basicBox)
 
-      const splitBox = mk("div", "text-[11px] font-mono text-terminal-secondary pt-1")
+      const splitBox = mk("div", "text-[11px] font-mono text-terminal-secondary pt-0.5")
       const splitDefault =
         i18n.lang === "es"
           ? `50% Luchador (${lvPrefix}60) / 50% Granjero (${lvPrefix}10)`
@@ -1902,7 +1582,47 @@ const channelTagStyle: Record<string, string> = {
       splitBox.textContent = sp.genesis
         ? `${i18n.roleSplitTitle}: ${sp.genesis.roleDistribution}`
         : `${i18n.roleSplitTitle}: ${splitDefault}`
-      archCard.appendChild(splitBox)
+      statsCard.appendChild(splitBox)
+      topGrid.appendChild(statsCard)
+
+      const archCard = buildCard(
+        i18n.archetypeWeightsTitle,
+        "/img/yakkamon/roles/role_balanced.png",
+      )
+      const archList = mk("div", "space-y-2")
+      for (const arch of sp.archetypes) {
+        const item = mk(
+          "div",
+          "rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 space-y-1",
+        )
+        const row = mk("div", "flex items-center justify-between gap-2 text-xs font-mono")
+        const left = mk("div", "flex items-center gap-2")
+        left.appendChild(mkImg(arch.icon, "w-4 h-4 object-contain"))
+        left.appendChild(mk("span", "font-bold text-white", localizeArchetype(arch.id, i18n.lang)))
+        left.appendChild(
+          mk(
+            "span",
+            "text-[10px] text-terminal-muted",
+            `(${i18n.primaryStatLabel} ${arch.primaryStat.toUpperCase()})`,
+          ),
+        )
+        const right = mk("span", "font-bold text-emerald-300 tabular-nums", `${arch.pct}%`)
+        row.append(left, right)
+        item.appendChild(row)
+
+        const weights = getArchetypeWeights(arch.id)
+        if (weights) {
+          item.appendChild(
+            mk(
+              "div",
+              "text-[10px] font-mono text-terminal-muted tabular-nums",
+              `HP ${weights.hp}× · ATK ${weights.atk}× · DEF ${weights.def}× · SPD ${weights.spd}×`,
+            ),
+          )
+        }
+        archList.appendChild(item)
+      }
+      archCard.appendChild(archList)
       topGrid.appendChild(archCard)
       modalBody.appendChild(topGrid)
 
@@ -2484,32 +2204,6 @@ const channelTagStyle: Record<string, string> = {
         updateTable()
       }),
     )
-
-    const setSimMode = (active: boolean) => {
-      simActive = active
-      modeBaseBtn?.setAttribute("aria-pressed", String(!active))
-      modeSimBtn?.setAttribute("aria-pressed", String(active))
-      modeBaseBtn?.classList.toggle("bg-emerald-500/20", !active)
-      modeBaseBtn?.classList.toggle("text-emerald-300", !active)
-      modeBaseBtn?.classList.toggle("border-emerald-500/30", !active)
-      modeBaseBtn?.classList.toggle("text-white/60", active)
-      modeBaseBtn?.classList.toggle("border-transparent", active)
-
-      modeSimBtn?.classList.toggle("bg-emerald-500/20", active)
-      modeSimBtn?.classList.toggle("text-emerald-300", active)
-      modeSimBtn?.classList.toggle("border-emerald-500/30", active)
-      modeSimBtn?.classList.toggle("text-white/60", !active)
-      modeSimBtn?.classList.toggle("border-transparent", !active)
-
-      simControls?.classList.toggle("hidden", !active)
-      simControls?.classList.toggle("flex", active)
-      updateTable()
-    }
-
-    modeBaseBtn?.addEventListener("click", () => setSimMode(false))
-    modeSimBtn?.addEventListener("click", () => setSimMode(true))
-    ;[simCombatLv, simFarmLv].forEach((el) => el?.addEventListener("input", updateTable))
-    ;[simTierSel, simBuildSel].forEach((el) => el?.addEventListener("change", updateTable))
 
     const refTabs = Array.from(document.querySelectorAll<HTMLElement>("[data-ref-tab]"))
     const refPanels = Array.from(document.querySelectorAll<HTMLElement>("[data-ref-panel]"))

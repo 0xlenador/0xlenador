@@ -14,6 +14,7 @@ export type EcosystemCategory = "herramientas" | "activos" | "guias" | "director
 export interface EcosystemCatalogItem {
   id: string
   name: string
+  h1?: string
   description: string
   url: string
   category: EcosystemCategory
@@ -25,6 +26,7 @@ export interface EcosystemCatalogItem {
   iconName?: string
   featured?: boolean
   inDirectoryTable?: boolean
+  translationSlug?: string
 }
 
 // ------------------------------------------------------------
@@ -34,6 +36,7 @@ export interface EcosystemCatalogItem {
 interface BaseSoftwareTool {
   id: string
   name: { es: string; en: string }
+  h1?: { es: string; en: string }
   description: { es: string; en: string }
   url: { es: string; en: string }
   category: EcosystemCategory
@@ -514,6 +517,7 @@ const baseSoftwareTools: BaseSoftwareTool[] = [
   {
     id: "yakkamon",
     name: { es: "Yakkamon Hub", en: "Yakkamon Hub" },
+    h1: { es: "Mi Yakkamon", en: "My Yakkamon" },
     description: {
       es: "Hub informativo, cronograma de lanzamiento, Monster Genesis y guía operativa de Yakkamon.",
       en: "Information hub, launch schedule, Monster Genesis tracker, and operational guide for Yakkamon.",
@@ -536,6 +540,65 @@ const baseSoftwareTools: BaseSoftwareTool[] = [
       "combate",
       "hub",
       "herramientas",
+    ],
+    icon: "/img/cripto/yakkamon.webp",
+    featured: true,
+    inDirectoryTable: true,
+  },
+  {
+    id: "yakkadex",
+    name: { es: "Yakkadex", en: "Yakkadex" },
+    h1: { es: "Yakkadex 39 Especies", en: "Yakkadex 39 Species" },
+    description: {
+      es: "Enciclopedia completa de criaturas, estadísticas base, elementos y evoluciones de Yakkamon.",
+      en: "Complete encyclopedia of creatures, base stats, elements, and evolutions in Yakkamon.",
+    },
+    url: { es: "/yakkadex/", en: "/en/yakkadex/" },
+    category: "herramientas",
+    categoryLabel: { es: "Herramientas", en: "Tools" },
+    ecosystem: "yakkamon",
+    ecosystemLabel: { es: "Yakkamon", en: "Yakkamon" },
+    tags: [
+      "yakkamon",
+      "yakkadex",
+      "pokedex",
+      "criaturas",
+      "creatures",
+      "monstruos",
+      "stats",
+      "evoluciones",
+      "juego",
+      "juegos",
+      "gaming",
+      "herramienta",
+    ],
+    icon: "/img/cripto/yakkamon.webp",
+    inDirectoryTable: true,
+  },
+  {
+    id: "yakka-skills",
+    name: { es: "Yakkamon Habilidades", en: "Yakkamon Skills" },
+    h1: { es: "Habilidades Yakkamon", en: "Yakkamon Skills" },
+    description: {
+      es: "Índice interactivo de habilidades, sinergias elementales y builds de combate en Yakkamon.",
+      en: "Interactive index of skills, elemental synergies, and combat builds in Yakkamon.",
+    },
+    url: { es: "/yakka-skills/", en: "/en/yakka-skills/" },
+    category: "herramientas",
+    categoryLabel: { es: "Herramientas", en: "Tools" },
+    ecosystem: "yakkamon",
+    ecosystemLabel: { es: "Yakkamon", en: "Yakkamon" },
+    tags: [
+      "yakkamon",
+      "skills",
+      "habilidades",
+      "combate",
+      "ataques",
+      "builds",
+      "juego",
+      "juegos",
+      "gaming",
+      "herramienta",
     ],
     icon: "/img/cripto/yakkamon.webp",
     inDirectoryTable: true,
@@ -566,6 +629,102 @@ const baseSoftwareTools: BaseSoftwareTool[] = [
     iconName: "lucide:book-open",
     inDirectoryTable: true,
   },
+  {
+    id: "herramientas-hub",
+    name: { es: "Todas las Herramientas", en: "All Tools" },
+    description: {
+      es: "Índice general de calculadoras financieras, cuantitativas y utilidades Web3.",
+      en: "Master index of financial, quantitative, and Web3 utility calculators.",
+    },
+    url: { es: "/herramientas/", en: "/en/tools/" },
+    category: "herramientas",
+    categoryLabel: { es: "Herramientas", en: "Tools" },
+    ecosystem: "general",
+    ecosystemLabel: { es: "General", en: "General" },
+    tags: ["herramienta", "herramientas", "tool", "tools", "calculadoras", "utilidades"],
+    iconName: "lucide:zap",
+    inDirectoryTable: false,
+  },
+  {
+    id: "activos-hub",
+    name: { es: "Watchlist de Activos", en: "Assets Watchlist" },
+    description: {
+      es: "Seguimiento en tiempo real y fichas fundamentales de activos crypto en observación.",
+      en: "Real-time tracking and fundamental profiles of monitored crypto assets.",
+    },
+    url: { es: "/activos/", en: "/en/watchlist/" },
+    category: "activos",
+    categoryLabel: { es: "Activos", en: "Assets" },
+    ecosystem: "general",
+    ecosystemLabel: { es: "Mercados", en: "Markets" },
+    tags: ["activo", "activos", "asset", "assets", "watchlist", "precios", "cripto"],
+    iconName: "lucide:trending-up",
+    inDirectoryTable: false,
+  },
+  {
+    id: "operaciones-hub",
+    name: { es: "Guías y Operaciones", en: "Guides & Operations" },
+    description: {
+      es: "Bitácora de operaciones activas, airdrops, testnets y guías paso a paso.",
+      en: "Active operations log, airdrops, testnets, and step-by-step guides.",
+    },
+    url: { es: "/operaciones/", en: "/en/operations/" },
+    category: "guias",
+    categoryLabel: { es: "Guías", en: "Guides" },
+    ecosystem: "general",
+    ecosystemLabel: { es: "Operaciones", en: "Operations" },
+    tags: ["guia", "guias", "guide", "guides", "operacion", "operaciones", "airdrops"],
+    iconName: "lucide:compass",
+    inDirectoryTable: false,
+  },
+  {
+    id: "directorio-hub",
+    name: { es: "Directorio del Ecosistema", en: "Ecosystem Directory" },
+    description: {
+      es: "Mapa completo y buscador tabular de páginas, guías, herramientas y análisis.",
+      en: "Full map and searchable table of pages, guides, tools, and research.",
+    },
+    url: { es: "/directorio/", en: "/en/directory/" },
+    category: "directorio",
+    categoryLabel: { es: "Directorio", en: "Directory" },
+    ecosystem: "general",
+    ecosystemLabel: { es: "General", en: "General" },
+    tags: ["directorio", "directory", "indice", "mapa", "recursos"],
+    iconName: "lucide:folder",
+    inDirectoryTable: false,
+  },
+  {
+    id: "comunidad",
+    name: { es: "Comunidad y Canales", en: "Community & Channels" },
+    description: {
+      es: "Canales oficiales de Telegram, X, YouTube y comunidad de 0x Leñador.",
+      en: "Official Telegram, X, YouTube channels, and 0x Leñador community.",
+    },
+    url: { es: "/comunidad/", en: "/en/community/" },
+    category: "directorio",
+    categoryLabel: { es: "Directorio", en: "Directory" },
+    ecosystem: "general",
+    ecosystemLabel: { es: "Comunidad", en: "Community" },
+    tags: ["comunidad", "community", "telegram", "youtube", "x", "redes"],
+    iconName: "lucide:share-2",
+    inDirectoryTable: false,
+  },
+  {
+    id: "autor",
+    name: { es: "Sobre el Autor", en: "About the Author" },
+    description: {
+      es: "Historia, enfoque técnico y premisa operativa detrás de 0x Leñador.",
+      en: "Background, technical approach, and operational premise behind 0x Leñador.",
+    },
+    url: { es: "/autor/", en: "/en/author/" },
+    category: "directorio",
+    categoryLabel: { es: "Directorio", en: "Directory" },
+    ecosystem: "general",
+    ecosystemLabel: { es: "General", en: "General" },
+    tags: ["autor", "author", "0xlenador", "about", "historia"],
+    iconName: "lucide:file-text",
+    inDirectoryTable: false,
+  },
 ]
 
 // ------------------------------------------------------------
@@ -579,6 +738,7 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
   const toolItems: EcosystemCatalogItem[] = baseSoftwareTools.map((t) => ({
     id: t.id,
     name: t.name[lang],
+    h1: t.h1?.[lang] ?? t.name[lang],
     description: t.description[lang],
     url: t.url[lang],
     category: t.category,
@@ -613,22 +773,27 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
     return {
       id: asset.id,
       name: asset.data.name,
+      h1: `${asset.data.name} ${asset.data.ticker || ""}`.trim(),
       description: def,
       url: isEn ? `/en/watchlist/${asset.id}/` : `/activos/${asset.id}/`,
       category: "activos",
       categoryLabel: isEn ? "Assets" : "Activos",
       ecosystem: isSfl ? "sunflowerland" : asset.id,
       ecosystemLabel: asset.data.name,
-      tags: [
-        "activo",
-        "activos",
-        "asset",
-        "assets",
-        asset.data.name.toLowerCase(),
-        asset.data.ticker ? asset.data.ticker.toLowerCase() : "",
-        ...(asset.data.type ? [asset.data.type.toLowerCase()] : []),
-        ...keywordTags,
-      ].filter(Boolean),
+      tags: Array.from(
+        new Set(
+          [
+            "activo",
+            "activos",
+            "asset",
+            "assets",
+            asset.data.name.toLowerCase(),
+            asset.data.ticker ? asset.data.ticker.toLowerCase() : "",
+            ...(asset.data.type ? [asset.data.type.toLowerCase()] : []),
+            ...keywordTags,
+          ].filter(Boolean),
+        ),
+      ),
       icon: asset.data.image,
       featured: isFeatured,
       inDirectoryTable: true,
@@ -665,6 +830,7 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
     return {
       id: `guia-${guia.slug}`,
       name: guia.data.title,
+      h1: guia.data.title,
       description: guia.data.description,
       url: isEn ? `/en/operations/${guia.slug}/` : `/operaciones/${guia.slug}/`,
       category: "guias",
@@ -676,6 +842,7 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
       iconName: guia.data.imagen ? undefined : "lucide:compass",
       featured: guia.data.estado === "activa" && (guia.data.prioridad ?? 0) >= 50,
       inDirectoryTable: true,
+      translationSlug: guia.data.translationSlug,
     }
   })
 
@@ -705,6 +872,7 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
     return {
       id: `blog-${post.slug}`,
       name: post.data.title,
+      h1: post.data.title,
       description: post.data.description,
       url: isEn ? `/en/blog/${post.slug}/` : `/blog/${post.slug}/`,
       category: "blog",
@@ -716,6 +884,7 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
       iconName: coverSrc ? undefined : "lucide:book-open",
       featured: false,
       inDirectoryTable: true,
+      translationSlug: post.data.translationSlug,
     }
   })
 

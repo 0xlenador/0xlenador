@@ -8,14 +8,12 @@ import {
   FIGHTER_MAX_LEVEL,
   GROWTH_TIERS,
   calcActionsPerSec,
+  getCombatMilestonePct,
   getFarmPerks,
   getMonsterHunts,
   getStaminaBreakdown,
   getTypeMatchups,
-  predictFarmerStamina,
-  predictFighterStats,
   type FarmPerkItem,
-  type StaminaPrediction,
 } from "./mechanics"
 import { createElementPill, createMatchupDiagramSection } from "./elements"
 import {
@@ -119,21 +117,11 @@ export interface ViewerI18n {
   modalJobDig: string
   modalNodeRock: string
   modalNodeWater: string
-  modalSimFarmLvLabel: string
-  modalResetRealLv: string
-  modalMaxLvBtn: string
-  modalStaminaCalibrated: string
-  modalStaminaEstimated: string
   modalHunts: string
-  modalSimCombatLvLabel: string
-  modalMaxCombatBtn: string
   modalMilestoneBonus: string
-  modalResetBtn: string
   modalAtkStat: string
   modalDefStat: string
   modalSpdStat: string
-  modalReachMaxLabel: string
-  modalCombatCalibrated: string
   modalSkillUnlockedAt: string
   modalSkillActive: string
   rarityCommon: string
@@ -501,87 +489,6 @@ function createLevelHexagon(level: number, tone: "emerald" | "amber"): HTMLEleme
   return outer
 }
 
-function createLevelStepper(opts: {
-  label: string
-  value: number
-  realValue: number
-  maxLevel: number
-  maxBtnLabel: string
-  resetLabel: string
-  accent: "emerald" | "amber"
-  onChange: (nextLv: number) => void
-}): HTMLElement {
-  const wrap = el("div", "flex items-center gap-1.5 flex-wrap")
-  wrap.appendChild(el("span", "text-[10px] font-mono text-terminal-muted", opts.label))
-
-  const minus = el(
-    "button",
-    "w-6 h-6 rounded-md bg-black/50 hover:bg-white/10 border border-white/15 text-xs font-mono text-white cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed",
-    "−",
-  )
-  minus.type = "button"
-  minus.disabled = opts.value <= 1
-  minus.addEventListener("click", () => opts.onChange(Math.max(1, opts.value - 1)))
-
-  const input = el(
-    "input",
-    `w-11 h-6 px-1 rounded-md bg-black/65 border border-white/15 ${
-      opts.accent === "emerald" ? "focus:border-emerald-400" : "focus:border-amber-300"
-    } text-center text-xs font-mono font-bold text-white outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`,
-  )
-  input.type = "number"
-  input.min = "1"
-  input.max = String(opts.maxLevel)
-  input.value = String(opts.value)
-  input.addEventListener("change", () => {
-    const parsed = Number.parseInt(input.value || String(opts.realValue), 10)
-    const next = Number.isFinite(parsed)
-      ? Math.min(opts.maxLevel, Math.max(1, parsed))
-      : opts.realValue
-    opts.onChange(next)
-  })
-
-  const plus = el(
-    "button",
-    "w-6 h-6 rounded-md bg-black/50 hover:bg-white/10 border border-white/15 text-xs font-mono text-white cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed",
-    "+",
-  )
-  plus.type = "button"
-  plus.disabled = opts.value >= opts.maxLevel
-  plus.addEventListener("click", () => opts.onChange(Math.min(opts.maxLevel, opts.value + 1)))
-
-  wrap.append(minus, input, plus)
-
-  if (opts.value !== opts.maxLevel) {
-    const maxBtn = el(
-      "button",
-      `h-6 px-2 rounded-md border text-[10px] font-mono font-semibold cursor-pointer ${
-        opts.accent === "emerald"
-          ? "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/35 text-emerald-300"
-          : "bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/35 text-amber-200"
-      }`,
-      opts.maxBtnLabel,
-    )
-    maxBtn.type = "button"
-    maxBtn.addEventListener("click", () => opts.onChange(opts.maxLevel))
-    wrap.appendChild(maxBtn)
-  }
-
-  if (opts.value !== opts.realValue) {
-    const resetBtn = el(
-      "button",
-      "h-6 px-2 rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/20 text-[10px] font-mono font-semibold text-white/90 cursor-pointer",
-      opts.resetLabel,
-    )
-    resetBtn.type = "button"
-    resetBtn.title = `${opts.realValue}`
-    resetBtn.addEventListener("click", () => opts.onChange(opts.realValue))
-    wrap.appendChild(resetBtn)
-  }
-
-  return wrap
-}
-
 function createIdentityPills(
   monster: ParsedGenesisMonster,
   isHybrid: boolean,
@@ -626,47 +533,24 @@ function createIdentityPills(
   return row
 }
 
-function createHpBar(simHp: number, baseHp: number): HTMLElement {
-  const diff = simHp - baseHp
-  const wrap = el("div", "flex items-center gap-2")
-
+function createHpBar(hp: number): HTMLElement {
   const track = el(
     "div",
-    "relative flex-1 h-5 rounded-full border-2 border-black bg-[#0f1612] overflow-hidden shadow-inner flex items-center justify-center",
+    "relative w-full h-5 rounded-full border-2 border-black bg-[#0f1612] overflow-hidden shadow-inner flex items-center justify-center",
   )
   const fill = el("div", "absolute inset-0 bg-gradient-to-b from-[#6ee777] to-[#2eb843]")
   const label = el(
     "span",
     "relative z-10 text-[11px] font-mono font-black text-black drop-shadow-[0_1px_0_rgba(255,255,255,0.45)] tabular-nums",
-    `${simHp.toLocaleString()} / ${simHp.toLocaleString()}`,
+    `${hp.toLocaleString()} / ${hp.toLocaleString()}`,
   )
   track.append(fill, label)
-  wrap.appendChild(track)
-
-  if (diff !== 0) {
-    const sign = diff > 0 ? `+${diff.toLocaleString()}` : String(diff)
-    const cls =
-      diff > 0
-        ? "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 shrink-0"
-        : "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35 shrink-0"
-    wrap.appendChild(el("span", cls, sign))
-  }
-
-  return wrap
+  return track
 }
 
-function createProportionalStatRow(
-  label: string,
-  val: number,
-  baseVal: number,
-  reachLv60: number,
-  ceiling: number,
-  i18n: ViewerI18n,
-): HTMLElement {
-  const safeCeil = Math.max(1, ceiling, reachLv60, val)
-  const nowPct = Math.min(100, Math.max(4, Math.round((val / safeCeil) * 100)))
-  const reachPct = Math.min(100, Math.max(nowPct, Math.round((reachLv60 / safeCeil) * 100)))
-  const diff = val - baseVal
+function createProportionalStatRow(label: string, val: number, scaleMax: number): HTMLElement {
+  const safeMax = Math.max(1, scaleMax, val)
+  const pct = val <= 0 ? 0 : Math.min(100, Math.max(6, Math.round((val / safeMax) * 100)))
 
   const row = el("div", "grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2.5")
   row.appendChild(el("span", "text-xs font-mono text-white/70 truncate", label))
@@ -675,33 +559,17 @@ function createProportionalStatRow(
     "div",
     "relative h-3.5 rounded-full border border-black bg-[#101418] overflow-hidden",
   )
-  bar.title = i18n.modalReachMaxLabel.replace("{max}", reachLv60.toLocaleString())
-
-  const potentialFill = el("div", "absolute inset-y-0 left-0 bg-[#325b6c]/65 rounded-full")
-  potentialFill.style.width = `${reachPct}%`
-
   const activeFill = el(
     "div",
     "absolute inset-y-0 left-0 bg-gradient-to-r from-[#22a7c7] to-[#38bdf8] rounded-full transition-all duration-200",
   )
-  activeFill.style.width = `${nowPct}%`
+  activeFill.style.width = `${pct}%`
+  bar.appendChild(activeFill)
 
-  bar.append(potentialFill, activeFill)
-
-  const right = el("div", "flex items-center justify-end gap-1.5 min-w-[3.5rem]")
+  const right = el("div", "flex items-center justify-end min-w-[2.5rem]")
   right.appendChild(
     el("span", "text-xs font-mono font-bold text-white tabular-nums", val.toLocaleString()),
   )
-  if (diff !== 0) {
-    const sign = diff > 0 ? `+${diff}` : String(diff)
-    right.appendChild(
-      el(
-        "span",
-        `text-[10px] font-mono font-bold ${diff > 0 ? "text-emerald-300" : "text-rose-300"}`,
-        sign,
-      ),
-    )
-  }
 
   row.append(bar, right)
   return row
@@ -799,16 +667,8 @@ function createDottedIdentityRow(
   return wrap
 }
 
-function createStaminaBarCard(
-  baseStaminaNum: number,
-  baseFarmLv: number,
-  targetFarmLv: number,
-  prediction: StaminaPrediction,
-  growthTier: string | null,
-  i18n: ViewerI18n,
-): HTMLElement {
-  const info = getStaminaBreakdown(prediction.stamina)
-  const diff = prediction.stamina - baseStaminaNum
+function createStaminaBarCard(baseStaminaNum: number, i18n: ViewerI18n): HTMLElement {
+  const info = getStaminaBreakdown(baseStaminaNum)
 
   const card = el(
     "div",
@@ -831,15 +691,6 @@ function createStaminaBarCard(
       `⚡ ${info.total.toLocaleString()}`,
     ),
   )
-
-  if (diff !== 0) {
-    const sign = diff > 0 ? `+${diff.toLocaleString()}` : String(diff)
-    const pillClass =
-      diff > 0
-        ? "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
-        : "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35"
-    left.appendChild(el("span", pillClass, sign))
-  }
 
   const right = el("div", "flex items-center gap-1.5 font-mono text-[10px]")
   right.appendChild(
@@ -867,26 +718,8 @@ function createStaminaBarCard(
     "div",
     `relative flex h-3.5 ${trackGapClass} overflow-hidden rounded-full border-2 border-black bg-black shadow-[0_2px_0_rgba(0,0,0,0.35)]`,
   )
-  renderSegmentedSegments(track, prediction.stamina)
+  renderSegmentedSegments(track, info.total)
   card.appendChild(track)
-
-  if (prediction.calibrated || targetFarmLv !== baseFarmLv) {
-    const noteText = prediction.calibrated
-      ? i18n.modalStaminaCalibrated
-          .replace("{lv}", String(baseFarmLv))
-          .replace("{stam}", String(baseStaminaNum))
-      : i18n.modalStaminaEstimated
-          .replace("{tier}", growthTier || "B")
-          .replace("{min}", prediction.min.toLocaleString())
-          .replace("{max}", prediction.max.toLocaleString())
-    card.appendChild(
-      el(
-        "div",
-        `text-[10px] font-mono ${prediction.calibrated ? "text-emerald-300/80" : "text-white/50"}`,
-        noteText,
-      ),
-    )
-  }
 
   return card
 }
@@ -1190,8 +1023,6 @@ export function initGenesisViewer(): void {
   const viewerLang: YakkaLang = i18n.lang || "en"
   let currentMonster = parseMonster(initialRaw, 1, viewerLang)
   let compactHybridView: "combat" | "farm" = "combat"
-  let simCombatLevel: number | null = null
-  let simFarmLevel: number | null = null
   memoryCache.set(`${viewerLang}:${currentMonster.tokenId}`, currentMonster)
 
   function setStatus(text: string, tone: "idle" | "loading" | "error" = "idle") {
@@ -1210,10 +1041,6 @@ export function initGenesisViewer(): void {
   }
 
   function renderCompactCard(monster: ParsedGenesisMonster) {
-    if (monster.tokenId !== currentMonster.tokenId) {
-      simCombatLevel = null
-      simFarmLevel = null
-    }
     currentMonster = monster
     const style = getRarityStyle(monster.rarity)
     const isCombat = hasCombatData(monster)
@@ -1339,33 +1166,21 @@ export function initGenesisViewer(): void {
       FIGHTER_MAX_LEVEL,
       Math.max(1, Number.parseInt(monster.combatLevel || "1", 10) || 1),
     )
-    const activeCombatLv =
-      simCombatLevel !== null
-        ? Math.min(FIGHTER_MAX_LEVEL, Math.max(1, simCombatLevel))
-        : baseCombatLv
-
     const baseFarmLv = Math.min(
       FARM_MAX_LEVEL,
       Math.max(1, Number.parseInt(monster.farmLevel || "1", 10) || 1),
     )
-    const activeFarmLv =
-      simFarmLevel !== null ? Math.min(FARM_MAX_LEVEL, Math.max(1, simFarmLevel)) : baseFarmLv
 
-    const baseHp = Math.max(1, Number.parseInt(monster.hp || "100", 10) || 100)
-    const baseAtk = Math.max(1, Number.parseInt(monster.attack || "10", 10) || 10)
-    const baseDef = Math.max(1, Number.parseInt(monster.defence || "5", 10) || 5)
-    const baseSpd = Math.max(1, Number.parseInt(monster.speed || "3", 10) || 3)
-
-    const combatPrediction = isCombat
-      ? predictFighterStats({
-          speciesName: monster.species,
-          buildName: monster.build,
-          growthTier: monster.growthTier,
-          currentCombatLevel: baseCombatLv,
-          currentStats: { hp: baseHp, atk: baseAtk, def: baseDef, spd: baseSpd },
-          targetLevel: activeCombatLv,
-        })
-      : null
+    const parseStatInt = (raw: string | null, fallback = 0): number => {
+      const parsed = Number.parseInt(raw ?? "", 10)
+      return Number.isFinite(parsed) ? Math.max(0, parsed) : fallback
+    }
+    const baseHp = parseStatInt(monster.hp, 100)
+    const baseAtk = parseStatInt(monster.attack, 0)
+    const baseDef = parseStatInt(monster.defence, 0)
+    const baseSpd = parseStatInt(monster.speed, 0)
+    const statBarScaleMax = Math.max(1, baseAtk, baseDef, baseSpd)
+    const milestoneBonusPct = isCombat ? getCombatMilestonePct(baseCombatLv) : 0
 
     if (modalAuraEl) {
       modalAuraEl.className = `pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${style.aura}`
@@ -1405,92 +1220,38 @@ export function initGenesisViewer(): void {
     )
 
     // A) Sub-bloque Combate (si es Fighter o Hybrid)
-    if (isCombat && combatPrediction) {
+    if (isCombat) {
       const combatBlock = el("div", "space-y-3")
 
-      // Cabecera Combate: Hexágono de Nivel + Píldoras + HP Barra Verde
+      // Cabecera Combate: Hexágono de Nivel real + Píldoras + HP Barra Verde + Hito oficial activo
       const topStrip = el("div", "flex items-start gap-3")
-      topStrip.appendChild(createLevelHexagon(activeCombatLv, "emerald"))
+      topStrip.appendChild(createLevelHexagon(baseCombatLv, "emerald"))
 
       const topRight = el("div", "flex-1 min-w-0 space-y-2")
-      topRight.appendChild(createIdentityPills(monster, isHybrid, i18n))
-      topRight.appendChild(createHpBar(combatPrediction.hp, baseHp))
-      topStrip.appendChild(topRight)
-      combatBlock.appendChild(topStrip)
-
-      // Calculadora Nivel Combate (1..60) + bono hitos Nv.10/Nv.20
-      const calcRow = el(
-        "div",
-        "flex items-center justify-between gap-2 flex-wrap bg-black/35 border border-white/[0.07] rounded-xl px-3 py-2",
-      )
-      calcRow.appendChild(
-        createLevelStepper({
-          label: i18n.modalSimCombatLvLabel,
-          value: activeCombatLv,
-          realValue: baseCombatLv,
-          maxLevel: FIGHTER_MAX_LEVEL,
-          maxBtnLabel: i18n.modalMaxCombatBtn,
-          resetLabel: i18n.modalResetBtn,
-          accent: "emerald",
-          onChange: (nextLv) => {
-            simCombatLevel = nextLv
-            renderModal(monster, skillsMap)
-          },
-        }),
-      )
-      if (combatPrediction.milestoneBonusPct > 0) {
-        calcRow.appendChild(
+      const pillsRow = createIdentityPills(monster, isHybrid, i18n)
+      if (milestoneBonusPct > 0) {
+        pillsRow.appendChild(
           el(
             "span",
-            "px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30",
-            i18n.modalMilestoneBonus.replace("{pct}", String(combatPrediction.milestoneBonusPct)),
+            "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30",
+            i18n.modalMilestoneBonus.replace("{pct}", String(milestoneBonusPct)),
           ),
         )
       }
-      combatBlock.appendChild(calcRow)
+      topRight.appendChild(pillsRow)
+      topRight.appendChild(createHpBar(baseHp))
+      topStrip.appendChild(topRight)
+      combatBlock.appendChild(topStrip)
 
       // Fila punteada: Build + Growth Tier + Signature
       combatBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap))
 
-      // 3 Barras Horizontales Proporcionales (Attack, Defence, Speed)
+      // 3 Barras Horizontales Proporcionales (Attack, Defence, Speed oficiales actuales)
       const barsWrap = el("div", "space-y-2")
-      barsWrap.appendChild(
-        createProportionalStatRow(
-          i18n.modalAtkStat,
-          combatPrediction.atk,
-          baseAtk,
-          combatPrediction.reachLv60.atk,
-          combatPrediction.ceiling.atk,
-          i18n,
-        ),
-      )
-      barsWrap.appendChild(
-        createProportionalStatRow(
-          i18n.modalDefStat,
-          combatPrediction.def,
-          baseDef,
-          combatPrediction.reachLv60.def,
-          combatPrediction.ceiling.def,
-          i18n,
-        ),
-      )
-      barsWrap.appendChild(
-        createProportionalStatRow(
-          i18n.modalSpdStat,
-          combatPrediction.spd,
-          baseSpd,
-          combatPrediction.reachLv60.spd,
-          combatPrediction.ceiling.spd,
-          i18n,
-        ),
-      )
+      barsWrap.appendChild(createProportionalStatRow(i18n.modalAtkStat, baseAtk, statBarScaleMax))
+      barsWrap.appendChild(createProportionalStatRow(i18n.modalDefStat, baseDef, statBarScaleMax))
+      barsWrap.appendChild(createProportionalStatRow(i18n.modalSpdStat, baseSpd, statBarScaleMax))
       combatBlock.appendChild(barsWrap)
-
-      if (activeCombatLv !== baseCombatLv) {
-        combatBlock.appendChild(
-          el("div", "text-[10px] font-mono text-emerald-300/80", i18n.modalCombatCalibrated),
-        )
-      }
 
       // Hunts (tipos que caza) + Cadencia + Ataque básico
       const huntsRow = createHuntsRow(monster.type, i18n)
@@ -1498,7 +1259,7 @@ export function initGenesisViewer(): void {
 
       const matchups = getTypeMatchups(monster.type)
       const perfRow = el("div", "flex flex-wrap items-center gap-2 text-[11px] font-mono pt-0.5")
-      const rate = calcActionsPerSec(combatPrediction.spd).toFixed(2)
+      const rate = calcActionsPerSec(baseSpd).toFixed(2)
       perfRow.appendChild(
         el(
           "span",
@@ -1531,7 +1292,7 @@ export function initGenesisViewer(): void {
       )
 
       const farmTop = el("div", "flex items-start gap-3")
-      farmTop.appendChild(createLevelHexagon(activeFarmLv, "amber"))
+      farmTop.appendChild(createLevelHexagon(baseFarmLv, "amber"))
 
       const farmTopRight = el("div", "flex-1 min-w-0 space-y-2")
       if (!isCombat) {
@@ -1548,50 +1309,11 @@ export function initGenesisViewer(): void {
 
       if (monster.stamina) {
         const baseStamNum = Number.parseFloat(monster.stamina)
-        const safeBaseStam = Number.isFinite(baseStamNum) && baseStamNum > 0 ? baseStamNum : 100
-        const prediction = predictFarmerStamina({
-          speciesName: monster.species,
-          buildName: monster.build,
-          growthTier: monster.growthTier,
-          currentFarmLevel: baseFarmLv,
-          currentStamina: safeBaseStam,
-          targetLevel: activeFarmLv,
-        })
-        farmTopRight.appendChild(
-          createStaminaBarCard(
-            safeBaseStam,
-            baseFarmLv,
-            activeFarmLv,
-            prediction,
-            monster.growthTier,
-            i18n,
-          ),
-        )
+        const safeBaseStam = Number.isFinite(baseStamNum) && baseStamNum >= 0 ? baseStamNum : 0
+        farmTopRight.appendChild(createStaminaBarCard(safeBaseStam, i18n))
       }
       farmTop.appendChild(farmTopRight)
       farmBlock.appendChild(farmTop)
-
-      // Calculadora Nivel Granja (1..10) + Botón volver a lo normal
-      const farmCalcRow = el(
-        "div",
-        "flex items-center justify-between gap-2 flex-wrap bg-black/35 border border-white/[0.07] rounded-xl px-3 py-2",
-      )
-      farmCalcRow.appendChild(
-        createLevelStepper({
-          label: i18n.modalSimFarmLvLabel,
-          value: activeFarmLv,
-          realValue: baseFarmLv,
-          maxLevel: FARM_MAX_LEVEL,
-          maxBtnLabel: i18n.modalMaxLvBtn,
-          resetLabel: i18n.modalResetBtn,
-          accent: "amber",
-          onChange: (nextLv) => {
-            simFarmLevel = nextLv
-            renderModal(monster, skillsMap)
-          },
-        }),
-      )
-      farmBlock.appendChild(farmCalcRow)
 
       if (!isCombat) {
         farmBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap))
@@ -1599,7 +1321,7 @@ export function initGenesisViewer(): void {
         if (huntsRow) farmBlock.appendChild(huntsRow)
       }
 
-      const perksStrip = createFarmPerksStrip(monster, activeFarmLv, i18n)
+      const perksStrip = createFarmPerksStrip(monster, baseFarmLv, i18n)
       if (perksStrip) farmBlock.appendChild(perksStrip)
 
       leftCol.appendChild(farmBlock)
@@ -1655,7 +1377,7 @@ export function initGenesisViewer(): void {
     // =========================================================================
     // 2. SECCIONES DE HABILIDADES EN LA MISMA TARJETA (Combate + Granja, SIN pestañas)
     // =========================================================================
-    if (isCombat && combatPrediction) {
+    if (isCombat) {
       const combatSkillGrid = el("div", "grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1")
       combatSkillGrid.append(
         createRichSkillSection(
@@ -1665,8 +1387,8 @@ export function initGenesisViewer(): void {
           skillsMap,
           i18n,
           "combat",
-          activeCombatLv,
-          activeFarmLv,
+          baseCombatLv,
+          baseFarmLv,
         ),
         createRichSkillSection(
           i18n.modalCombatSkillsLearn,
@@ -1675,8 +1397,8 @@ export function initGenesisViewer(): void {
           skillsMap,
           i18n,
           "learn",
-          activeCombatLv,
-          activeFarmLv,
+          baseCombatLv,
+          baseFarmLv,
         ),
       )
       modalBodyEl.appendChild(combatSkillGrid)
@@ -1692,8 +1414,8 @@ export function initGenesisViewer(): void {
           skillsMap,
           i18n,
           "farm",
-          activeCombatLv,
-          activeFarmLv,
+          baseCombatLv,
+          baseFarmLv,
         ),
         createRichSkillSection(
           i18n.modalFarmSkillsLearn,
@@ -1702,8 +1424,8 @@ export function initGenesisViewer(): void {
           skillsMap,
           i18n,
           "learn",
-          activeCombatLv,
-          activeFarmLv,
+          baseCombatLv,
+          baseFarmLv,
         ),
       )
       modalBodyEl.appendChild(farmSkillGrid)
@@ -1729,8 +1451,6 @@ export function initGenesisViewer(): void {
 
   async function openModal() {
     if (!modal) return
-    simCombatLevel = null
-    simFarmLevel = null
     renderModal(currentMonster, skillLookupCache)
     modal.classList.remove("hidden")
     document.body.style.overflow = "hidden"
@@ -1761,8 +1481,6 @@ export function initGenesisViewer(): void {
     if (cached) {
       renderCompactCard(cached)
       if (alsoUpdateModal) {
-        simCombatLevel = null
-        simFarmLevel = null
         renderModal(cached, skillLookupCache)
       }
       return
@@ -1788,8 +1506,6 @@ export function initGenesisViewer(): void {
       memoryCache.set(cacheKey, parsed)
       renderCompactCard(parsed)
       if (alsoUpdateModal || (modal && !modal.classList.contains("hidden"))) {
-        simCombatLevel = null
-        simFarmLevel = null
         const skillsMap =
           skillLookupCache && skillCatalogLang === viewerLang
             ? skillLookupCache

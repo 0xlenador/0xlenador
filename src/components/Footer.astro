@@ -13,7 +13,10 @@ const t = useTranslations(lang)
 const loc = (path: string) => getLocalizedPath(path, lang)
 ---
 
-<footer class="mt-16 border-t border-terminal-border-subtle bg-terminal-bg py-16 px-6">
+<footer
+  class="mt-16 border-t border-terminal-border-subtle bg-terminal-bg py-16 px-6"
+  data-pagefind-ignore="all"
+>
   <div class="max-w-6xl mx-auto">
     <!-- Disclaimer legal -->
     <div class="mb-12 pb-8 border-b border-terminal-border-subtle/50">
@@ -37,11 +40,16 @@ const loc = (path: string) => getLocalizedPath(path, lang)
             loading="lazy"
             class="w-7 h-7 object-contain"
           />
-          <span class="leading-none">0x<span class="ml-1 md:ml-1.5 text-emerald-500">Leñador</span></span>
+          <span class="leading-none"
+            >0x<span class="ml-1 md:ml-1.5 text-emerald-500">Leñador</span></span
+          >
         </div>
         <div class="text-terminal-muted text-sm leading-relaxed max-w-xs">
           <p>{t("footer.brand.description")}</p>
-          <a href={loc("/autor")} class="inline-block mt-2 text-emerald-500 hover:text-emerald-400 transition-colors font-medium">
+          <a
+            href={loc("/autor")}
+            class="inline-block mt-2 text-emerald-500 hover:text-emerald-400 transition-colors font-medium"
+          >
             {t("footer.link.autor")} →
           </a>
         </div>

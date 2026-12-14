@@ -135,7 +135,10 @@ const enUrl = new URL(enUrlStr, Astro.site)
   </head>
   <body class="bg-terminal-bg antialiased selection:bg-emerald-500/30 min-h-screen flex flex-col">
     <Navbar lang={lang} esUrl={esUrlStr} enUrl={enUrlStr} />
-    <div class:list={["flex-1", !customSpacing && "pt-10 pb-4"]}>
+    <div
+      class:list={["flex-1", !customSpacing && "pt-10 pb-4"]}
+      data-pagefind-body={noindex ? undefined : true}
+    >
       <slot />
     </div>
     <Footer lang={lang} />
