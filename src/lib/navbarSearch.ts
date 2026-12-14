@@ -509,7 +509,12 @@ export function mapPagefindItem(
     ecosystem = "sunflowerland"
     categoryLabel = "Sunflower Land"
     icon = "/img/cripto/sunflowerland.webp"
-  } else if (u.includes("/yakkamon") || u.includes("/yakkadex") || u.includes("/yakka-skills")) {
+  } else if (
+    u.includes("/yakkamon") ||
+    u.includes("/yakka-genesis") ||
+    u.includes("/yakkadex") ||
+    u.includes("/yakka-skills")
+  ) {
     category = "games"
     ecosystem = "yakkamon"
     categoryLabel = "Yakkamon"

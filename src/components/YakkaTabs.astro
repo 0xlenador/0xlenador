@@ -1,10 +1,11 @@
 ---
 import GameTabs, { type GameTabItem } from "./GameTabs.astro"
+import directoryData from "../content/data/directory.json"
 import { getYakkaBuildSnapshot } from "../data/yakkamon"
 import { getLangFromUrl, getLocalizedPath, useTranslations } from "../i18n/utils"
 
 interface Props {
-  activeTab: "mi-yakkamon" | "yakkadex" | "habilidades"
+  activeTab: "mi-yakkamon" | "genesis" | "yakkadex" | "habilidades"
 }
 
 const { activeTab } = Astro.props
@@ -14,6 +15,11 @@ const loc = (path: string) => getLocalizedPath(path, lang)
 const locale = lang === "en" ? "en-US" : "es-CO"
 const snapshot = getYakkaBuildSnapshot()
 
+const yakkamonLink =
+  directoryData.find((item) => item.id === "yakkamon")?.url || "https://yakkamon.com/?code=VNTB4Y"
+const DONATION_ADDRESS = "0xef6EbD32d53285710345DF899B3A6758F037c313"
+const shortDonationAddress = `${DONATION_ADDRESS.slice(0, 4)}...${DONATION_ADDRESS.slice(-4)}`
+
 const tabs: GameTabItem[] = [
   {
     id: "mi-yakkamon",
@@ -21,6 +27,13 @@ const tabs: GameTabItem[] = [
     label: t("yakkamon.tabs.mine"),
     icon: "/img/cripto/yakkamon.webp",
     iconClass: "rounded-full object-cover",
+  },
+  {
+    id: "genesis",
+    href: loc("/yakka-genesis"),
+    label: t("yakkamon.tabs.genesis"),
+    icon: "/img/yakkamon/icons/genesis_nft_drop.png",
+    iconClass: "object-contain pixelated",
   },
   {
     id: "yakkadex",
@@ -40,81 +53,440 @@ const tabs: GameTabItem[] = [
 <div class="mb-6">
   <GameTabs tabs={tabs} activeTab={activeTab} barClass="yakka-tabs-bar">
     <div
-      class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-white/60 px-1"
+      class="yakka-subbar mt-1.5 flex flex-col gap-1.5 text-[9px] sm:text-[10px] font-mono text-white/60 w-full px-1"
     >
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span
-          class="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-md font-semibold"
-        >
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          {t("yakkamon.ticker.stage")}
-        </span>
+      <!-- Fila de métricas en vivo (marquee infinito en móvil, ancho completo en tablet/desktop) -->
+      <div class="yakka-marquee-wrap">
+        <div class="yakka-marquee-track">
+          <div class="yakka-marquee-content gap-1.5">
+            <!-- 1. Etapa: Acceso Anticipado -->
+            <div
+              class="yakka-pill yakka-ord-1 flex items-center justify-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-md font-semibold whitespace-nowrap shrink-0"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+              <span class="text-emerald-300/75 font-normal">
+                {t("yakkamon.ticker.stageLabel")}
+              </span>
+              <span>{t("yakkamon.ticker.stage")}</span>
+            </div>
 
-        <div
-          class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
-        >
-          <img
-            src="/img/sunflowerland/flower.jpg"
-            alt="FLOWER"
-            class="w-3 h-3 rounded-full object-contain"
-            loading="lazy"
-          />
-          <span class="text-white/50">$FLOWER:</span>
-          <span
-            id="yakka-ticker-flower"
-            class="text-white font-bold price-value"
-            data-coin-id="flower-2">—</span
-          >
-        </div>
+            <!-- 3. Usuarios registrados -->
+            <div
+              class="yakka-pill yakka-ord-3 flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap shrink-0"
+            >
+              <img
+                src="/img/yakkamon/icons/people_between.png"
+                alt=""
+                class="w-3.5 h-3.5 object-contain shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">{t("yakkamon.ticker.trainers")}:</span>
+              <span class="yakka-ticker-signups text-white font-bold tabular-nums">
+                {snapshot.signups.claimed.toLocaleString(locale)}
+              </span>
+            </div>
 
-        <div
-          class="flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
-        >
-          <span class="text-white/50">{t("yakkamon.ticker.genesis")}:</span>
-          <span id="yakka-ticker-genesis" class="text-purple-300 font-bold">
-            {snapshot.ronin.genesisTotalSupply.toLocaleString(locale)}
-          </span>
-        </div>
+            <!-- 4. Precio de $FLOWER -->
+            <div
+              class="yakka-pill yakka-ord-4 flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap shrink-0"
+            >
+              <img
+                src="/img/sunflowerland/flower.jpg"
+                alt="FLOWER"
+                class="w-3 h-3 rounded-full object-contain shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">$FLOWER:</span>
+              <span
+                class="yakka-ticker-flower text-white font-bold price-value tabular-nums"
+                data-coin-id="flower-2">—</span
+              >
+            </div>
 
-        <div
-          class="hidden sm:flex items-center gap-1.5 bg-black/25 px-2 py-1 rounded-md border border-white/5"
-        >
-          <span class="text-white/50">{t("yakkamon.ticker.trainers")}:</span>
-          <span id="yakka-ticker-signups" class="text-white font-bold">
-            {snapshot.signups.claimed.toLocaleString(locale)}
-          </span>
+            <!-- 5. Cantidad de especies -->
+            <a
+              href={loc("/yakkadex")}
+              data-astro-prefetch
+              class="yakka-pill yakka-ord-5 flex items-center justify-center gap-1.5 bg-black/20 hover:bg-white/[0.04] px-2 py-1 rounded-md border border-white/5 hover:border-emerald-500/25 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <img
+                src="/img/yakkamon/icons/paw.webp"
+                alt=""
+                class="w-3.5 h-3.5 object-contain shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">{t("yakkamon.ticker.species")}:</span>
+              <span class="yakka-ticker-species text-emerald-300 font-bold tabular-nums">
+                {snapshot.catalogCounts.speciesActive.toLocaleString(locale)}
+              </span>
+            </a>
+
+            <!-- 6. Cantidad Genesis -->
+            <a
+              href={loc("/yakka-genesis")}
+              data-astro-prefetch
+              class="yakka-pill yakka-ord-6 flex items-center justify-center gap-1.5 bg-black/20 hover:bg-white/[0.04] px-2 py-1 rounded-md border border-white/5 hover:border-purple-400/30 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <img
+                src="/img/yakkamon/icons/genesis_nft_drop.png"
+                alt=""
+                class="w-3.5 h-3.5 object-contain pixelated shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">{t("yakkamon.ticker.genesis")}:</span>
+              <span class="yakka-ticker-genesis text-purple-300 font-bold tabular-nums">
+                {snapshot.ronin.genesisTotalSupply.toLocaleString(locale)}
+              </span>
+            </a>
+          </div>
+
+          <!-- Duplicado visual solo para marquee continuo en móviles (<640px) -->
+          <div class="yakka-marquee-content yakka-marquee-duplicate gap-1.5" aria-hidden="true">
+            <div
+              class="flex items-center justify-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-md font-semibold whitespace-nowrap shrink-0"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+              <span class="text-emerald-300/75 font-normal">
+                {t("yakkamon.ticker.stageLabel")}
+              </span>
+              <span>{t("yakkamon.ticker.stage")}</span>
+            </div>
+
+            <div
+              class="flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap shrink-0"
+            >
+              <img
+                src="/img/yakkamon/icons/people_between.png"
+                alt=""
+                class="w-3.5 h-3.5 object-contain shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">{t("yakkamon.ticker.trainers")}:</span>
+              <span class="yakka-ticker-signups text-white font-bold tabular-nums">
+                {snapshot.signups.claimed.toLocaleString(locale)}
+              </span>
+            </div>
+
+            <div
+              class="flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap shrink-0"
+            >
+              <img
+                src="/img/sunflowerland/flower.jpg"
+                alt="FLOWER"
+                class="w-3 h-3 rounded-full object-contain shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">$FLOWER:</span>
+              <span
+                class="yakka-ticker-flower text-white font-bold price-value tabular-nums"
+                data-coin-id="flower-2">—</span
+              >
+            </div>
+
+            <a
+              href={loc("/yakkadex")}
+              tabindex="-1"
+              class="flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap shrink-0"
+            >
+              <img
+                src="/img/yakkamon/icons/paw.webp"
+                alt=""
+                class="w-3.5 h-3.5 object-contain shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">{t("yakkamon.ticker.species")}:</span>
+              <span class="yakka-ticker-species text-emerald-300 font-bold tabular-nums">
+                {snapshot.catalogCounts.speciesActive.toLocaleString(locale)}
+              </span>
+            </a>
+
+            <a
+              href={loc("/yakka-genesis")}
+              tabindex="-1"
+              class="flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap shrink-0"
+            >
+              <img
+                src="/img/yakkamon/icons/genesis_nft_drop.png"
+                alt=""
+                class="w-3.5 h-3.5 object-contain pixelated shrink-0"
+                loading="lazy"
+              />
+              <span class="text-white/55">{t("yakkamon.ticker.genesis")}:</span>
+              <span class="yakka-ticker-genesis text-purple-300 font-bold tabular-nums">
+                {snapshot.ronin.genesisTotalSupply.toLocaleString(locale)}
+              </span>
+            </a>
+          </div>
         </div>
       </div>
 
-      <a
-        href={loc("/operaciones/yakkamon")}
-        data-astro-prefetch
-        class="inline-flex items-center gap-1 bg-black/25 hover:bg-emerald-500/10 px-2.5 py-1 rounded-md border border-white/10 hover:border-emerald-500/30 text-emerald-400 font-semibold transition-colors"
-      >
-        <span>{t("yakkamon.ticker.tutorial")}</span>
-        <span aria-hidden="true">→</span>
-      </a>
+      <!-- Acciones fijas: Crea tu cuenta (#2 en desktop) y Donaciones (#7) -->
+      <div class="yakka-cta-row flex flex-row items-center justify-between gap-1.5 w-full">
+        <!-- 2. Crea tu cuenta -->
+        <div
+          class="yakka-pill yakka-ord-2 flex-1 min-w-0 flex items-center justify-center gap-1.5 bg-black/20 px-2 py-1 rounded-md border border-emerald-500/15 whitespace-nowrap"
+        >
+          <img
+            src="/img/cripto/yakkamon.webp"
+            alt="Yakkamon"
+            class="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+            loading="lazy"
+          />
+          <span class="text-white/75 truncate">{t("yakkamon.ticker.createAccount")}</span>
+          <a
+            href={yakkamonLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-emerald-400 hover:text-emerald-300 hover:underline transition-colors font-bold shrink-0"
+          >
+            <span class="hidden sm:inline">{t("yakkamon.ticker.createAccountCta")}</span>
+            <span class="inline sm:hidden">{t("sfl.tabs.clickHereMobile")}</span>
+          </a>
+        </div>
+
+        <!-- 7. Donaciones -->
+        <div
+          class="yakka-pill yakka-ord-7 flex-1 min-w-0 flex items-center justify-center gap-1 bg-black/20 px-2 py-1 rounded-md border border-white/5 whitespace-nowrap"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="text-white/60 fill-white/20 drop-shadow-sm shrink-0"
+          >
+            <path
+              d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+            ></path>
+          </svg>
+          <span class="hidden sm:inline text-white/70">{t("sfl.tabs.donations")}</span>
+          <span class="inline sm:hidden text-white/70">{t("sfl.tabs.donateMobile")}</span>
+          <button
+            type="button"
+            class="yakka-copy-donation-btn group flex items-center gap-1 cursor-pointer shrink-0"
+            data-address={DONATION_ADDRESS}
+            aria-label={t("yakkamon.ticker.copyAddress")}
+            title={t("yakkamon.ticker.copyAddress")}
+          >
+            <span
+              class="text-white font-bold hidden min-[1340px]:inline group-hover:text-emerald-400 transition-colors"
+            >
+              {DONATION_ADDRESS}
+            </span>
+            <span
+              class="text-white font-bold min-[1340px]:hidden group-hover:text-emerald-400 transition-colors"
+            >
+              {shortDonationAddress}
+            </span>
+            <span
+              class="copy-icon ml-0.5 text-white/40 group-hover:text-emerald-400 transition-colors flex items-center justify-center"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+              </svg>
+            </span>
+          </button>
+        </div>
+      </div>
     </div>
   </GameTabs>
 </div>
 
+<style>
+  .yakka-marquee-wrap {
+    display: flex;
+    overflow: hidden;
+    width: 100%;
+    position: relative;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+    mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  }
+
+  .yakka-marquee-track {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    animation: yakka-marquee-scroll 26s linear infinite;
+    will-change: transform;
+  }
+
+  .yakka-marquee-wrap:hover .yakka-marquee-track,
+  .yakka-marquee-wrap:focus-within .yakka-marquee-track {
+    animation-play-state: paused;
+  }
+
+  .yakka-marquee-content {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding-right: 0.375rem;
+  }
+
+  @keyframes yakka-marquee-scroll {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  @media (min-width: 640px) {
+    .yakka-marquee-wrap {
+      overflow: visible;
+      mask-image: none;
+      -webkit-mask-image: none;
+    }
+    .yakka-marquee-track {
+      width: 100%;
+      animation: none;
+      transform: none;
+    }
+    .yakka-marquee-content {
+      width: 100%;
+      padding-right: 0;
+    }
+    .yakka-marquee-content > .yakka-pill {
+      flex: 1 1 auto;
+    }
+    .yakka-marquee-duplicate {
+      display: none !important;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .yakka-subbar {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+    }
+    .yakka-marquee-wrap,
+    .yakka-marquee-track,
+    .yakka-marquee-content,
+    .yakka-cta-row {
+      display: contents;
+    }
+    .yakka-pill {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .yakka-ord-1 {
+      order: 1;
+    }
+    .yakka-ord-2 {
+      order: 2;
+    }
+    .yakka-ord-3 {
+      order: 3;
+    }
+    .yakka-ord-4 {
+      order: 4;
+    }
+    .yakka-ord-5 {
+      order: 5;
+    }
+    .yakka-ord-6 {
+      order: 6;
+    }
+    .yakka-ord-7 {
+      order: 7;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .yakka-subbar {
+      flex-wrap: nowrap;
+      gap: 0.3rem;
+    }
+  }
+</style>
+
 <script>
   function initYakkaTabsTicker() {
-    const tickerGenesis = document.getElementById("yakka-ticker-genesis")
-    const tickerSignups = document.getElementById("yakka-ticker-signups")
-    if (!tickerGenesis && !tickerSignups) return
+    const cgEngine = (
+      window as unknown as Record<string, { flower?: unknown } & Record<string, { usd?: number }>>
+    ).__CoinGeckoEngine
+    const cachedFlowerUsd = cgEngine?.["flower-2"]?.usd
+    if (typeof cachedFlowerUsd === "number" && cachedFlowerUsd > 0) {
+      const formatted = cachedFlowerUsd.toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4,
+      })
+      document.querySelectorAll<HTMLElement>(".yakka-ticker-flower").forEach((el) => {
+        el.textContent = formatted
+      })
+    }
+
+    document.querySelectorAll<HTMLButtonElement>(".yakka-copy-donation-btn").forEach((btn) => {
+      if (btn.dataset.copyInit === "true") return
+      btn.dataset.copyInit = "true"
+      btn.addEventListener("click", async () => {
+        const addr = btn.dataset.address
+        if (!addr) return
+        try {
+          await navigator.clipboard.writeText(addr)
+          const iconContainer = btn.querySelector(".copy-icon") || btn
+          const originalHTML = iconContainer.innerHTML
+          iconContainer.innerHTML =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+          window.setTimeout(() => {
+            iconContainer.innerHTML = originalHTML
+          }, 2000)
+        } catch (err) {
+          console.error("Failed to copy", err)
+        }
+      })
+    })
+
+    const genesisEls = document.querySelectorAll<HTMLElement>(".yakka-ticker-genesis")
+    const signupsEls = document.querySelectorAll<HTMLElement>(".yakka-ticker-signups")
+    const speciesEls = document.querySelectorAll<HTMLElement>(".yakka-ticker-species")
+    if (!genesisEls.length && !signupsEls.length && !speciesEls.length) return
 
     fetch("/api/yakka/yakka_data.json")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return
         const genesisCount = data?.ronin?.genesisTotalSupply
-        if (tickerGenesis && typeof genesisCount === "number" && genesisCount > 0) {
-          tickerGenesis.textContent = genesisCount.toLocaleString()
+        if (typeof genesisCount === "number" && genesisCount > 0) {
+          const text = genesisCount.toLocaleString()
+          genesisEls.forEach((el) => {
+            el.textContent = text
+          })
         }
         const claimed = data?.signups?.claimed
-        if (tickerSignups && typeof claimed === "number" && claimed > 0) {
-          tickerSignups.textContent = claimed.toLocaleString()
+        if (typeof claimed === "number" && claimed > 0) {
+          const text = claimed.toLocaleString()
+          signupsEls.forEach((el) => {
+            el.textContent = text
+          })
+        }
+        const speciesActive = data?.catalogCounts?.speciesActive
+        if (typeof speciesActive === "number" && speciesActive > 0) {
+          const text = speciesActive.toLocaleString()
+          speciesEls.forEach((el) => {
+            el.textContent = text
+          })
         }
       })
       .catch(() => {})

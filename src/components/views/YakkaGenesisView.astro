@@ -1,0 +1,832 @@
+---
+// ============================================================================
+// src/components/views/YakkaGenesisView.astro
+// Dashboard ejecutivo y Explorador interactivo de los 22,000 NFTs Genesis
+// ============================================================================
+
+import YakkaTabs from "../YakkaTabs.astro"
+import YakkaGenesisOverview from "../YakkaGenesisOverview.astro"
+import YakkaGenesisModal from "../YakkaGenesisModal.astro"
+import { getLangFromUrl, useTranslations } from "../../i18n/utils"
+import {
+  buildGenesisViewerI18n,
+  getYakkaGenesisBadEggs,
+  getYakkaGenesisSummary,
+} from "../../data/yakkaGenesis"
+import { localizeBuild, localizeOrigin, localizeRole } from "../../lib/yakkamon/terms"
+import type { GenesisExplorerPayload } from "../../lib/yakkamon/genesisExplorer"
+
+const lang = getLangFromUrl(Astro.url)
+const t = useTranslations(lang)
+const locale = lang === "en" ? "en-US" : "es-CO"
+
+const summary = getYakkaGenesisSummary()
+const badEggs = getYakkaGenesisBadEggs()
+
+const revealedPct = ((summary.revealedCount / summary.totalSupply) * 100).toFixed(1)
+const updatedDateFormatted = new Intl.DateTimeFormat(locale, {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+}).format(new Date(summary.updatedAt))
+
+const tierCards = [
+  {
+    key: "A",
+    count: summary.byGrowthTier.A ?? 0,
+    tone: "bg-orange-500/15 text-orange-200 border-orange-400/40",
+  },
+  {
+    key: "B",
+    count: summary.byGrowthTier.B ?? 0,
+    tone: "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
+  },
+  {
+    key: "D",
+    count: summary.byGrowthTier.D ?? 0,
+    tone: "bg-purple-500/15 text-purple-200 border-purple-400/40",
+  },
+]
+
+const roleCards = [
+  {
+    key: "Fighter",
+    count: summary.byRole.Fighter ?? 0,
+    icon: "/img/yakkamon/icons/boxing_glove.webp",
+    tone: "text-rose-200 border-rose-400/30 bg-rose-500/10",
+  },
+  {
+    key: "Farmer",
+    count: summary.byRole.Farmer ?? 0,
+    icon: "/img/yakkamon/icons/sprout_soil.webp",
+    tone: "text-emerald-200 border-emerald-400/30 bg-emerald-500/10",
+  },
+  {
+    key: "Hybrid",
+    count: summary.byRole.Hybrid ?? 0,
+    icon: "/img/yakkamon/icons/hybrid.png",
+    tone: "text-purple-200 border-purple-400/30 bg-purple-500/10",
+  },
+]
+
+const buildCards = [
+  {
+    key: "Balanced",
+    count: summary.byBuild.Balanced ?? 0,
+    icon: "/img/yakkamon/roles/role_balanced.png",
+  },
+  { key: "Swift", count: summary.byBuild.Swift ?? 0, icon: "/img/yakkamon/roles/role_swift.svg" },
+  {
+    key: "Bruiser",
+    count: summary.byBuild.Bruiser ?? 0,
+    icon: "/img/yakkamon/roles/role_bruiser.png",
+  },
+  { key: "Tank", count: summary.byBuild.Tank ?? 0, icon: "/img/yakkamon/roles/role_tank.svg" },
+  {
+    key: "Glass Cannon",
+    count: summary.byBuild["Glass Cannon"] ?? 0,
+    icon: "/img/yakkamon/roles/role_glass_cannon.png",
+  },
+  {
+    key: "Support",
+    count: summary.byBuild.Support ?? 0,
+    icon: "/img/yakkamon/roles/role_support.svg",
+  },
+]
+
+const originStats = [
+  { key: "Free Mint", count: summary.byOrigin["Free Mint"] ?? 0, dot: "bg-emerald-400" },
+  { key: "Event", count: summary.byOrigin.Event ?? 0, dot: "bg-purple-400" },
+  { key: "Leaderboard", count: summary.byOrigin.Leaderboard ?? 0, dot: "bg-sky-400" },
+  { key: "Airdrop", count: summary.byOrigin.Airdrop ?? 0, dot: "bg-teal-400" },
+]
+
+const speciesOptions = ["Brazito", "Malandrix", "Salu", "Kova", "Ondi", "Raigo"]
+
+const sortPresets = [
+  { key: "id", label: t("yakkamon.genesisPage.explorer.presetId") },
+  { key: "cLv", label: t("yakkamon.genesisPage.explorer.presetCombatLv") },
+  { key: "combatTotal", label: t("yakkamon.genesisPage.explorer.presetTotal") },
+  { key: "hp", label: t("yakkamon.genesisPage.explorer.presetHp") },
+  { key: "atk", label: t("yakkamon.genesisPage.explorer.presetAtk") },
+  { key: "def", label: t("yakkamon.genesisPage.explorer.presetDef") },
+  { key: "spd", label: t("yakkamon.genesisPage.explorer.presetSpd") },
+  { key: "fLv", label: t("yakkamon.genesisPage.explorer.presetFarmLv") },
+  { key: "sta", label: t("yakkamon.genesisPage.explorer.presetSta") },
+]
+
+const explorerPayload: GenesisExplorerPayload = {
+  contract: summary.contract,
+  badEggsIds: badEggs.ids,
+  badEggsRange: badEggs.originRange,
+  viewerI18n: buildGenesisViewerI18n(lang),
+  explorerI18n: {
+    lang,
+    showing: t("yakkamon.genesisPage.explorer.showing"),
+    pageLabel: t("yakkamon.genesisPage.explorer.pageLabel"),
+    loadingBatch: t("yakkamon.genesisPage.explorer.loadingBatch"),
+    loadError: t("yakkamon.genesisPage.explorer.loadError"),
+    noResults: t("yakkamon.genesisPage.explorer.noResults"),
+    allBatchesLoaded: t("yakkamon.genesisPage.explorer.allBatchesLoaded"),
+    skillsMore: t("yakkamon.genesisPage.explorer.skillsMore"),
+    learnCount: t("yakkamon.genesisPage.explorer.learnCount"),
+    badEggStatus: t("yakkamon.genesisPage.explorer.badEggStatus"),
+    badEggRange: badEggs.originRange,
+    badEggReason: t("yakkamon.genesisPage.explorer.badEggReason"),
+    viewOnRonin: t("yakkamon.genesisPage.explorer.viewOnRonin"),
+    clickInspect: t("yakkamon.genesisPage.explorer.clickInspect"),
+  },
+}
+---
+
+<main class="w-full max-w-full lg:max-w-[1400px] mx-auto px-2 sm:px-4 pt-2 pb-14 overflow-clip">
+  <!-- Tabs compartidas de Yakkamon -->
+  <YakkaTabs activeTab="genesis" />
+
+  <!-- Dashboard Ejecutivo Oficial (22,000 NFTs on-chain) -->
+  <section
+    id="yakka-genesis-dashboard"
+    class="relative rounded-3xl p-5 sm:p-7 mb-8 border border-white/10 bg-gradient-to-b from-white/[0.04] via-white/[0.015] to-transparent overflow-hidden shadow-2xl"
+  >
+    <div
+      class="pointer-events-none absolute -top-24 right-1/4 w-72 h-72 rounded-full bg-purple-500/10 blur-3xl"
+    >
+    </div>
+    <div
+      class="pointer-events-none absolute -bottom-24 left-1/4 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl"
+    >
+    </div>
+
+    <div
+      class="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5 px-1"
+    >
+      <div>
+        <span
+          class="text-[10px] font-mono uppercase tracking-[0.2em] text-purple-300 font-semibold block mb-1"
+        >
+          {t("yakkamon.genesisPage.hero.badge")}
+        </span>
+        <h1
+          class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none"
+          data-pagefind-weight="10"
+        >
+          {t("yakkamon.genesisPage.hero.heading")}{" "}
+          <span class="text-emerald-400">{t("yakkamon.genesisPage.hero.headingAccent")}</span>
+        </h1>
+        <p class="font-sans text-xs sm:text-sm text-white/70 mt-1.5 max-w-2xl leading-relaxed">
+          {
+            t("yakkamon.genesisPage.hero.desc")
+              .replace("{total}", summary.totalSupply.toLocaleString(locale))
+              .replace("{revealed}", summary.revealedCount.toLocaleString(locale))
+              .replace("{badEggs}", summary.badEggsCount.toLocaleString(locale))
+          }
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <span
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/10 text-[11px] font-mono text-terminal-secondary"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>{t("yakkamon.genesisPage.hero.snapshotLabel")}</span>
+          <strong class="text-white">{updatedDateFormatted}</strong>
+        </span>
+        <a
+          href={`https://app.roninchain.com/token/${summary.contract}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-mono font-semibold text-emerald-300 transition-colors"
+        >
+          <span>{t("yakkamon.genesisPage.hero.contractBtn")}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 4 KPIs Principales -->
+    <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      <div
+        class="rounded-2xl border border-white/10 bg-black/30 p-3.5 flex items-center gap-3 min-w-0"
+      >
+        <div
+          class="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center shrink-0"
+        >
+          <img
+            src="/img/yakkamon/icons/genesis_nft_drop.png"
+            alt=""
+            class="w-6 h-6 object-contain pixelated"
+          />
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted truncate">
+            {t("yakkamon.genesisPage.kpi.supplyLabel")}
+          </div>
+          <div class="text-lg font-black text-white leading-tight tabular-nums">
+            {summary.totalSupply.toLocaleString(locale)}
+          </div>
+          <div class="text-[10px] font-mono text-white/60 truncate">
+            {
+              t("yakkamon.genesisPage.kpi.supplySub").replace(
+                "{hidden}",
+                summary.hiddenCount.toLocaleString(locale),
+              )
+            }
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="rounded-2xl border border-white/10 bg-black/30 p-3.5 flex items-center gap-3 min-w-0"
+      >
+        <div
+          class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0 overflow-hidden"
+        >
+          <img src="/img/cripto/yakkamon.webp" alt="" class="w-6 h-6 rounded-full object-cover" />
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted truncate">
+            {t("yakkamon.genesisPage.kpi.revealedLabel")}
+          </div>
+          <div class="text-lg font-black text-emerald-400 leading-tight tabular-nums">
+            {summary.revealedCount.toLocaleString(locale)}
+          </div>
+          <div class="text-[10px] font-mono text-emerald-200/80 truncate">
+            {t("yakkamon.genesisPage.kpi.revealedSub").replace("{pct}", revealedPct)}
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="rounded-2xl border border-white/10 bg-black/30 p-3.5 flex items-center gap-3 min-w-0"
+      >
+        <div
+          class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-400/25 flex items-center justify-center shrink-0"
+        >
+          <img
+            src="/img/yakkamon/species/raigo.webp"
+            alt=""
+            class="w-7 h-7 object-contain pixelated"
+          />
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted truncate">
+            {t("yakkamon.genesisPage.kpi.dragonsLabel")}
+          </div>
+          <div class="text-lg font-black text-purple-300 leading-tight tabular-nums">
+            {(summary.byTier.legendary ?? 0).toLocaleString(locale)}
+          </div>
+          <div class="text-[10px] font-mono text-purple-200/80 truncate">
+            {t("yakkamon.genesisPage.kpi.dragonsSub")}
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="rounded-2xl border border-white/10 bg-black/30 p-3.5 flex items-center gap-3 min-w-0"
+      >
+        <div
+          class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-400/25 flex items-center justify-center shrink-0"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            class="w-5 h-5 text-rose-400"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 3c-3.8 0-7 4.7-7 10a7 7 0 0 0 14 0c0-5.3-3.2-10-7-10Z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="m12 7-2 4 3 2-2 4"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted truncate">
+            {t("yakkamon.genesisPage.kpi.badEggsLabel")}
+          </div>
+          <div class="text-lg font-black text-rose-400 leading-tight tabular-nums">
+            {summary.badEggsCount.toLocaleString(locale)}
+          </div>
+          <div class="text-[10px] font-mono text-rose-200/80 truncate">
+            {t("yakkamon.genesisPage.kpi.badEggsSub").replace("{range}", badEggs.originRange)}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desglose Analítico + Filtros Rápidos con 1 Clic -->
+    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <!-- Grados de Crecimiento + Roles + Orígenes -->
+      <div class="rounded-2xl border border-white/10 bg-black/25 p-4 space-y-3.5">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span
+              class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted font-semibold"
+            >
+              {t("yakkamon.genesisPage.dash.tiersTitle")}
+            </span>
+            <span class="text-[10px] font-mono text-white/40">
+              {t("yakkamon.genesisPage.dash.filterHint")}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {
+              tierCards.map((tc) => (
+                <button
+                  type="button"
+                  data-dash-filter-tier={tc.key}
+                  class={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-mono transition-transform hover:-translate-y-0.5 cursor-pointer ${tc.tone}`}
+                >
+                  <span class="font-black">
+                    {t("yakkamon.viewer.tierPrefix")} {tc.key}
+                  </span>
+                  <span class="font-bold tabular-nums opacity-90">
+                    {tc.count.toLocaleString(locale)}
+                  </span>
+                  {tc.count === 1 && (
+                    <span class="text-[9px] uppercase px-1 rounded bg-black/30">
+                      {t("yakkamon.genesisPage.dash.tierOneOf")}
+                    </span>
+                  )}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.06]">
+          <div>
+            <div
+              class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted font-semibold mb-2"
+            >
+              {t("yakkamon.genesisPage.dash.rolesTitle")}
+            </div>
+            <div class="space-y-1.5">
+              {
+                roleCards.map((rc) => (
+                  <div
+                    class={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-mono ${rc.tone}`}
+                  >
+                    <span class="inline-flex items-center gap-1.5 font-semibold">
+                      <img src={rc.icon} alt="" class="w-3.5 h-3.5 object-contain shrink-0" />
+                      <span>{localizeRole(rc.key, lang)}</span>
+                    </span>
+                    <span class="font-bold tabular-nums">{rc.count.toLocaleString(locale)}</span>
+                  </div>
+                ))
+              }
+            </div>
+          </div>
+
+          <div>
+            <div
+              class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted font-semibold mb-2"
+            >
+              {t("yakkamon.genesisPage.dash.originsTitle")}
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              {
+                originStats.map((org) => (
+                  <div class="px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/10 text-[11px] font-mono">
+                    <div class="flex items-center gap-1.5 text-terminal-secondary truncate">
+                      <span class={`w-1.5 h-1.5 rounded-full shrink-0 ${org.dot}`} />
+                      <span class="truncate">{localizeOrigin(org.key, lang)}</span>
+                    </div>
+                    <div class="font-bold text-white tabular-nums mt-0.5">
+                      {org.count.toLocaleString(locale)}
+                    </div>
+                  </div>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arquetipos (Builds) Clicables -->
+      <div class="rounded-2xl border border-white/10 bg-black/25 p-4 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span
+              class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted font-semibold"
+            >
+              {t("yakkamon.genesisPage.dash.buildsTitle")}
+            </span>
+            <span class="text-[10px] font-mono text-white/40">
+              {t("yakkamon.genesisPage.dash.filterHint")}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {
+              buildCards.map((bc) => {
+                const pct = ((bc.count / summary.revealedCount) * 100).toFixed(1)
+                return (
+                  <button
+                    type="button"
+                    data-dash-filter-build={bc.key}
+                    class="group text-left p-2.5 rounded-xl bg-white/[0.03] hover:bg-emerald-500/10 border border-white/10 hover:border-emerald-400/35 transition-all cursor-pointer"
+                  >
+                    <div class="flex items-center gap-2 mb-1">
+                      <img src={bc.icon} alt="" class="w-4 h-4 object-contain shrink-0" />
+                      <span class="text-xs font-mono font-bold text-white group-hover:text-emerald-300 truncate transition-colors">
+                        {localizeBuild(bc.key, lang)}
+                      </span>
+                    </div>
+                    <div class="flex items-baseline justify-between font-mono tabular-nums">
+                      <span class="text-sm font-black text-white/90">
+                        {bc.count.toLocaleString(locale)}
+                      </span>
+                      <span class="text-[10px] text-white/45">{pct}%</span>
+                    </div>
+                  </button>
+                )
+              })
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Explorador Completo Interactuante (21,172 Revelados + 828 Bad Eggs) -->
+  <section id="genesis-explorer-section" class="mb-12 scroll-mt-6">
+    <div id="genesis-explorer-root">
+      <!-- Cabecera + Tabs de Lotes JSON -->
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3 px-1">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="section-prompt text-lg sm:text-xl font-bold text-white tracking-tight">
+              {t("yakkamon.genesisPage.explorer.title")}
+            </h2>
+            <span
+              id="gen-showing-badge"
+              class="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-[11px] font-mono text-emerald-300 font-semibold tabular-nums"
+            >
+              {
+                t("yakkamon.genesisPage.explorer.showing")
+                  .replace("{visible}", summary.revealedCount.toLocaleString(locale))
+                  .replace("{total}", summary.revealedCount.toLocaleString(locale))
+              }
+            </span>
+            <span id="gen-status-text" class="text-[11px] font-mono text-white/50"></span>
+          </div>
+          <p class="text-xs font-sans text-white/60 mt-1">
+            {t("yakkamon.genesisPage.explorer.subtitle")}
+          </p>
+        </div>
+
+        <!-- Tabs de Batch -->
+        <div
+          class="flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-black/35 border border-white/10 shrink-0"
+        >
+          <button
+            type="button"
+            data-genesis-batch="all"
+            aria-pressed="true"
+            class="px-2.5 py-1.5 rounded-xl border text-[11px] font-mono font-semibold bg-emerald-500/20 text-emerald-300 border-emerald-500/35 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t("yakkamon.genesisPage.explorer.batchAll")} ({
+              summary.revealedCount.toLocaleString(locale)
+            })
+          </button>
+          <button
+            type="button"
+            data-genesis-batch="legendary"
+            aria-pressed="false"
+            class="px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] font-mono font-semibold text-white/65 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t("yakkamon.genesisPage.explorer.batchLegendary")} ({
+              (summary.byTier.legendary ?? 0).toLocaleString(locale)
+            })
+          </button>
+          <button
+            type="button"
+            data-genesis-batch="rare"
+            aria-pressed="false"
+            class="px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] font-mono font-semibold text-white/65 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t("yakkamon.genesisPage.explorer.batchRare")} ({
+              (summary.byTier.rare ?? 0).toLocaleString(locale)
+            })
+          </button>
+          <button
+            type="button"
+            data-genesis-batch="uncommon"
+            aria-pressed="false"
+            class="px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] font-mono font-semibold text-white/65 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t("yakkamon.genesisPage.explorer.batchUncommon")} ({
+              (summary.byTier.uncommon ?? 0).toLocaleString(locale)
+            })
+          </button>
+          <button
+            type="button"
+            data-genesis-batch="bad_eggs"
+            aria-pressed="false"
+            class="px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] font-mono font-semibold text-white/65 hover:text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t("yakkamon.genesisPage.explorer.batchBadEggs")} ({
+              summary.badEggsCount.toLocaleString(locale)
+            })
+          </button>
+        </div>
+      </div>
+
+      <!-- Buscador + Selects Multi-Filtro -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 mb-3 px-1">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <input
+            id="gen-search"
+            type="search"
+            placeholder={t("yakkamon.genesisPage.explorer.searchPlaceholder")}
+            class="input-premium h-8 px-3 rounded-xl text-xs font-mono w-full sm:w-64"
+          />
+
+          <div id="gen-filters-bar" class="flex flex-wrap items-center gap-2">
+            <select
+              id="gen-filter-species"
+              class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+            >
+              <option value="all">{t("yakkamon.genesisPage.explorer.allSpecies")}</option>
+              {
+                speciesOptions.map((sp) => (
+                  <option value={sp}>
+                    {sp} ({(summary.bySpecies[sp] ?? 0).toLocaleString(locale)})
+                  </option>
+                ))
+              }
+            </select>
+
+            <select
+              id="gen-filter-role"
+              class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+            >
+              <option value="all">{t("yakkamon.genesisPage.explorer.allRoles")}</option>
+              {
+                roleCards.map((rc) => (
+                  <option value={rc.key}>
+                    {localizeRole(rc.key, lang)} ({rc.count.toLocaleString(locale)})
+                  </option>
+                ))
+              }
+            </select>
+
+            <select
+              id="gen-filter-build"
+              class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+            >
+              <option value="all">{t("yakkamon.genesisPage.explorer.allBuilds")}</option>
+              {
+                buildCards.map((bc) => (
+                  <option value={bc.key}>
+                    {localizeBuild(bc.key, lang)} ({bc.count.toLocaleString(locale)})
+                  </option>
+                ))
+              }
+            </select>
+
+            <select
+              id="gen-filter-origin"
+              class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+            >
+              <option value="all">{t("yakkamon.genesisPage.explorer.allOrigins")}</option>
+              {
+                originStats.map((org) => (
+                  <option value={org.key}>
+                    {localizeOrigin(org.key, lang)} ({org.count.toLocaleString(locale)})
+                  </option>
+                ))
+              }
+            </select>
+
+            <select
+              id="gen-filter-tier"
+              class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+            >
+              <option value="all">{t("yakkamon.genesisPage.explorer.allTiers")}</option>
+              {
+                tierCards.map((tc) => (
+                  <option value={tc.key}>
+                    {t("yakkamon.viewer.tierPrefix")} {tc.key} ({tc.count.toLocaleString(locale)})
+                  </option>
+                ))
+              }
+            </select>
+          </div>
+
+          <button
+            type="button"
+            id="gen-reset-btn"
+            class="hidden h-8 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-mono text-white/75 hover:text-white transition-colors cursor-pointer"
+          >
+            {t("yakkamon.genesisPage.explorer.reset")}
+          </button>
+        </div>
+      </div>
+
+      <!-- Presets de Ranking + Paginación Superior -->
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 mb-3 px-1">
+        <div id="gen-presets-bar" class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted mr-1">
+            {t("yakkamon.genesisPage.explorer.sortLabel")}
+          </span>
+          {
+            sortPresets.map((p) => (
+              <button
+                type="button"
+                data-gen-preset={p.key}
+                class="px-2 py-1 rounded-lg border border-white/10 bg-black/35 text-[11px] font-mono text-white/65 hover:text-white transition-colors cursor-pointer"
+              >
+                {p.label}
+              </button>
+            ))
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            id="gen-page-size"
+            class="input-premium h-7 px-2 rounded-lg text-[11px] font-mono cursor-pointer"
+          >
+            <option value="50" selected
+              >{t("yakkamon.genesisPage.explorer.perPage").replace("{n}", "50")}</option
+            >
+            <option value="100"
+              >{t("yakkamon.genesisPage.explorer.perPage").replace("{n}", "100")}</option
+            >
+            <option value="200"
+              >{t("yakkamon.genesisPage.explorer.perPage").replace("{n}", "200")}</option
+            >
+          </select>
+
+          <button
+            type="button"
+            data-gen-prev
+            disabled
+            class="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-[11px] font-mono text-white cursor-pointer transition-colors"
+          >
+            ← {t("yakkamon.genesisPage.explorer.prevPage")}
+          </button>
+          <span
+            data-gen-page-label
+            class="text-[11px] font-mono text-terminal-secondary tabular-nums"
+          >
+            —
+          </span>
+          <button
+            type="button"
+            data-gen-next
+            disabled
+            class="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-[11px] font-mono text-white cursor-pointer transition-colors"
+          >
+            {t("yakkamon.genesisPage.explorer.nextPage")} →
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabla Principal de Genesis Revelados (10 columnas) -->
+      <div
+        id="gen-table-wrap"
+        class="rounded-2xl border border-terminal-border overflow-hidden bg-black/30"
+      >
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="ops-table">
+            <thead>
+              <tr class="select-none">
+                <th
+                  scope="col"
+                  class="w-1 whitespace-nowrap cursor-pointer hover:text-emerald-300 transition-colors"
+                  data-gen-sort="id"
+                >
+                  {t("yakkamon.genesisPage.explorer.colId")} ↕
+                </th>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colMonster")}</th>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colRoleBuild")}</th>
+                <th
+                  scope="col"
+                  class="whitespace-nowrap cursor-pointer hover:text-emerald-300 transition-colors"
+                  data-gen-sort="cLv"
+                >
+                  {t("yakkamon.genesisPage.explorer.colLevels")} ↕
+                </th>
+                <th
+                  scope="col"
+                  class="!text-right whitespace-nowrap cursor-pointer hover:text-emerald-300 transition-colors"
+                  data-gen-sort="hp"
+                >
+                  {t("yakkamon.viewer.statHp")} ↕
+                </th>
+                <th
+                  scope="col"
+                  class="!text-right whitespace-nowrap cursor-pointer hover:text-rose-300 transition-colors"
+                  data-gen-sort="atk"
+                >
+                  {t("yakkamon.viewer.statAtk")} ↕
+                </th>
+                <th
+                  scope="col"
+                  class="!text-right whitespace-nowrap cursor-pointer hover:text-sky-300 transition-colors"
+                  data-gen-sort="def"
+                >
+                  {t("yakkamon.viewer.statDef")} ↕
+                </th>
+                <th
+                  scope="col"
+                  class="!text-right whitespace-nowrap cursor-pointer hover:text-amber-300 transition-colors"
+                  data-gen-sort="spd"
+                >
+                  {t("yakkamon.viewer.statSpd")} ↕
+                </th>
+                <th
+                  scope="col"
+                  class="!text-right whitespace-nowrap cursor-pointer hover:text-white transition-colors"
+                  data-gen-sort="combatTotal"
+                >
+                  {t("yakkamon.genesisPage.explorer.colTotalSta")} ↕
+                </th>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colSkills")}</th>
+              </tr>
+            </thead>
+            <tbody id="gen-tbody">
+              <tr id="gen-empty-row" class="hidden">
+                <td colspan="10" class="text-center py-10 text-xs font-mono text-white/50">
+                  {t("yakkamon.genesisPage.explorer.noResults")}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tabla de Bad Eggs (828 NFTs anulados) -->
+      <div
+        id="gen-bad-eggs-wrap"
+        class="hidden rounded-2xl border border-rose-500/25 overflow-hidden bg-black/30"
+      >
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="ops-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colId")}</th>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colBadStatus")}</th>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colBadRange")}</th>
+                <th scope="col">{t("yakkamon.genesisPage.explorer.colBadReason")}</th>
+                <th scope="col" class="!text-right">
+                  {t("yakkamon.genesisPage.explorer.colBadLink")}
+                </th>
+              </tr>
+            </thead>
+            <tbody id="gen-bad-eggs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Paginación Inferior -->
+      <div class="flex items-center justify-end gap-2 mt-3 px-1">
+        <button
+          type="button"
+          data-gen-prev
+          disabled
+          class="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-[11px] font-mono text-white cursor-pointer transition-colors"
+        >
+          ← {t("yakkamon.genesisPage.explorer.prevPage")}
+        </button>
+        <span
+          data-gen-page-label
+          class="text-[11px] font-mono text-terminal-secondary tabular-nums"
+        >
+          —
+        </span>
+        <button
+          type="button"
+          data-gen-next
+          disabled
+          class="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-[11px] font-mono text-white cursor-pointer transition-colors"
+        >
+          {t("yakkamon.genesisPage.explorer.nextPage")} →
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resumen Visual de las 6 Especies + Distribución Oficial -->
+  <YakkaGenesisOverview sectionId="genesis-overview" />
+</main>
+
+<!-- Modal Oficial Compartido de Detalle Genesis -->
+<YakkaGenesisModal />
+
+<script
+  type="application/json"
+  id="yakka-genesis-explorer-payload"
+  set:html={JSON.stringify(explorerPayload)}
+/>
+
+<script>
+  import { initGenesisExplorer } from "../../lib/yakkamon/genesisExplorer"
+
+  initGenesisExplorer()
+  document.addEventListener("astro:page-load", initGenesisExplorer)
+</script>

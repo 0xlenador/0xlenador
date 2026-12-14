@@ -1,60 +1,71 @@
-# Scripts de Automatización
+# Guía Rápida de Scripts
 
-Este directorio contiene scripts de Node.js diseñados para facilitar tareas repetitivas y de mantenimiento en el proyecto. 
-
-Para ejecutar los scripts, te recomendamos usar siempre los comandos definidos en el `package.json` mediante `npm run`.
+Todos los comandos se ejecutan desde la **raíz del proyecto** usando `pnpm` o `node` / `python`.
 
 ---
 
-## Comandos Disponibles
+## 1. Los que TÚ ejecutas manualmente (uso frecuente)
 
-### 1. Actualizar Directorio de Enlaces
-**Comando:**
+### Actualizar enlaces del Directorio Web3 (`update-directory.mjs`)
+
+Alimenta la página `/lista-web3/` (`/en/web3-list/`). **Nunca edites `directory.json` a mano**, haz siempre estos 4 pasos:
+
+1. Abre tu hoja de cálculo (Excel / Google Sheets) con las columnas `nombre`, `categoria`, `tags` y `enlace` _(cualquier otra columna se ignora)_.
+2. Expórtala como **TSV** (valores separados por tabulaciones) y reemplaza dentro de `src/content/data/`:
+   - `0xL-links-ref.tsv` → enlaces con referido _(quedan como `sponsored: true`)_.
+   - `0xL-links-noref.tsv` → enlaces normales _(quedan como `sponsored: false`)_.
+3. Si agregaste un sitio nuevo, sube su logo a `public/img/cripto/{nombre-en-minusculas-con-guiones}.webp`.
+4. Ejecuta en terminal:
+
 ```bash
 pnpm run update-links
 ```
 
-**¿Qué hace este script?**
-- Busca **estrictamente** los archivos `0xL-links-ref.tsv` y `0xL-links-noref.tsv` dentro de la carpeta `src/content/data/`.
-- Ignora cualquier otro archivo, e ignora cualquier columna extraña en los TSV que no sean `nombre`, `categoria`, `tags`, `enlace`.
-- Automáticamente etiqueta como referidos/patrocinados (`sponsored: true`) a **todos** los enlaces provenientes de `0xL-links-ref.tsv` y como normales (`sponsored: false`) a los de `0xL-links-noref.tsv`.
-- Genera el `id` y deduce la ruta del logo para cada registro.
-- Une toda la información y actualiza el archivo central `src/content/data/directory.json`.
+Esto regenera automáticamente `src/content/data/directory.json`.
 
-### 2. Recolector de Datos Financieros (`fetch_stocks.py`)
-**Comando:**
+---
+
+## 2. Los que corren solos por Bot (GitHub Actions)
+
+No necesitas ejecutarlos; el bot los corre y hace commit a `main` automáticamente _(recuerda hacer `git pull --rebase origin main` antes de pushear cambios tuyos)_.
+
+### Acciones y Criptos para Valor Intrínseco (`fetch_stocks.py`)
+
+- **Automatización:** corre cada hora al minuto `:12` (`.github/workflows/fetch_stocks.yml`).
+- **Qué hace:** lee tus listas en `src/content/data/tickers.txt` (acciones) y `src/content/data/cryptos.json` (criptos + su FCF manual), consulta Yahoo Finance y actualiza `src/content/data/stocks_data.json`.
+- **Cómo agregar una acción o cripto nueva:** solo agrégala a `tickers.txt` o `cryptos.json`; en la siguiente hora el bot la descarga solo.
+- **Si un día quieres correrlo a mano** _(requiere Python con `yfinance` y `pandas`)_:
+
 ```bash
 python scripts/fetch_stocks.py
 ```
 
-**¿Qué hace este script?**
-- Se conecta a la API de Yahoo Finance para extraer datos en vivo.
-- Lee los símbolos de activos desde `src/content/data/tickers.txt` y `src/content/data/cryptos.json`.
-- Descarga datos financieros clave como Precio, Market Cap, Acciones en circulación y Free Cash Flow (FCF).
-- Genera y actualiza el archivo maestro `src/content/data/stocks_data.json`.
-*(Nota: Normalmente este script es ejecutado de forma automatizada por un bot en Github Actions).*
+### Mercado e Historial de Sunflower Land (`update_sfl.js`)
 
-### 3. Motor Analítico de Mercado SFL (`update_sfl.js`)
-**Comando:**
+- **Automatización:** corre 1 vez al día a las `00:00 UTC` (`.github/workflows/sfl_cron.yml`). _(Los precios en vivo de producción los refresca aparte Cloudflare Worker cada 15 min)._
+- **Qué hace:** cruza el mercado SFL con precios de CoinGecko, archiva historial semestral en `data/sfl_history/` y actualiza `public/api/sfl/sfl_data.json`, `public/api/sfl/sfl_buds.json` y `src/content/data/sfl/buds.json`.
+- **Ejecución manual** _(opcional, usa `SFL_API_KEY` si está definida)_:
+
 ```bash
 node scripts/update_sfl.js
 ```
 
-**¿Qué hace este script?**
-- Actúa como una "Máquina del Tiempo": descarga hasta 7 meses de historial de precios del mercado de Sunflower Land, usando un sistema de caché semestral (`data/sfl_history/`) para ser súper eficiente.
-- Cruza la información del juego con datos de **CoinGecko** para calcular exactamente cuántos Dólares (USD) movió cada ítem.
-- Genera cálculos matemáticos listos para graficar (volumen 24h/7d, líneas de tendencia sparkline, etc.).
-- Exporta toda esta inteligencia de mercado al archivo maestro `public/api/sfl/sfl_data.json`.
-*(Nota: Bot de Github Actions).*
+### Volumen y Whale Traders de SFL (`update_dashboard.js`)
 
-### 4. Tendencias Rápidas de SFL (`update_dashboard.js`)
-**Comando:**
+- **Automatización:** corre junto a `update_sfl.js` todos los días (`.github/workflows/sfl_cron.yml`).
+- **Qué hace:** consulta las tendencias del mercado SFL (con `SFL_TOKEN` y `SFL_API_KEY`) y guarda el resumen en `public/api/sfl/sfl_dashboard.json`.
+- **Ejecución manual** _(opcional)_:
+
 ```bash
 node scripts/update_dashboard.js
 ```
 
-**¿Qué hace este script?**
-- Se conecta de forma privada a la API de SFL utilizando un Token de autenticación JWT.
-- Descarga una "fotografía" rápida del ecosistema: Volumen total del mercado en las últimas horas y los intercambios más grandes (Whale Traders).
-- Lo guarda en `public/api/sfl/sfl_dashboard.json` para mostrar un resumen económico rápido en la web.
-*(Nota: Bot de Github Actions).*
+---
+
+## 3. Utilidades puntuales (solo cuando necesites refrescar algo específico)
+
+| Script                    | Cuándo usarlo                                                                                 | Comando                                                                         | Qué genera / actualiza             |
+| ------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
+| `fetch_yakka_genesis.mjs` | Cuando revelen nuevos Monster Genesis de Yakkamon y quieras recalcular rarezas y conteos.     | `node scripts/fetch_yakka_genesis.mjs` _(o `--from raw.json` si ya escaneaste)_ | `public/api/yakka/genesis/*.json`  |
+| `fetch_buds_traits.js`    | Solo si faltan potenciadores de Buds en el JSON maestro (`update_sfl.js` ya baja los nuevos). | `node scripts/fetch_buds_traits.js`                                             | `src/content/data/sfl/buds.json`   |
+| `download_sfl_fish.js`    | Cuando Sunflower Land agregue peces nuevos y quieras bajar sus sprites desde `sfl.world`.     | `node scripts/download_sfl_fish.js`                                             | `public/img/sunflowerland/fish/a/` |

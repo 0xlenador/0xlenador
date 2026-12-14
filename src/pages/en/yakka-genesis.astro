@@ -1,0 +1,20 @@
+---
+import Layout from "../../layouts/Layout.astro"
+import YakkaGenesisView from "../../components/views/YakkaGenesisView.astro"
+import { useTranslations } from "../../i18n"
+import { buildYakkaGenesisPageSchema } from "../../data/yakkaGenesis"
+
+const lang = "en"
+const t = useTranslations(lang)
+const schema = buildYakkaGenesisPageSchema(lang, Astro.site)
+---
+
+<Layout
+  title={t("yakkamon.genesisPage.seo.title")}
+  description={t("yakkamon.genesisPage.seo.description")}
+  image="/img/cripto/yakkamon.webp"
+  schema={schema}
+  customSpacing
+>
+  <YakkaGenesisView />
+</Layout>

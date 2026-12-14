@@ -131,7 +131,38 @@ export interface ViewerI18n {
   rarityGuaranteed: string
 }
 
-interface ParsedGenesisMonster {
+export interface GenesisCompactRecord {
+  id: number
+  m?: string
+  o?: string
+  ro?: string
+  b?: string
+  t?: string
+  sig?: string
+  cLv?: number
+  hp?: number
+  atk?: number
+  def?: number
+  spd?: number
+  fLv?: number
+  sta?: number
+  cs?: string[]
+  csl?: string[]
+  fs?: string[]
+  fsl?: string[]
+}
+
+export interface GenesisBatchMeta {
+  species?: string
+  inGameRarity?: string
+  type?: string
+  role?: string
+  total?: number
+  countsBySpecies?: Record<string, number>
+  speciesAbilities?: Record<string, string>
+}
+
+export interface ParsedGenesisMonster {
   tokenId: number
   title: string
   species: string
@@ -166,7 +197,7 @@ interface ParsedGenesisMonster {
   extraTraits: Array<{ label: string; value: string }>
 }
 
-const LOCAL_GENESIS_SPRITES: Record<string, string> = {
+export const LOCAL_GENESIS_SPRITES: Record<string, string> = {
   brazito: "/img/yakkamon/species/brazito.webp",
   raigo: "/img/yakkamon/species/raigo.webp",
   ondi: "/img/yakkamon/species/ondi.webp",
@@ -255,7 +286,7 @@ const GROWTH_TIER_COLORS: Record<string, string> = {
   F: "bg-[#8f8578] shadow-[0_2px_0_rgba(0,0,0,0.4)]",
 }
 
-function getRarityStyle(rarity: string) {
+export function getRarityStyle(rarity: string) {
   return RARITY_STYLES[rarity.trim().toLowerCase()] || DEFAULT_RARITY_STYLE
 }
 
@@ -307,7 +338,7 @@ function parseLearnLevels(description: string): Map<string, number> {
   return levels
 }
 
-function parseMonster(
+export function parseMonster(
   raw: YakkaMetadataResponse,
   fallbackId: number,
   lang: YakkaLang = "en",
@@ -383,11 +414,77 @@ function parseMonster(
   }
 }
 
+export function compactToMetadata(
+  rec: GenesisCompactRecord,
+  meta: GenesisBatchMeta,
+): YakkaMetadataResponse {
+  const species = rec.m || meta.species || "Brazito"
+  const role = rec.ro || meta.role || ""
+  const supply =
+    meta.countsBySpecies && meta.countsBySpecies[species]
+      ? meta.countsBySpecies[species]
+      : meta.total
+  const ability = meta.speciesAbilities?.[species]
+  const attrs: YakkaMetadataAttribute[] = [
+    { trait_type: "Monster", value: species, display_type: "string" },
+    { trait_type: "Rarity", value: meta.inGameRarity || "Rare", display_type: "string" },
+    { trait_type: "Type", value: meta.type || "Fire", display_type: "string" },
+    { trait_type: "Generation", value: "Genesis", display_type: "string" },
+    { trait_type: "Status", value: "Revealed", display_type: "string" },
+  ]
+  if (role) attrs.push({ trait_type: "Role", value: role, display_type: "string" })
+  if (rec.b) attrs.push({ trait_type: "Build", value: rec.b, display_type: "string" })
+  if (rec.t) attrs.push({ trait_type: "Growth Tier", value: rec.t, display_type: "string" })
+  if (rec.sig) attrs.push({ trait_type: "Signature Skill", value: rec.sig, display_type: "string" })
+  if (rec.o) attrs.push({ trait_type: "Origin", value: rec.o, display_type: "string" })
+  if (ability) attrs.push({ trait_type: "Ability", value: ability, display_type: "string" })
+  if (supply) attrs.push({ trait_type: "Supply", value: supply, display_type: "number" })
+  if (rec.cLv !== undefined) {
+    attrs.push({ trait_type: "Combat Level", value: rec.cLv, display_type: "number" })
+  }
+  if (rec.hp !== undefined) attrs.push({ trait_type: "HP", value: rec.hp, display_type: "number" })
+  if (rec.atk !== undefined) {
+    attrs.push({ trait_type: "Attack", value: rec.atk, display_type: "number" })
+  }
+  if (rec.def !== undefined) {
+    attrs.push({ trait_type: "Defence", value: rec.def, display_type: "number" })
+  }
+  if (rec.spd !== undefined) {
+    attrs.push({ trait_type: "Speed", value: rec.spd, display_type: "number" })
+  }
+  if (rec.fLv !== undefined) {
+    attrs.push({ trait_type: "Farm Level", value: rec.fLv, display_type: "number" })
+  }
+  if (rec.sta !== undefined) {
+    attrs.push({ trait_type: "Stamina", value: rec.sta, display_type: "number" })
+  }
+  for (const s of rec.cs || []) {
+    attrs.push({ trait_type: "Combat Skill", value: s, display_type: "string" })
+  }
+  for (const s of rec.csl || []) {
+    attrs.push({ trait_type: "Combat Skill To Learn", value: s, display_type: "string" })
+  }
+  for (const s of rec.fs || []) {
+    attrs.push({ trait_type: "Farm Skill", value: s, display_type: "string" })
+  }
+  for (const s of rec.fsl || []) {
+    attrs.push({ trait_type: "Farm Skill To Learn", value: s, display_type: "string" })
+  }
+
+  return {
+    name: `Yakkamon #${rec.id}`,
+    external_url: "https://yakkamon.com",
+    attributes: attrs,
+  }
+}
+
 let skillLookupCache: Map<string, YakkaSkillCatalogEntry> | null = null
 let skillCatalogLang: YakkaLang | null = null
 let skillCatalogPromise: Promise<Map<string, YakkaSkillCatalogEntry>> | null = null
 
-async function getSkillCatalog(lang: YakkaLang): Promise<Map<string, YakkaSkillCatalogEntry>> {
+export async function getSkillCatalog(
+  lang: YakkaLang,
+): Promise<Map<string, YakkaSkillCatalogEntry>> {
   if (skillLookupCache && skillCatalogLang === lang) return skillLookupCache
   if (skillCatalogLang !== lang) {
     skillLookupCache = null
@@ -963,46 +1060,25 @@ function createOrbitalStage(
 const memoryCache = new Map<string, ParsedGenesisMonster>()
 let globalListenersAttached = false
 
-export function initGenesisViewer(): void {
-  const root = document.getElementById("yakka-genesis-viewer")
-  if (!root || root.dataset.init === "true") return
-  root.dataset.init = "true"
+export interface GenesisModalNav {
+  hasPrev?: boolean
+  hasNext?: boolean
+}
 
-  let i18n: ViewerI18n
-  let initialRaw: YakkaMetadataResponse
-  try {
-    i18n = JSON.parse(root.dataset.i18n || "{}") as ViewerI18n
-    initialRaw = JSON.parse(root.dataset.initial || "{}") as YakkaMetadataResponse
-  } catch {
-    return
-  }
+export interface GenesisModalController {
+  open: (monster: ParsedGenesisMonster, nav?: GenesisModalNav) => Promise<void>
+  update: (monster: ParsedGenesisMonster, nav?: GenesisModalNav) => void
+  close: () => void
+  isOpen: () => boolean
+  setNavDisabled: (nav: GenesisModalNav) => void
+  getCurrentTokenId: () => number | null
+}
 
-  const getMaxGenesisId = (): number => {
-    const parsed = Number.parseInt(root.dataset.maxId || "22000", 10)
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 22000
-  }
-
-  const form = document.getElementById("yakka-genesis-form") as HTMLFormElement | null
-  const input = document.getElementById("yakka-genesis-id-input") as HTMLInputElement | null
-  const submitBtn = document.getElementById("yakka-genesis-search-btn") as HTMLButtonElement | null
-  const openModalBtn = document.getElementById(
-    "yakka-genesis-open-modal",
-  ) as HTMLButtonElement | null
-  const statusEl = document.getElementById("yakka-gv-status")
-  const modeBtn = document.getElementById("yakka-gv-mode-btn") as HTMLButtonElement | null
-
-  const spriteEl = document.getElementById("yakka-gv-sprite") as HTMLImageElement | null
-  const nameEl = document.getElementById("yakka-gv-name")
-  const idEl = document.getElementById("yakka-gv-id")
-  const compactStaminaBar = document.getElementById("yakka-gv-stamina-bar")
-  const rarityEl = document.getElementById("yakka-gv-rarity")
-  const metaLineEl = document.getElementById("yakka-gv-meta")
-
-  const statSlots = [1, 2, 3, 4].map((idx) => ({
-    label: document.getElementById(`yakka-gv-label-${idx}`),
-    value: document.getElementById(`yakka-gv-val-${idx}`),
-  }))
-
+export function mountGenesisModalController(opts: {
+  i18n: ViewerI18n
+  onPrev?: () => void
+  onNext?: () => void
+}): GenesisModalController | null {
   const modal = document.getElementById("yakka-genesis-modal")
   const modalBackdrop = document.getElementById("yakka-modal-backdrop")
   const modalCloseBtn = document.getElementById("yakka-modal-close")
@@ -1020,144 +1096,25 @@ export function initGenesisViewer(): void {
   ) as HTMLAnchorElement | null
   const modalAuraEl = document.getElementById("yakka-modal-aura")
 
+  if (!modal || !modalBodyEl) return null
+
+  const { i18n } = opts
   const viewerLang: YakkaLang = i18n.lang || "en"
-  let currentMonster = parseMonster(initialRaw, 1, viewerLang)
-  let compactHybridView: "combat" | "farm" = "combat"
-  memoryCache.set(`${viewerLang}:${currentMonster.tokenId}`, currentMonster)
+  let activeMonster: ParsedGenesisMonster | null = null
 
-  function setStatus(text: string, tone: "idle" | "loading" | "error" = "idle") {
-    if (!statusEl) return
-    statusEl.textContent = text
-    statusEl.classList.toggle("hidden", !text)
-    if (!text) return
-    if (tone === "error") {
-      statusEl.className = "text-[10px] font-mono text-rose-400 truncate"
-    } else if (tone === "loading") {
-      statusEl.className = "text-[10px] font-mono text-emerald-300 truncate"
-    } else {
-      statusEl.className =
-        "text-[10px] font-mono uppercase tracking-wider text-terminal-muted truncate"
-    }
-  }
-
-  function renderCompactCard(monster: ParsedGenesisMonster) {
-    currentMonster = monster
-    const style = getRarityStyle(monster.rarity)
-    const isCombat = hasCombatData(monster)
-    const isFarm = hasFarmData(monster)
-    const isHybrid = isCombat && isFarm
-
-    if (modeBtn) {
-      if (isHybrid) {
-        modeBtn.classList.remove("hidden")
-        modeBtn.textContent = `${compactHybridView === "combat" ? i18n.modeCombat : i18n.modeFarm} ⇄`
-        modeBtn.className =
-          compactHybridView === "combat"
-            ? "px-1.5 py-0.5 rounded-md bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/35 text-[9px] font-mono font-semibold text-purple-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-            : "px-1.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-[9px] font-mono font-semibold text-amber-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-      } else {
-        modeBtn.classList.add("hidden")
-      }
-    }
-
-    if (spriteEl) {
-      applyMonsterSprite(spriteEl, monster)
-    }
-    if (nameEl) nameEl.textContent = monster.species
-    if (idEl) idEl.textContent = `#${monster.tokenId}`
-    if (rarityEl) {
-      rarityEl.textContent = localizeRarity(monster.rarity, viewerLang)
-      rarityEl.className = `px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wide border shrink-0 ${style.badge}`
-    }
-
-    if (compactStaminaBar) {
-      const stamNum = Number.parseFloat(monster.stamina || "")
-      if (Number.isFinite(stamNum) && stamNum > 0) {
-        const info = getStaminaBreakdown(stamNum)
-        compactStaminaBar.classList.remove("hidden")
-        compactStaminaBar.classList.add("flex")
-        compactStaminaBar.title = `⚡ ${info.total} · ${i18n.modalStaminaChunks.replace("{chunks}", String(info.chunks))}${info.remainder > 0 ? " " + i18n.modalStaminaRem.replace("{rem}", String(info.remainder)) : ""}`
-        renderSegmentedSegments(compactStaminaBar, info.total)
-      } else {
-        compactStaminaBar.classList.add("hidden")
-        compactStaminaBar.classList.remove("flex")
-        compactStaminaBar.textContent = ""
-        compactStaminaBar.removeAttribute("title")
-      }
-    }
-
-    const showFarmInCompact = !isCombat ? isFarm : isHybrid && compactHybridView === "farm"
-
-    if (metaLineEl) {
-      const levelPart = showFarmInCompact
-        ? monster.farmLevel
-          ? `${i18n.farmPrefix}${monster.farmLevel}`
-          : null
-        : monster.combatLevel
-          ? `${i18n.levelPrefix}${monster.combatLevel}`
-          : localizeOrigin(monster.origin, viewerLang)
-      const metaParts = [
-        localizeElementType(monster.type, viewerLang),
-        localizeRole(monster.role, viewerLang),
-        monster.growthTier ? `${i18n.tierPrefix} ${monster.growthTier}` : null,
-        levelPart,
-      ].filter(Boolean)
-      metaLineEl.textContent = metaParts.join(" · ")
-    }
-
-    const rawCompactFarmSkill = monster.farmSkills[0] || monster.farmSkillsToLearn[0] || null
-    const compactFarmSkill =
-      resolveSignatureNames(rawCompactFarmSkill, skillLookupCache) || rawCompactFarmSkill || "—"
-    if (showFarmInCompact && rawCompactFarmSkill && !skillLookupCache && viewerLang === "es") {
-      void getSkillCatalog(viewerLang).then((map) => {
-        if (currentMonster.tokenId === monster.tokenId && map.size > 0) {
-          renderCompactCard(monster)
-        }
-      })
-    }
-
-    const compactStats: Array<[string, string]> = showFarmInCompact
-      ? [
-          [i18n.statSta, monster.stamina || "—"],
-          [i18n.statFarmLv, monster.farmLevel ? `${i18n.levelPrefix}${monster.farmLevel}` : "—"],
-          [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
-          [i18n.statSkill, compactFarmSkill],
-        ]
-      : isCombat
-        ? [
-            [i18n.statHp, monster.hp || "—"],
-            [i18n.statAtk, monster.attack || "—"],
-            [i18n.statDef, monster.defence || "—"],
-            [i18n.statSpd, monster.speed || "—"],
-          ]
-        : [
-            [i18n.statStatus, localizeStatus(monster.status, viewerLang) || "—"],
-            [i18n.statOrigin, localizeOrigin(monster.origin, viewerLang) || "—"],
-            [i18n.modalSupply, monster.supply || "—"],
-            [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
-          ]
-
-    compactStats.forEach(([label, val], idx) => {
-      const slot = statSlots[idx]
-      if (!slot) return
-      if (slot.label) slot.label.textContent = label
-      if (slot.value) {
-        slot.value.textContent = val
-        slot.value.title = val
-      }
-    })
-
-    if (input) input.value = String(monster.tokenId)
-    setStatus(isHybrid ? "" : i18n.badge, "idle")
+  const setNavDisabled = (nav?: GenesisModalNav) => {
+    if (modalPrevBtn && nav?.hasPrev !== undefined) modalPrevBtn.disabled = !nav.hasPrev
+    if (modalNextBtn && nav?.hasNext !== undefined) modalNextBtn.disabled = !nav.hasNext
   }
 
   function renderModal(
     monster: ParsedGenesisMonster,
     skillsMap: Map<string, YakkaSkillCatalogEntry> | null,
+    nav?: GenesisModalNav,
   ) {
-    if (!modal || !modalBodyEl) return
+    if (!modalBodyEl) return
+    activeMonster = monster
     const style = getRarityStyle(monster.rarity)
-    const maxId = getMaxGenesisId()
     const isCombat = hasCombatData(monster)
     const isFarm = hasFarmData(monster)
     const isHybrid = isCombat && isFarm
@@ -1200,8 +1157,7 @@ export function initGenesisViewer(): void {
       modalSubtitleEl.textContent = subParts.join(" · ")
     }
     if (modalExternalEl) modalExternalEl.href = monster.externalUrl
-    if (modalPrevBtn) modalPrevBtn.disabled = monster.tokenId <= 1
-    if (modalNextBtn) modalNextBtn.disabled = monster.tokenId >= maxId
+    if (nav) setNavDisabled(nav)
 
     modalBodyEl.textContent = ""
 
@@ -1449,24 +1405,250 @@ export function initGenesisViewer(): void {
     }
   }
 
-  async function openModal() {
-    if (!modal) return
-    renderModal(currentMonster, skillLookupCache)
+  const open = async (monster: ParsedGenesisMonster, nav?: GenesisModalNav) => {
+    renderModal(monster, skillLookupCache, nav)
     modal.classList.remove("hidden")
     document.body.style.overflow = "hidden"
 
     if (!skillLookupCache || skillCatalogLang !== viewerLang) {
       const catalog = await getSkillCatalog(viewerLang)
-      if (!modal.classList.contains("hidden")) {
-        renderModal(currentMonster, catalog)
+      if (!modal.classList.contains("hidden") && activeMonster?.tokenId === monster.tokenId) {
+        renderModal(monster, catalog, nav)
       }
     }
   }
 
-  function closeModal() {
-    if (!modal || modal.classList.contains("hidden")) return
+  const update = (monster: ParsedGenesisMonster, nav?: GenesisModalNav) => {
+    if (modal.classList.contains("hidden")) return
+    renderModal(monster, skillLookupCache, nav)
+  }
+
+  const close = () => {
+    if (modal.classList.contains("hidden")) return
     modal.classList.add("hidden")
     document.body.style.overflow = ""
+  }
+
+  if (modal.dataset.bound !== "true") {
+    modal.dataset.bound = "true"
+    modalCloseBtn?.addEventListener("click", close)
+    modalFooterCloseBtn?.addEventListener("click", close)
+    modalBackdrop?.addEventListener("click", close)
+    modalPrevBtn?.addEventListener("click", () => opts.onPrev?.())
+    modalNextBtn?.addEventListener("click", () => opts.onNext?.())
+  }
+
+  if (!globalListenersAttached) {
+    globalListenersAttached = true
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return
+      const activeModal = document.getElementById("yakka-genesis-modal")
+      if (activeModal && !activeModal.classList.contains("hidden")) {
+        activeModal.classList.add("hidden")
+        document.body.style.overflow = ""
+      }
+    })
+    document.addEventListener("astro:before-swap", () => {
+      document.body.style.overflow = ""
+    })
+  }
+
+  return {
+    open,
+    update,
+    close,
+    isOpen: () => !modal.classList.contains("hidden"),
+    setNavDisabled,
+    getCurrentTokenId: () => activeMonster?.tokenId ?? null,
+  }
+}
+
+export function initGenesisViewer(): void {
+  const root = document.getElementById("yakka-genesis-viewer")
+  if (!root || root.dataset.init === "true") return
+  root.dataset.init = "true"
+
+  let i18n: ViewerI18n
+  let initialRaw: YakkaMetadataResponse
+  try {
+    i18n = JSON.parse(root.dataset.i18n || "{}") as ViewerI18n
+    initialRaw = JSON.parse(root.dataset.initial || "{}") as YakkaMetadataResponse
+  } catch {
+    return
+  }
+
+  const getMaxGenesisId = (): number => {
+    const parsed = Number.parseInt(root.dataset.maxId || "22000", 10)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 22000
+  }
+
+  const form = document.getElementById("yakka-genesis-form") as HTMLFormElement | null
+  const input = document.getElementById("yakka-genesis-id-input") as HTMLInputElement | null
+  const submitBtn = document.getElementById("yakka-genesis-search-btn") as HTMLButtonElement | null
+  const openModalBtn = document.getElementById(
+    "yakka-genesis-open-modal",
+  ) as HTMLButtonElement | null
+  const statusEl = document.getElementById("yakka-gv-status")
+  const modeBtn = document.getElementById("yakka-gv-mode-btn") as HTMLButtonElement | null
+
+  const spriteEl = document.getElementById("yakka-gv-sprite") as HTMLImageElement | null
+  const nameEl = document.getElementById("yakka-gv-name")
+  const idEl = document.getElementById("yakka-gv-id")
+  const compactStaminaBar = document.getElementById("yakka-gv-stamina-bar")
+  const rarityEl = document.getElementById("yakka-gv-rarity")
+  const metaLineEl = document.getElementById("yakka-gv-meta")
+
+  const statSlots = [1, 2, 3, 4].map((idx) => ({
+    label: document.getElementById(`yakka-gv-label-${idx}`),
+    value: document.getElementById(`yakka-gv-val-${idx}`),
+  }))
+
+  const viewerLang: YakkaLang = i18n.lang || "en"
+  let currentMonster = parseMonster(initialRaw, 1, viewerLang)
+  let compactHybridView: "combat" | "farm" = "combat"
+  memoryCache.set(`${viewerLang}:${currentMonster.tokenId}`, currentMonster)
+
+  const getModalNav = (id: number): GenesisModalNav => ({
+    hasPrev: id > 1,
+    hasNext: id < getMaxGenesisId(),
+  })
+
+  const modalCtrl = mountGenesisModalController({
+    i18n,
+    onPrev: () => {
+      if (currentMonster.tokenId > 1) void loadToken(currentMonster.tokenId - 1, true)
+    },
+    onNext: () => {
+      if (currentMonster.tokenId < getMaxGenesisId()) {
+        void loadToken(currentMonster.tokenId + 1, true)
+      }
+    },
+  })
+
+  function setStatus(text: string, tone: "idle" | "loading" | "error" = "idle") {
+    if (!statusEl) return
+    statusEl.textContent = text
+    statusEl.classList.toggle("hidden", !text)
+    if (!text) return
+    if (tone === "error") {
+      statusEl.className = "text-[10px] font-mono text-rose-400 truncate"
+    } else if (tone === "loading") {
+      statusEl.className = "text-[10px] font-mono text-emerald-300 truncate"
+    } else {
+      statusEl.className =
+        "text-[10px] font-mono uppercase tracking-wider text-terminal-muted truncate"
+    }
+  }
+
+  function renderCompactCard(monster: ParsedGenesisMonster) {
+    currentMonster = monster
+    const style = getRarityStyle(monster.rarity)
+    const isCombat = hasCombatData(monster)
+    const isFarm = hasFarmData(monster)
+    const isHybrid = isCombat && isFarm
+
+    if (modeBtn) {
+      if (isHybrid) {
+        modeBtn.classList.remove("hidden")
+        modeBtn.textContent = `${compactHybridView === "combat" ? i18n.modeCombat : i18n.modeFarm} ⇄`
+        modeBtn.className =
+          compactHybridView === "combat"
+            ? "px-1.5 py-0.5 rounded-md bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/35 text-[9px] font-mono font-semibold text-purple-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            : "px-1.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-[9px] font-mono font-semibold text-amber-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+      } else {
+        modeBtn.classList.add("hidden")
+      }
+    }
+
+    if (spriteEl) {
+      applyMonsterSprite(spriteEl, monster)
+    }
+    if (nameEl) nameEl.textContent = monster.species
+    if (idEl) idEl.textContent = `#${monster.tokenId}`
+    if (rarityEl) {
+      rarityEl.textContent = localizeRarity(monster.rarity, viewerLang)
+      rarityEl.className = `px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wide border shrink-0 ${style.badge}`
+    }
+
+    if (compactStaminaBar) {
+      const stamNum = Number.parseFloat(monster.stamina || "")
+      if (Number.isFinite(stamNum) && stamNum > 0) {
+        const info = getStaminaBreakdown(stamNum)
+        compactStaminaBar.classList.remove("hidden")
+        compactStaminaBar.classList.add("flex")
+        compactStaminaBar.title = `⚡ ${info.total} · ${i18n.modalStaminaChunks.replace("{chunks}", String(info.chunks))}${info.remainder > 0 ? " " + i18n.modalStaminaRem.replace("{rem}", String(info.remainder)) : ""}`
+        renderSegmentedSegments(compactStaminaBar, info.total)
+      } else {
+        compactStaminaBar.classList.add("hidden")
+        compactStaminaBar.classList.remove("flex")
+        compactStaminaBar.textContent = ""
+        compactStaminaBar.removeAttribute("title")
+      }
+    }
+
+    const showFarmInCompact = !isCombat ? isFarm : isHybrid && compactHybridView === "farm"
+
+    if (metaLineEl) {
+      const levelPart = showFarmInCompact
+        ? monster.farmLevel
+          ? `${i18n.farmPrefix}${monster.farmLevel}`
+          : null
+        : monster.combatLevel
+          ? `${i18n.levelPrefix}${monster.combatLevel}`
+          : localizeOrigin(monster.origin, viewerLang)
+      const metaParts = [
+        localizeElementType(monster.type, viewerLang),
+        localizeRole(monster.role, viewerLang),
+        monster.growthTier ? `${i18n.tierPrefix} ${monster.growthTier}` : null,
+        levelPart,
+      ].filter(Boolean)
+      metaLineEl.textContent = metaParts.join(" · ")
+    }
+
+    const rawCompactFarmSkill = monster.farmSkills[0] || monster.farmSkillsToLearn[0] || null
+    const compactFarmSkill =
+      resolveSignatureNames(rawCompactFarmSkill, skillLookupCache) || rawCompactFarmSkill || "—"
+    if (showFarmInCompact && rawCompactFarmSkill && !skillLookupCache && viewerLang === "es") {
+      void getSkillCatalog(viewerLang).then((map) => {
+        if (currentMonster.tokenId === monster.tokenId && map.size > 0) {
+          renderCompactCard(monster)
+        }
+      })
+    }
+
+    const compactStats: Array<[string, string]> = showFarmInCompact
+      ? [
+          [i18n.statSta, monster.stamina || "—"],
+          [i18n.statFarmLv, monster.farmLevel ? `${i18n.levelPrefix}${monster.farmLevel}` : "—"],
+          [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
+          [i18n.statSkill, compactFarmSkill],
+        ]
+      : isCombat
+        ? [
+            [i18n.statHp, monster.hp || "—"],
+            [i18n.statAtk, monster.attack || "—"],
+            [i18n.statDef, monster.defence || "—"],
+            [i18n.statSpd, monster.speed || "—"],
+          ]
+        : [
+            [i18n.statStatus, localizeStatus(monster.status, viewerLang) || "—"],
+            [i18n.statOrigin, localizeOrigin(monster.origin, viewerLang) || "—"],
+            [i18n.modalSupply, monster.supply || "—"],
+            [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
+          ]
+
+    compactStats.forEach(([label, val], idx) => {
+      const slot = statSlots[idx]
+      if (!slot) return
+      if (slot.label) slot.label.textContent = label
+      if (slot.value) {
+        slot.value.textContent = val
+        slot.value.title = val
+      }
+    })
+
+    if (input) input.value = String(monster.tokenId)
+    setStatus(isHybrid ? "" : i18n.badge, "idle")
   }
 
   async function loadToken(tokenId: number, alsoUpdateModal = false) {
@@ -1480,16 +1662,15 @@ export function initGenesisViewer(): void {
     const cached = memoryCache.get(cacheKey)
     if (cached) {
       renderCompactCard(cached)
-      if (alsoUpdateModal) {
-        renderModal(cached, skillLookupCache)
+      if (alsoUpdateModal || modalCtrl?.isOpen()) {
+        void modalCtrl?.open(cached, getModalNav(cached.tokenId))
       }
       return
     }
 
     setStatus(i18n.loading, "loading")
     if (submitBtn) submitBtn.disabled = true
-    if (modalPrevBtn) modalPrevBtn.disabled = true
-    if (modalNextBtn) modalNextBtn.disabled = true
+    modalCtrl?.setNavDisabled({ hasPrev: false, hasNext: false })
 
     try {
       const res = await fetch(`/api/yakka/metadata/${tokenId}`)
@@ -1505,19 +1686,14 @@ export function initGenesisViewer(): void {
       const parsed = parseMonster(raw, tokenId, viewerLang)
       memoryCache.set(cacheKey, parsed)
       renderCompactCard(parsed)
-      if (alsoUpdateModal || (modal && !modal.classList.contains("hidden"))) {
-        const skillsMap =
-          skillLookupCache && skillCatalogLang === viewerLang
-            ? skillLookupCache
-            : await getSkillCatalog(viewerLang)
-        renderModal(parsed, skillsMap)
+      if (alsoUpdateModal || modalCtrl?.isOpen()) {
+        await modalCtrl?.open(parsed, getModalNav(parsed.tokenId))
       }
     } catch {
       setStatus(i18n.error, "error")
     } finally {
       if (submitBtn) submitBtn.disabled = false
-      if (modalPrevBtn) modalPrevBtn.disabled = currentMonster.tokenId <= 1
-      if (modalNextBtn) modalNextBtn.disabled = currentMonster.tokenId >= getMaxGenesisId()
+      modalCtrl?.setNavDisabled(getModalNav(currentMonster.tokenId))
     }
   }
 
@@ -1536,35 +1712,8 @@ export function initGenesisViewer(): void {
     void getSkillCatalog(viewerLang)
   })
   openModalBtn?.addEventListener("click", () => {
-    void openModal()
+    void modalCtrl?.open(currentMonster, getModalNav(currentMonster.tokenId))
   })
-
-  modalCloseBtn?.addEventListener("click", closeModal)
-  modalFooterCloseBtn?.addEventListener("click", closeModal)
-  modalBackdrop?.addEventListener("click", closeModal)
-
-  modalPrevBtn?.addEventListener("click", () => {
-    if (currentMonster.tokenId > 1) void loadToken(currentMonster.tokenId - 1, true)
-  })
-
-  modalNextBtn?.addEventListener("click", () => {
-    if (currentMonster.tokenId < getMaxGenesisId()) void loadToken(currentMonster.tokenId + 1, true)
-  })
-
-  if (!globalListenersAttached) {
-    globalListenersAttached = true
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return
-      const activeModal = document.getElementById("yakka-genesis-modal")
-      if (activeModal && !activeModal.classList.contains("hidden")) {
-        activeModal.classList.add("hidden")
-        document.body.style.overflow = ""
-      }
-    })
-    document.addEventListener("astro:before-swap", () => {
-      document.body.style.overflow = ""
-    })
-  }
 
   renderCompactCard(currentMonster)
 }

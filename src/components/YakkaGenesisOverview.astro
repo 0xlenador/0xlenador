@@ -1,0 +1,560 @@
+---
+// ============================================================================
+// src/components/YakkaGenesisOverview.astro
+// Bloque visual compartido de distribución y especies Genesis (22,000 NFTs)
+// Usado en /yakkamon/#genesis y en /yakka-genesis/
+// ============================================================================
+import { getLangFromUrl, useTranslations } from "../i18n/utils"
+import {
+  REVEALED_GENESIS_COUNT,
+  TOTAL_GENESIS_SUPPLY,
+  YAKKAMON_GENESIS_CONTRACT,
+  getYakkaBuildSnapshot,
+  yakkamonGenesisBadEggs,
+  yakkamonGenesisMonsters,
+} from "../data/yakkamon"
+
+interface Props {
+  sectionId?: string
+  exploreHref?: string
+  exploreLabel?: string
+}
+
+const { sectionId = "genesis", exploreHref, exploreLabel } = Astro.props
+
+const lang = getLangFromUrl(Astro.url)
+const t = useTranslations(lang)
+const locale = lang === "en" ? "en-US" : "es-CO"
+const snapshot = getYakkaBuildSnapshot()
+
+const totalGenesisMintAndAirdrop = yakkamonGenesisMonsters.reduce(
+  (acc, m) => acc + m.mintAndAirdrop,
+  0,
+)
+const totalGenesisLeaderboard = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.leaderboard, 0)
+const totalGenesisEvents = yakkamonGenesisMonsters.reduce((acc, m) => acc + m.event, 0)
+const totalGenesisBadEggs = yakkamonGenesisBadEggs.count
+
+const mintAirdropGenesisPercent = (
+  (totalGenesisMintAndAirdrop / TOTAL_GENESIS_SUPPLY) *
+  100
+).toFixed(1)
+const leaderboardGenesisPercent = ((totalGenesisLeaderboard / TOTAL_GENESIS_SUPPLY) * 100).toFixed(
+  1,
+)
+const eventsGenesisPercent = ((totalGenesisEvents / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
+const badEggsGenesisPercent = ((totalGenesisBadEggs / TOTAL_GENESIS_SUPPLY) * 100).toFixed(1)
+---
+
+<section id={sectionId} class="mb-14 scroll-mt-6">
+  <div class="p-6 sm:p-8 rounded-3xl border border-white/10 bg-white/[0.02]">
+    <div
+      class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 pb-4 border-b border-white/10"
+    >
+      <div>
+        <span
+          class="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-300 font-semibold block mb-1"
+        >
+          {t("yakkamon.genesis.badge")}
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          {t("yakkamon.genesis.title")}
+        </h2>
+        <p class="font-sans text-sm sm:text-base text-white/70 mt-1 max-w-3xl leading-relaxed">
+          {t("yakkamon.genesis.subtitle")}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+        {
+          exploreHref && exploreLabel && (
+            <a
+              href={exploreHref}
+              data-astro-prefetch
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/35 text-xs font-mono font-semibold text-purple-200 transition-colors"
+            >
+              <span>{exploreLabel}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          )
+        }
+        <div
+          class="text-[10px] font-mono text-white/60 bg-black/30 border border-white/10 px-3 py-2 rounded-xl shrink-0"
+        >
+          <span class="text-white/40 block">{t("yakkamon.genesis.contractLabel")}</span>
+          <a
+            href={`https://app.roninchain.com/address/${YAKKAMON_GENESIS_CONTRACT}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-emerald-400 hover:underline"
+          >
+            {YAKKAMON_GENESIS_CONTRACT.slice(0, 8)}…{YAKKAMON_GENESIS_CONTRACT.slice(-6)} ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra de Distribución del Suministro -->
+    <div class="w-full mb-8">
+      <div class="flex items-end justify-between mb-3">
+        <div>
+          <h3 class="text-[10px] font-mono text-terminal-muted uppercase tracking-[0.25em] mb-1">
+            {t("yakkamon.genesis.totalBar.title")}
+          </h3>
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span
+              class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-none"
+            >
+              {REVEALED_GENESIS_COUNT.toLocaleString(locale)}
+            </span>
+            <span class="text-xs font-mono text-emerald-400/90">
+              {t("yakkamon.genesis.totalBar.revealedLabel")}
+            </span>
+            <span class="text-sm text-terminal-muted font-light">
+              / {TOTAL_GENESIS_SUPPLY.toLocaleString(locale)}
+            </span>
+          </div>
+        </div>
+
+        <div class="text-right">
+          <span
+            class="text-[10px] font-mono text-terminal-muted uppercase tracking-widest block mb-1"
+          >
+            {t("yakkamon.genesis.totalBar.cap")}
+          </span>
+          <span class="text-xs sm:text-sm font-mono text-emerald-400 font-semibold">
+            {
+              `${snapshot.ronin.genesisTotalSupply.toLocaleString(locale)} ${t("yakkamon.genesis.totalBar.max")}`
+            }
+          </span>
+        </div>
+      </div>
+
+      <div class="w-full h-2.5 apple-glass-track rounded-full overflow-hidden flex mb-3">
+        <div
+          class="h-full apple-glass-fill apple-glass-total rounded-l-full"
+          style={`width: ${mintAirdropGenesisPercent}%`}
+        >
+        </div>
+        <div
+          class="h-full apple-glass-fill apple-glass-blue"
+          style={`width: ${leaderboardGenesisPercent}%`}
+        >
+        </div>
+        <div
+          class="h-full genesis-pending-bar transition-all duration-700"
+          style={`width: ${eventsGenesisPercent}%`}
+        >
+        </div>
+        <div
+          class="h-full bg-rose-500/80 border-l border-black/40 rounded-r-full transition-all duration-700"
+          style={`width: ${badEggsGenesisPercent}%`}
+        >
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+        <div
+          class="flex items-center gap-2 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+        >
+          <span
+            class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
+          ></span>
+          <span class="text-terminal-secondary truncate">{t("yakkamon.genesis.circulating")}</span>
+          <span class="text-white font-semibold ml-auto whitespace-nowrap">
+            {totalGenesisMintAndAirdrop.toLocaleString(locale)} ({mintAirdropGenesisPercent}%)
+          </span>
+        </div>
+
+        <div
+          class="flex items-center gap-2 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+        >
+          <span
+            class="w-2 h-2 rounded-full bg-sky-400 shrink-0 shadow-[0_0_8px_rgba(56,189,248,0.6)]"
+          ></span>
+          <span class="text-terminal-secondary truncate">
+            {t("yakkamon.genesis.totalBar.airdropTitle")}
+          </span>
+          <span class="text-white/90 font-semibold ml-auto whitespace-nowrap">
+            {totalGenesisLeaderboard.toLocaleString(locale)} ({leaderboardGenesisPercent}%)
+          </span>
+        </div>
+
+        <div
+          class="flex items-center gap-2 bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2 text-xs font-mono"
+        >
+          <span class="w-2 h-2 rounded-sm bg-white/20 genesis-stripe-dot shrink-0"></span>
+          <span class="text-terminal-muted truncate">
+            {t("yakkamon.genesis.totalBar.unallocated")}
+          </span>
+          <span class="text-terminal-secondary font-semibold ml-auto whitespace-nowrap">
+            {totalGenesisEvents.toLocaleString(locale)} ({eventsGenesisPercent}%)
+          </span>
+        </div>
+
+        <div
+          class="flex items-center gap-2 bg-rose-500/[0.05] border border-rose-500/20 rounded-lg px-3 py-2 text-xs font-mono"
+        >
+          <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+          <span class="text-rose-200/85 truncate">
+            {t("yakkamon.genesis.totalBar.badEggs")}
+          </span>
+          <span class="text-rose-300 font-semibold ml-auto whitespace-nowrap">
+            {totalGenesisBadEggs.toLocaleString(locale)} ({badEggsGenesisPercent}%)
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cards Visuales de Genesis (arte intacto) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-8">
+      {
+        yakkamonGenesisMonsters.map((m, idx) => {
+          const mintAirdropPercent = (m.mintAndAirdrop / m.supply) * 100
+          const leaderboardPercent = (m.leaderboard / m.supply) * 100
+          const circulatingPercent = (m.circulating / m.supply) * 100
+          const fillClass =
+            m.color === "purple"
+              ? "apple-glass-purple"
+              : m.color === "blue"
+                ? "apple-glass-blue"
+                : "apple-glass-emerald"
+
+          return (
+            <div class="genesis-card group">
+              <div class="flex gap-4 items-center">
+                <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                  <div class="absolute inset-0 rounded-lg overflow-hidden border border-white/[0.08] bg-black/60">
+                    <img
+                      src={m.img}
+                      alt=""
+                      width="300"
+                      height="300"
+                      loading="lazy"
+                      aria-hidden="true"
+                      class="w-full h-full object-cover genesis-silhouette-bg"
+                    />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
+                  </div>
+
+                  <div
+                    class="relative z-10 flex items-center justify-center pointer-events-none monster-levitate"
+                    style={`animation-delay: ${(idx * 0.35).toFixed(2)}s`}
+                  >
+                    <img
+                      src={m.monsterImg}
+                      alt={t(m.nameKey)}
+                      width="300"
+                      height="300"
+                      loading="lazy"
+                      class="w-24 h-24 max-w-none object-contain pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] transition-transform duration-300 group-hover:scale-110"
+                    />
+                  </div>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <h3 class="text-white font-semibold text-sm truncate">{t(m.nameKey)}</h3>
+                      <span class="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-terminal-secondary shrink-0">
+                        {t(m.typeKey)}
+                      </span>
+                    </div>
+                    <span class="text-[10px] font-mono text-terminal-secondary bg-white/[0.04] px-1.5 py-0.5 rounded shrink-0">
+                      {m.prob}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between mt-0.5">
+                    <p class="text-[10px] font-mono text-terminal-muted uppercase tracking-wider">
+                      {t(m.tagKey)}
+                    </p>
+                    <span class="text-[10px] font-mono text-terminal-muted">
+                      {m.supply.toLocaleString(locale)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <p class="font-sans text-xs text-white/85 mt-2.5 truncate">{t(m.abilityKey)}</p>
+
+              <div class="mt-3 pt-3 border-t border-white/[0.05]">
+                <div class="flex items-center justify-between text-[10px] font-mono mb-1.5">
+                  <span class="text-terminal-secondary truncate">
+                    <span class="text-white/90 font-semibold">
+                      {m.mintAndAirdrop.toLocaleString(locale)}
+                    </span>
+                    {m.leaderboard > 0 && (
+                      <span class="text-sky-300/85 ml-1">
+                        + {m.leaderboard.toLocaleString(locale)}{" "}
+                        {t("yakkamon.genesis.leaderboardShort")}
+                      </span>
+                    )}
+                    {m.event > 0 && (
+                      <span class="text-terminal-muted ml-1">
+                        + {m.event.toLocaleString(locale)} {t("yakkamon.genesis.events")}
+                      </span>
+                    )}
+                    <span class="text-terminal-muted ml-1">
+                      / {m.supply.toLocaleString(locale)}
+                    </span>
+                  </span>
+                  <span class="text-terminal-secondary font-semibold shrink-0 ml-2">
+                    {circulatingPercent.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div class="w-full h-2 apple-glass-track rounded-full overflow-hidden flex">
+                  <div
+                    class={`h-full apple-glass-fill ${fillClass} ${m.leaderboard > 0 ? "rounded-l-full" : "rounded-full"}`}
+                    style={`width: ${mintAirdropPercent}%`}
+                  />
+                  {m.leaderboard > 0 && (
+                    <div
+                      class="h-full genesis-pending-bar rounded-r-full transition-all duration-700"
+                      style={`width: ${leaderboardPercent}%`}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })
+      }
+    </div>
+
+    <!-- Tabla Compacta de Genesis -->
+    <div class="rounded-2xl border border-terminal-border overflow-hidden bg-black/25">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>{t("yakkamon.genesis.table.colSpecies")}</th>
+              <th>{t("yakkamon.genesis.table.colDex")}</th>
+              <th>{t("yakkamon.genesis.table.colTier")}</th>
+              <th>{t("yakkamon.genesis.table.colType")}</th>
+              <th>{t("yakkamon.genesis.table.colSupply")}</th>
+              <th>{t("yakkamon.genesis.table.colDist")}</th>
+              <th>{t("yakkamon.genesis.table.colProb")}</th>
+              <th>{t("yakkamon.genesis.table.colAbility")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              yakkamonGenesisMonsters.map((m) => (
+                <tr>
+                  <td class="font-bold text-white whitespace-nowrap">
+                    <div class="flex items-center gap-2">
+                      <img
+                        src={m.monsterImg}
+                        alt={t(m.nameKey)}
+                        class="w-6 h-6 object-contain pixelated"
+                        loading="lazy"
+                      />
+                      <span>{t(m.nameKey)}</span>
+                    </div>
+                  </td>
+                  <td class="text-white/50 whitespace-nowrap">{m.dexNumber}</td>
+                  <td class="whitespace-nowrap">{t(m.tagKey)}</td>
+                  <td class="whitespace-nowrap">{t(m.typeKey)}</td>
+                  <td class="font-bold text-white whitespace-nowrap">
+                    {m.supply.toLocaleString(locale)}
+                  </td>
+                  <td class="whitespace-nowrap">
+                    {m.circulating.toLocaleString(locale)} + {m.event.toLocaleString(locale)}{" "}
+                    {t("yakkamon.genesis.events")}
+                  </td>
+                  <td class="text-emerald-400 font-semibold whitespace-nowrap">{m.prob}</td>
+                  <td class="text-xs text-white/80">{t(m.abilityKey)}</td>
+                </tr>
+              ))
+            }
+            <tr class="bg-rose-500/[0.04]">
+              <td class="font-bold text-rose-200 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="w-6 h-6 rounded-md bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      class="w-4 h-4 text-rose-400"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M12 3c-3.8 0-7 4.7-7 10a7 7 0 0 0 14 0c0-5.3-3.2-10-7-10Z"></path>
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m12 7-2 4 3 2-2 4"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span>{t(yakkamonGenesisBadEggs.nameKey)}</span>
+                </div>
+              </td>
+              <td class="text-white/40 whitespace-nowrap">{yakkamonGenesisBadEggs.dexNumber}</td>
+              <td class="whitespace-nowrap">
+                <span
+                  class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-[10px] text-rose-300 uppercase"
+                >
+                  {t(yakkamonGenesisBadEggs.tagKey)}
+                </span>
+              </td>
+              <td class="text-white/40 whitespace-nowrap">—</td>
+              <td class="font-bold text-rose-200 whitespace-nowrap">
+                {yakkamonGenesisBadEggs.count.toLocaleString(locale)}
+              </td>
+              <td class="text-rose-200/80 whitespace-nowrap">
+                {yakkamonGenesisBadEggs.originRange}
+              </td>
+              <td class="text-rose-300 font-semibold whitespace-nowrap">
+                {yakkamonGenesisBadEggs.prob}
+              </td>
+              <td class="text-xs text-rose-200/80">{t(yakkamonGenesisBadEggs.abilityKey)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .genesis-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 0.75rem;
+    padding: 0.875rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .genesis-card:hover {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+
+  .genesis-silhouette-bg {
+    filter: blur(2.5px);
+    transform: scale(1.18);
+    opacity: 0.65;
+    transition:
+      transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.4s ease;
+  }
+  .genesis-card:hover .genesis-silhouette-bg {
+    transform: scale(1.25);
+    opacity: 0.8;
+  }
+
+  .monster-levitate {
+    animation: monster-float 3.4s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  @keyframes monster-float {
+    0%,
+    100% {
+      transform: translateY(1.5px);
+    }
+    50% {
+      transform: translateY(-3.5px);
+    }
+  }
+
+  .apple-glass-track {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .apple-glass-fill {
+    position: relative;
+    transition: width 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .apple-glass-purple {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
+      linear-gradient(90deg, #9333ea 0%, #c084fc 100%);
+    box-shadow:
+      0 0 10px rgba(192, 132, 252, 0.45),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.6);
+  }
+
+  .apple-glass-blue {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
+      linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
+    box-shadow:
+      0 0 10px rgba(56, 189, 248, 0.45),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.6);
+  }
+
+  .apple-glass-emerald {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
+      linear-gradient(90deg, #059669 0%, #34d399 100%);
+    box-shadow:
+      0 0 10px rgba(52, 211, 153, 0.45),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.6);
+  }
+
+  .apple-glass-total {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.48) 0%,
+        rgba(255, 255, 255, 0.12) 45%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
+      linear-gradient(90deg, #10b981 0%, #06b6d4 100%);
+    box-shadow:
+      0 0 12px rgba(16, 185, 129, 0.45),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.7);
+  }
+
+  .genesis-pending-bar {
+    background-color: rgba(255, 255, 255, 0.08);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 3px,
+      rgba(255, 255, 255, 0.1) 3px,
+      rgba(255, 255, 255, 0.1) 6px
+    );
+    border-left: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .genesis-stripe-dot {
+    background-color: rgba(255, 255, 255, 0.12);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 1px,
+      rgba(255, 255, 255, 0.25) 1px,
+      rgba(255, 255, 255, 0.25) 2px
+    );
+  }
+</style>
