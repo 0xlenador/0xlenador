@@ -1,5 +1,6 @@
 ---
 import Navbar from "../components/Navbar.astro"
+import TopTickerBar from "../components/TopTickerBar.astro"
 import Footer from "../components/Footer.astro"
 import BackToTop from "../components/BackToTop.astro"
 import LanguageSuggestionBanner from "../components/LanguageSuggestionBanner.astro"
@@ -135,6 +136,7 @@ const enUrl = new URL(enUrlStr, Astro.site)
   </head>
   <body class="bg-terminal-bg antialiased selection:bg-emerald-500/30 min-h-screen flex flex-col">
     <Navbar lang={lang} esUrl={esUrlStr} enUrl={enUrlStr} />
+    <TopTickerBar lang={lang} esUrl={esUrlStr} />
     <div
       class:list={["flex-1", !customSpacing && "pt-10 pb-4"]}
       data-pagefind-body={noindex ? undefined : true}

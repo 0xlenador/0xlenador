@@ -5,20 +5,21 @@
  * Funciona globalmente buscando elementos con la clase "price-value" y "cg-sparkline".
  */
 ---
+
 <script>
-  import { createSparklineSVG, initSparklineHover } from "../utils/sparklines";
+  import { createSparklineSVG, initSparklineHover } from "../utils/sparklines"
 
   const CACHE_KEY = "ticker_prices_v3"
   const CACHE_TTL = 15 * 60 * 1000 // 15 minutos en ms
 
   interface CoinData {
-    usd: number;
-    sparkline?: number[];
-    isPositive?: boolean;
-    change24h?: number;
-    change7d?: number;
-    change30d?: number;
-    totalVolume?: number;
+    usd: number
+    sparkline?: number[]
+    isPositive?: boolean
+    change24h?: number
+    change7d?: number
+    change30d?: number
+    totalVolume?: number
   }
 
   function getCached(): Record<string, CoinData> | null {
@@ -72,11 +73,28 @@
       el.classList.remove("animate-pulse")
     })
 
+    // 1b. Aplicar variación 24h
+    document.querySelectorAll<HTMLElement>(".price-change").forEach((el) => {
+      const id = el.getAttribute("data-coin-id") ?? ""
+      const info = dataMap[id]
+      if (info == null || info.change24h == null || !Number.isFinite(info.change24h)) {
+        el.textContent = ""
+        el.classList.add("hidden")
+        return
+      }
+
+      const pct = info.change24h
+      const sign = pct >= 0 ? "+" : ""
+      el.textContent = `${sign}${pct.toFixed(2)}%`
+      el.classList.remove("hidden", "text-emerald-400", "text-rose-400", "text-terminal-muted")
+      el.classList.add(pct >= 0 ? "text-emerald-400" : "text-rose-400")
+    })
+
     // 2. Aplicar Sparklines
     document.querySelectorAll<HTMLElement>(".cg-sparkline").forEach((el) => {
       const id = el.getAttribute("data-coin-id") ?? ""
       const info = dataMap[id]
-      
+
       if (!info || !info.sparkline || info.sparkline.length < 2) {
         el.innerHTML = `<span class="font-mono text-[10px] text-terminal-subtle/30">N/A</span>`
         return
@@ -87,9 +105,9 @@
   }
 
   function publishData(dataMap: Record<string, CoinData>) {
-    (window as unknown as Record<string, unknown>).__CoinGeckoEngine = dataMap;
-    document.dispatchEvent(new CustomEvent("coingecko-data-ready", { detail: dataMap }));
-    applyPrices(dataMap);
+    ;(window as unknown as Record<string, unknown>).__CoinGeckoEngine = dataMap
+    document.dispatchEvent(new CustomEvent("coingecko-data-ready", { detail: dataMap }))
+    applyPrices(dataMap)
   }
 
   async function fetchPrices() {
@@ -103,7 +121,7 @@
       if (!id) return
       if (el.getAttribute("data-is-nft") === "true") nftIds.add(id)
       else coinIds.add(id)
-      
+
       if (el.getAttribute("data-needs-volume-7d") === "true") vol7dIds.add(id)
     })
 
@@ -111,14 +129,16 @@
 
     const cached = getCached()
     const dataMap: Record<string, CoinData> = cached || {}
-    
+
     if (Object.keys(dataMap).length > 0) {
       publishData(dataMap)
     }
 
-    const missingCoinIds = new Set<string>([...coinIds].filter(id => !dataMap[id]))
-    const missingNftIds = new Set<string>([...nftIds].filter(id => !dataMap[id]))
-    const missingVol7dIds = new Set<string>([...vol7dIds].filter(id => !dataMap[id] || dataMap[id].totalVolume === undefined))
+    const missingCoinIds = new Set<string>([...coinIds].filter((id) => !dataMap[id]))
+    const missingNftIds = new Set<string>([...nftIds].filter((id) => !dataMap[id]))
+    const missingVol7dIds = new Set<string>(
+      [...vol7dIds].filter((id) => !dataMap[id] || dataMap[id].totalVolume === undefined),
+    )
 
     if (missingCoinIds.size === 0 && missingNftIds.size === 0 && missingVol7dIds.size === 0) {
       finalizeNAs()
@@ -131,7 +151,7 @@
     if (missingCoinIds.size > 0) {
       try {
         const res = await fetch(
-          `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${[...missingCoinIds].join(",")}&sparkline=true&price_change_percentage=24h,7d,30d`
+          `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${[...missingCoinIds].join(",")}&sparkline=true&price_change_percentage=24h,7d,30d`,
         )
         const data = await res.json()
         if (Array.isArray(data)) {
@@ -139,11 +159,18 @@
             dataMap[coin.id] = {
               usd: coin.current_price,
               sparkline: coin.sparkline_in_7d?.price,
-              isPositive: (coin.price_change_percentage_7d_in_currency || coin.price_change_percentage_7d) >= 0 || (coin.price_change_percentage_24h_in_currency || coin.price_change_percentage_24h) >= 0,
-              change24h: coin.price_change_percentage_24h_in_currency || coin.price_change_percentage_24h,
-              change7d: coin.price_change_percentage_7d_in_currency || coin.price_change_percentage_7d,
-              change30d: coin.price_change_percentage_30d_in_currency || coin.price_change_percentage_30d,
-              totalVolume: coin.total_volume
+              isPositive:
+                (coin.price_change_percentage_7d_in_currency || coin.price_change_percentage_7d) >=
+                  0 ||
+                (coin.price_change_percentage_24h_in_currency ||
+                  coin.price_change_percentage_24h) >= 0,
+              change24h:
+                coin.price_change_percentage_24h_in_currency || coin.price_change_percentage_24h,
+              change7d:
+                coin.price_change_percentage_7d_in_currency || coin.price_change_percentage_7d,
+              change30d:
+                coin.price_change_percentage_30d_in_currency || coin.price_change_percentage_30d,
+              totalVolume: coin.total_volume,
             }
             if (coin.id === "bitcoin") btcUsd = coin.current_price
           }
@@ -157,7 +184,9 @@
       for (const vId of missingVol7dIds) {
         let success = false
         try {
-          const resVol = await fetch(`https://api.coingecko.com/api/v3/coins/${vId}/market_chart?vs_currency=usd&days=7`)
+          const resVol = await fetch(
+            `https://api.coingecko.com/api/v3/coins/${vId}/market_chart?vs_currency=usd&days=7`,
+          )
           const volData = await resVol.json()
           if (volData && volData.total_volumes && dataMap[vId]) {
             let sumVol7d = 0
@@ -182,14 +211,20 @@
       for (const nftId of missingNftIds) {
         try {
           const res = await fetch(`https://api.coingecko.com/api/v3/nfts/${nftId}`)
-          const data = (await res.json()) as { floor_price?: { usd?: number; native_currency?: number } }
+          const data = (await res.json()) as {
+            floor_price?: { usd?: number; native_currency?: number }
+            floor_price_in_usd_24h_percentage_change?: number
+          }
           const usd =
             data.floor_price?.usd ??
             (data.floor_price?.native_currency && btcUsd > 0
               ? data.floor_price.native_currency * btcUsd
               : 0)
           if (usd > 0) {
-            dataMap[nftId] = { usd }
+            dataMap[nftId] = {
+              usd,
+              change24h: data.floor_price_in_usd_24h_percentage_change,
+            }
           }
         } catch (err) {
           console.error(`CoinGecko NFT ${nftId}:`, err)

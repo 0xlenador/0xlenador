@@ -80,10 +80,91 @@ function getTranslatedDynamicUrl(pathname) {
   return null
 }
 
+/**
+ * Plugin Vite exclusivo de desarrollo local (`pnpm dev`) para probar
+ * POST /api/ads/click y GET /api/ads/stats en memoria sin depender de Wrangler.
+ */
+function devAdsEndpointsPlugin() {
+  const memStats = { updatedAt: null, totalClicks: 0, ads: {} }
+
+  return {
+    name: "dev-ads-endpoints",
+    configureServer(server) {
+      server.middlewares.use("/api/ads/click", (req, res, next) => {
+        if (req.method !== "POST") return next()
+        let raw = ""
+        req.on("data", (chunk) => {
+          raw += chunk
+          if (raw.length > 2048) req.destroy()
+        })
+        req.on("end", () => {
+          try {
+            const body = JSON.parse(raw || "{}")
+            const adId = String(body.id || "")
+              .trim()
+              .toLowerCase()
+            if (!/^[a-z0-9][a-z0-9_-]{1,79}$/.test(adId)) {
+              res.statusCode = 400
+              res.end(JSON.stringify({ error: "Invalid ad id" }))
+              return
+            }
+            const nowIso = new Date().toISOString()
+            const lang = body.lang === "es" || body.lang === "en" ? body.lang : "other"
+            const route = String(body.route || "/").slice(0, 100)
+            const cur = memStats.ads[adId] || {
+              nombre: String(body.nombre || adId).slice(0, 80),
+              clase: String(body.clase || "afiliado").slice(0, 24),
+              isFallback: Boolean(body.isFallback),
+              clicks: 0,
+              lastClickAt: nowIso,
+              byLang: {},
+              byRoute: {},
+            }
+            cur.clicks += 1
+            cur.lastClickAt = nowIso
+            cur.byLang[lang] = (cur.byLang[lang] || 0) + 1
+            cur.byRoute[route] = (cur.byRoute[route] || 0) + 1
+            memStats.ads[adId] = cur
+            memStats.totalClicks += 1
+            memStats.updatedAt = nowIso
+
+            res.setHeader("Content-Type", "application/json; charset=utf-8")
+            res.end(JSON.stringify({ ok: true, mode: "dev-memory", id: adId, clicks: cur.clicks }))
+          } catch {
+            res.statusCode = 400
+            res.end(JSON.stringify({ error: "Malformed JSON" }))
+          }
+        })
+      })
+
+      server.middlewares.use("/api/ads/stats", (req, res, next) => {
+        if (req.method !== "GET") return next()
+        const ads = Object.entries(memStats.ads)
+          .map(([id, data]) => ({ id, ...data }))
+          .sort((a, b) => b.clicks - a.clicks)
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(
+          JSON.stringify(
+            {
+              mode: "dev-memory",
+              updatedAt: memStats.updatedAt,
+              totalClicks: memStats.totalClicks,
+              adsCount: ads.length,
+              ads,
+            },
+            null,
+            2,
+          ),
+        )
+      })
+    },
+  }
+}
+
 // https://astro.build/config
 export default defineConfig({
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), devAdsEndpointsPlugin()],
     server: {
       proxy: {
         "/api/yakka/metadata": {

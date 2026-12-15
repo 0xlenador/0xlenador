@@ -62,3 +62,48 @@ export type EcosystemsConfig = z.infer<typeof ecosystemsConfigSchema>
 // ---------------------------------------------------------------------------
 export const tagsConfigSchema = z.record(z.string(), z.array(z.string()))
 export type TagsConfig = z.infer<typeof tagsConfigSchema>
+
+// ---------------------------------------------------------------------------
+// Schema para ads.json (generado desde 0xL-ads.tsv y 0xL-links-ref.tsv)
+// ---------------------------------------------------------------------------
+export const adItemSchema = z.object({
+  id: z.string(),
+  nombre: z.string(),
+  simple: z.string().default(""),
+  clase: z.string(),
+  sponsor: z.string().default(""),
+  inicio: z.string().nullable().default(null),
+  final: z.string().nullable().default(null),
+  visibilidad: z.array(z.string()).default(["global"]),
+  link: z.string().url(),
+  estado: z.string(),
+  idioma: z.array(z.string()).default(["es"]),
+  imagen: z.string().default(""),
+  ubicacion: z.array(z.string()).default([]),
+  ecosistema: z.array(z.string()).default([]),
+  tags: z.array(z.string()).default([]),
+  excluir: z.array(z.string()).default([]),
+  textoEs: z.string().default(""),
+  textoEn: z.string().default(""),
+})
+
+export const adFallbackItemSchema = z.object({
+  id: z.string(),
+  nombre: z.string(),
+  simple: z.string().default(""),
+  categoria: z.string().default(""),
+  tags: z.array(z.string()).default([]),
+  textoEs: z.string().default(""),
+  link: z.string().url(),
+  imagen: z.string().default(""),
+})
+
+export const adsDataSchema = z.object({
+  generatedAt: z.string(),
+  ads: z.array(adItemSchema).default([]),
+  fallbackAffiliates: z.array(adFallbackItemSchema).default([]),
+})
+
+export type AdItem = z.infer<typeof adItemSchema>
+export type AdFallbackItem = z.infer<typeof adFallbackItemSchema>
+export type AdsData = z.infer<typeof adsDataSchema>

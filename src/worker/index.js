@@ -122,6 +122,187 @@ async function serveYakkaMetadata(request, ctx, rawId) {
   }
 }
 
+const ADS_STATS_KV_KEY = "ads_stats_v1"
+const AD_ID_REGEX = /^[a-z0-9][a-z0-9_-]{1,79}$/
+const AD_BOT_UA_REGEX = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|uptime/i
+const AD_STATS_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Access-Control-Allow-Origin": "*",
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex",
+}
+
+function normalizeTrackedRoute(rawRoute) {
+  const clean = String(rawRoute || "/")
+    .split(/[?#]/)[0]
+    .trim()
+  if (!clean || clean === "/") return "/"
+  const withSlash = clean.startsWith("/") ? clean : `/${clean}`
+  const trailing = withSlash.endsWith("/") ? withSlash : `${withSlash}/`
+  return trailing.slice(0, 100)
+}
+
+async function readAdsStats(env) {
+  const empty = { updatedAt: null, totalClicks: 0, ads: {} }
+  if (!env?.SFL_KV) return empty
+  const raw = await env.SFL_KV.get(ADS_STATS_KV_KEY)
+  if (!raw) return empty
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === "object" && parsed.ads && typeof parsed.ads === "object") {
+      return {
+        updatedAt: parsed.updatedAt || null,
+        totalClicks: Number(parsed.totalClicks) || 0,
+        ads: parsed.ads,
+      }
+    }
+  } catch (_) {}
+  return empty
+}
+
+async function handleAdClick(request, env) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+      },
+    })
+  }
+
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  const ua = request.headers.get("user-agent") || ""
+  if (AD_BOT_UA_REGEX.test(ua)) {
+    return new Response(JSON.stringify({ ok: true, counted: false }), {
+      status: 202,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  const rawBody = await request.text().catch(() => "")
+  if (!rawBody || rawBody.length > 2048) {
+    return new Response(JSON.stringify({ error: "Invalid payload" }), {
+      status: 400,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  let body = null
+  try {
+    body = JSON.parse(rawBody)
+  } catch (_) {
+    return new Response(JSON.stringify({ error: "Malformed JSON" }), {
+      status: 400,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  const adId = String(body?.id || "")
+    .trim()
+    .toLowerCase()
+  if (!AD_ID_REGEX.test(adId)) {
+    return new Response(JSON.stringify({ error: "Invalid ad id" }), {
+      status: 400,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  if (!env?.SFL_KV) {
+    return new Response(JSON.stringify({ ok: true, counted: false, reason: "no-kv" }), {
+      status: 202,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  const nowIso = new Date().toISOString()
+  const lang = body?.lang === "es" || body?.lang === "en" ? body.lang : "other"
+  const country = String(request.cf?.country || "XX")
+    .trim()
+    .toUpperCase()
+    .slice(0, 8)
+  const route = normalizeTrackedRoute(body?.route)
+
+  const stats = await readAdsStats(env)
+  const current = stats.ads[adId] || {
+    nombre: String(body?.nombre || adId)
+      .trim()
+      .slice(0, 80),
+    clase: String(body?.clase || "afiliado")
+      .trim()
+      .toLowerCase()
+      .slice(0, 24),
+    isFallback: Boolean(body?.isFallback),
+    clicks: 0,
+    lastClickAt: nowIso,
+    byLang: {},
+    byCountry: {},
+    byRoute: {},
+  }
+
+  current.nombre = String(body?.nombre || current.nombre || adId)
+    .trim()
+    .slice(0, 80)
+  current.clase = String(body?.clase || current.clase || "afiliado")
+    .trim()
+    .toLowerCase()
+    .slice(0, 24)
+  current.isFallback = Boolean(body?.isFallback)
+  current.clicks = (Number(current.clicks) || 0) + 1
+  current.lastClickAt = nowIso
+  current.byLang[lang] = (Number(current.byLang[lang]) || 0) + 1
+  current.byCountry[country] = (Number(current.byCountry[country]) || 0) + 1
+
+  const routeKey =
+    Object.prototype.hasOwnProperty.call(current.byRoute, route) ||
+    Object.keys(current.byRoute).length < 50
+      ? route
+      : "_other"
+  current.byRoute[routeKey] = (Number(current.byRoute[routeKey]) || 0) + 1
+
+  stats.ads[adId] = current
+  stats.totalClicks = (Number(stats.totalClicks) || 0) + 1
+  stats.updatedAt = nowIso
+
+  await env.SFL_KV.put(ADS_STATS_KV_KEY, JSON.stringify(stats))
+
+  return new Response(
+    JSON.stringify({ ok: true, counted: true, id: adId, clicks: current.clicks }),
+    { headers: AD_STATS_HEADERS },
+  )
+}
+
+async function serveAdsStats(env, url) {
+  const stats = await readAdsStats(env)
+  const filterId = (url.searchParams.get("id") || "").trim().toLowerCase()
+
+  const items = Object.entries(stats.ads)
+    .filter(([id]) => !filterId || id === filterId)
+    .map(([id, data]) => ({ id, ...data }))
+    .sort((a, b) => (Number(b.clicks) || 0) - (Number(a.clicks) || 0))
+
+  return new Response(
+    JSON.stringify(
+      {
+        updatedAt: stats.updatedAt,
+        totalClicks: stats.totalClicks,
+        adsCount: items.length,
+        ads: items,
+      },
+      null,
+      2,
+    ),
+    { headers: AD_STATS_HEADERS },
+  )
+}
+
 // Redirecciones 301 permanentes (migración WordPress / URLs legacy a Astro)
 const REDIRECTS_301 = {
   "/que-es-polkadot": "/blog/que-es-polkadot/",
@@ -173,6 +354,26 @@ export default {
     const yakkaMetaMatch = url.pathname.match(/^\/api\/yakka\/metadata\/(\d+)$/)
     if (yakkaMetaMatch) {
       return serveYakkaMetadata(request, ctx, yakkaMetaMatch[1])
+    }
+
+    // 1c. Detección ligera de país para anuncios regionales (sin cookies ni rastreo)
+    if (url.pathname === "/api/geo") {
+      const country = request.cf?.country || "XX"
+      return new Response(JSON.stringify({ country }), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      })
+    }
+
+    // 1d. Contador anónimo de clics en anuncios (POST) y consulta agregada (GET)
+    if (url.pathname === "/api/ads/click") {
+      return handleAdClick(request, env)
+    }
+
+    if (url.pathname === "/api/ads/stats") {
+      return serveAdsStats(env, url)
     }
 
     // 2. Endpoints manuales para forzar actualización inmediata (testing o webhook)

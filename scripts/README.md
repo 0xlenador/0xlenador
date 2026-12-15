@@ -23,6 +23,20 @@ pnpm run update-links
 
 Esto regenera automáticamente `src/content/data/directory.json`.
 
+### Actualizar anuncios y afiliados de la cinta (`update-ads.mjs`)
+
+Alimenta el motor de anuncios y la cinta global debajo del Navbar. **Nunca edites `ads.json` a mano**, sigue estos pasos:
+
+1. Exporta tu hoja `ads` de Google Sheets como **TSV** y reemplaza `src/content/data/0xL-ads.tsv`.
+2. Si agregaste una imagen propia nueva, súbela a `public/img/ads/`.
+3. Ejecuta en terminal:
+
+```bash
+pnpm run update-ads
+```
+
+Esto regenera automáticamente `src/content/data/ads.json` combinando `0xL-ads.tsv` y los afiliados fallback de `0xL-links-ref.tsv`.
+
 ---
 
 ## 2. Los que corren solos por Bot (GitHub Actions)

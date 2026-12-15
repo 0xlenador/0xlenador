@@ -1,0 +1,543 @@
+---
+/**
+ * TopTickerBar.astro
+ * Cinta corrediza global debajo del Navbar con precios de activos (CoinGeckoUpdater)
+ * y un espacio nativo de anuncio/afiliado resuelto desde ads.json + ecosystems.json + tags.json.
+ */
+import { getCollection } from "astro:content"
+import { getLocalizedPath, useTranslations, type Lang } from "../i18n"
+import { getEcosystemsForPath, getTagsForPath } from "../data/ecosystem"
+import { resolveAdsForPage, type ResolvedTickerAd } from "../lib/ads"
+
+interface Props {
+  lang: Lang
+  esUrl?: string
+}
+
+const { lang, esUrl } = Astro.props
+const t = useTranslations(lang)
+
+// 1. Activos seguidos con CoinGecko desde la colección watchlist
+const TICKER_ICON_OVERRIDES: Record<string, string> = {
+  // En la cinta mostramos el icono del token $FLOWER en lugar del logo del juego
+  sunflowerland: "/img/sunflowerland/flower.jpg",
+}
+
+const watchlistEntries = await getCollection("watchlist")
+const assets = watchlistEntries
+  .filter((entry) => entry.data.price?.apiUrl)
+  .map((entry) => {
+    const data = entry.data
+    const apiUrl = data.price!.apiUrl || ""
+
+    let coinId = ""
+    if (apiUrl.includes("/simple/price")) {
+      const match = apiUrl.match(/ids=([^&]+)/)
+      if (match) coinId = match[1]
+    } else if (apiUrl.includes("/nfts/")) {
+      coinId = apiUrl.split("/").pop() ?? ""
+    }
+
+    return {
+      id: coinId || data.id,
+      ticker: data.ticker,
+      nombre: data.name,
+      imagen: TICKER_ICON_OVERRIDES[data.id] ?? data.image,
+      isNft: apiUrl.includes("/nfts/"),
+      href: getLocalizedPath(`/activos/${data.id}`, lang),
+    }
+  })
+
+// 2. Resolver ecosistemas, tags y candidatos de anuncios para esta ruta
+const ecosystems = getEcosystemsForPath(Astro.url.pathname, esUrl)
+const tags = getTagsForPath(Astro.url.pathname, esUrl)
+const { primaryAds, fallbackAds } = resolveAdsForPage({
+  pathname: Astro.url.pathname,
+  esPath: esUrl,
+  lang,
+  ecosystems,
+  tags,
+})
+
+// Anuncio inicial SSR (primero global vigente o primer fallback) para renderizado sin flash vacío
+const todayIso = new Date().toISOString().slice(0, 10)
+const initialGlobalAd = primaryAds.find((ad) => {
+  const inRange = (!ad.inicio || todayIso >= ad.inicio) && (!ad.final || todayIso <= ad.final)
+  const isGlobal = ad.visibilidad.length === 0 || ad.visibilidad.includes("global")
+  return inRange && isGlobal
+})
+const initialAd: ResolvedTickerAd | null = initialGlobalAd ?? fallbackAds[0] ?? null
+
+const adLabels = {
+  direct: t("tickerbar.badge.direct"),
+  ad: t("tickerbar.badge.ad"),
+  partner: t("tickerbar.badge.partner"),
+}
+
+function getBadgeLabel(ad: ResolvedTickerAd | null): string {
+  if (!ad) return adLabels.partner
+  if (ad.clase === "directo") return adLabels.direct
+  if (ad.isFallback) return adLabels.partner
+  return adLabels.ad
+}
+
+// Construimos 1 secuencia de cinta (ej. primeros 2 activos + anuncio + resto de activos)
+const splitAt = Math.min(2, assets.length)
+const firstChunk = assets.slice(0, splitAt)
+const secondChunk = assets.slice(splitAt)
+
+// 3 secuencias por mitad (6 totales) para garantizar loop infinito sin huecos en pantallas ultrawide
+const halfCycles = [0, 1, 2]
+const trackHalves = [0, 1]
+
+const clientPayload = JSON.stringify({
+  lang,
+  initialAd,
+  primaryAds,
+  fallbackAds,
+  labels: adLabels,
+})
+---
+
+<div
+  id="top-market-ticker"
+  class="w-full h-7 shrink-0 bg-terminal-surface/35 border-y border-terminal-border-subtle relative overflow-hidden select-none z-20"
+  role="region"
+  aria-label={t("tickerbar.aria")}
+  data-pagefind-ignore="all"
+>
+  <!-- Degradados laterales suaves -->
+  <div
+    class="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-12 bg-gradient-to-r from-terminal-bg to-transparent z-10"
+  >
+  </div>
+  <div
+    class="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-12 bg-gradient-to-l from-terminal-bg to-transparent z-10"
+  >
+  </div>
+
+  <!-- Pista animada continua (2 mitades idénticas para translate3d(-50%, 0, 0)) -->
+  <div class="top-ticker-track flex items-center h-full w-max">
+    {
+      trackHalves.map((halfIdx) => (
+        <div
+          class="flex items-center shrink-0 h-full"
+          aria-hidden={halfIdx === 1 ? "true" : undefined}
+        >
+          {halfCycles.map((cycleIdx) => (
+            <div class="flex items-center gap-3.5 sm:gap-5 pr-3.5 sm:pr-5 shrink-0 h-full">
+              {firstChunk.map((asset) => (
+                <a
+                  href={asset.href}
+                  data-astro-prefetch
+                  tabindex={halfIdx === 1 || cycleIdx > 0 ? -1 : undefined}
+                  class="inline-flex items-center gap-1 text-[10px] leading-none font-mono no-underline group hover:opacity-95 transition-opacity shrink-0"
+                >
+                  <img
+                    src={asset.imagen}
+                    alt={asset.nombre}
+                    width={14}
+                    height={14}
+                    loading="eager"
+                    class="w-3.5 h-3.5 rounded-full object-contain shrink-0"
+                  />
+                  <span class="font-bold text-white group-hover:text-emerald-400 transition-colors">
+                    {asset.ticker}
+                  </span>
+                  <span
+                    class="price-value text-terminal-secondary tabular-nums font-medium"
+                    data-coin-id={asset.id}
+                    data-is-nft={asset.isNft ? "true" : "false"}
+                  >
+                    $---
+                  </span>
+                  <span
+                    class="price-change hidden text-[9px] font-semibold tabular-nums"
+                    data-coin-id={asset.id}
+                  />
+                </a>
+              ))}
+
+              {initialAd && (
+                <a
+                  href={initialAd.link}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  title={initialAd.tooltip}
+                  tabindex={halfIdx === 1 || cycleIdx > 0 ? -1 : undefined}
+                  data-ticker-ad-slot
+                  data-ad-tooltip={initialAd.tooltip}
+                  data-is-direct={initialAd.clase === "directo" ? "true" : "false"}
+                  class:list={[
+                    "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] leading-none font-mono no-underline transition-all shrink-0",
+                    initialAd.clase === "directo"
+                      ? "bg-amber-500/10 border-amber-400/35 hover:border-amber-400/70 text-amber-200"
+                      : "bg-emerald-500/[0.08] border-emerald-500/30 hover:border-emerald-400/70 hover:bg-emerald-500/15 text-emerald-100",
+                  ]}
+                >
+                  <span
+                    data-ticker-ad-badge
+                    class:list={[
+                      "text-[8px] font-bold uppercase tracking-wider px-1 py-px rounded",
+                      initialAd.clase === "directo"
+                        ? "bg-amber-400/20 text-amber-300"
+                        : "bg-emerald-500/20 text-emerald-300",
+                    ]}
+                  >
+                    {getBadgeLabel(initialAd)}
+                  </span>
+                  <img
+                    src={initialAd.imagen || ""}
+                    alt=""
+                    aria-hidden="true"
+                    width={14}
+                    height={14}
+                    loading="eager"
+                    data-ticker-ad-img
+                    class:list={[
+                      "w-3.5 h-3.5 rounded object-contain shrink-0",
+                      !initialAd.imagen && "hidden",
+                    ]}
+                  />
+                  <span data-ticker-ad-label class="font-semibold text-white whitespace-nowrap">
+                    {initialAd.displayName}
+                  </span>
+                </a>
+              )}
+
+              {secondChunk.map((asset) => (
+                <a
+                  href={asset.href}
+                  data-astro-prefetch
+                  tabindex={halfIdx === 1 || cycleIdx > 0 ? -1 : undefined}
+                  class="inline-flex items-center gap-1 text-[10px] leading-none font-mono no-underline group hover:opacity-95 transition-opacity shrink-0"
+                >
+                  <img
+                    src={asset.imagen}
+                    alt={asset.nombre}
+                    width={14}
+                    height={14}
+                    loading="eager"
+                    class="w-3.5 h-3.5 rounded-full object-contain shrink-0"
+                  />
+                  <span class="font-bold text-white group-hover:text-emerald-400 transition-colors">
+                    {asset.ticker}
+                  </span>
+                  <span
+                    class="price-value text-terminal-secondary tabular-nums font-medium"
+                    data-coin-id={asset.id}
+                    data-is-nft={asset.isNft ? "true" : "false"}
+                  >
+                    $---
+                  </span>
+                  <span
+                    class="price-change hidden text-[9px] font-semibold tabular-nums"
+                    data-coin-id={asset.id}
+                  />
+                </a>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<!-- Tooltip flotante fuera del overflow-hidden para evitar recortes -->
+<div
+  id="top-ticker-tooltip"
+  role="tooltip"
+  data-pagefind-ignore="all"
+  class="hidden fixed z-50 px-2.5 py-1 rounded-md bg-terminal-bg/95 border border-emerald-500/35 text-[10px] font-mono text-terminal-text shadow-xl backdrop-blur-md pointer-events-none max-w-xs"
+>
+</div>
+
+<script id="top-ticker-ads-data" type="application/json" set:html={clientPayload} />
+
+<script>
+  import {
+    getLocalTodayIso,
+    inferCountryFromBrowser,
+    isAdDateActive,
+    matchesCountryVisibility,
+    type ResolvedTickerAd,
+  } from "../lib/adsClient"
+
+  interface TickerAdsPayload {
+    lang: string
+    initialAd: ResolvedTickerAd | null
+    primaryAds: ResolvedTickerAd[]
+    fallbackAds: ResolvedTickerAd[]
+    labels: { direct: string; ad: string; partner: string }
+  }
+
+  let activeTrackedAd: ResolvedTickerAd | null = null
+  let activePageLang = "es"
+
+  const GEO_CACHE_KEY = "0xl_geo_country_v2"
+
+  async function detectCountryCode(): Promise<string> {
+    const params = new URLSearchParams(window.location.search)
+    const override = params.get("country")
+    if (override) return override.trim().toUpperCase()
+
+    try {
+      const cached = sessionStorage.getItem(GEO_CACHE_KEY)
+      if (cached && cached !== "XX") return cached
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      const res = await fetch("/api/geo", { cache: "no-store" })
+      if (res.ok) {
+        const json = (await res.json()) as { country?: string }
+        const code = (json.country || "XX").toUpperCase()
+        if (code !== "XX") {
+          try {
+            sessionStorage.setItem(GEO_CACHE_KEY, code)
+          } catch {
+            /* ignore */
+          }
+          return code
+        }
+      }
+    } catch {
+      /* En desarrollo local sin Worker cae al fallback de zona horaria/idioma */
+    }
+
+    return inferCountryFromBrowser()
+  }
+
+  function pickBadge(ad: ResolvedTickerAd, labels: TickerAdsPayload["labels"]): string {
+    if (ad.clase === "directo") return labels.direct
+    if (ad.isFallback) return labels.partner
+    return labels.ad
+  }
+
+  function applySelectedAd(ad: ResolvedTickerAd, labels: TickerAdsPayload["labels"]) {
+    const slots = document.querySelectorAll<HTMLAnchorElement>("[data-ticker-ad-slot]")
+    if (slots.length === 0) return
+
+    const isDirect = ad.clase === "directo"
+    const badgeText = pickBadge(ad, labels)
+
+    slots.forEach((slot) => {
+      slot.href = ad.link
+      slot.title = ad.tooltip
+      slot.dataset.adTooltip = ad.tooltip
+      slot.dataset.isDirect = isDirect ? "true" : "false"
+
+      slot.classList.remove(
+        "bg-amber-500/10",
+        "border-amber-400/35",
+        "hover:border-amber-400/70",
+        "text-amber-200",
+        "bg-emerald-500/[0.08]",
+        "border-emerald-500/30",
+        "hover:border-emerald-400/70",
+        "hover:bg-emerald-500/15",
+        "text-emerald-100",
+      )
+      if (isDirect) {
+        slot.classList.add(
+          "bg-amber-500/10",
+          "border-amber-400/35",
+          "hover:border-amber-400/70",
+          "text-amber-200",
+        )
+      } else {
+        slot.classList.add(
+          "bg-emerald-500/[0.08]",
+          "border-emerald-500/30",
+          "hover:border-emerald-400/70",
+          "hover:bg-emerald-500/15",
+          "text-emerald-100",
+        )
+      }
+
+      const badgeEl = slot.querySelector<HTMLElement>("[data-ticker-ad-badge]")
+      if (badgeEl) {
+        badgeEl.textContent = badgeText
+        badgeEl.classList.remove(
+          "bg-amber-400/20",
+          "text-amber-300",
+          "bg-emerald-500/20",
+          "text-emerald-300",
+        )
+        if (isDirect) badgeEl.classList.add("bg-amber-400/20", "text-amber-300")
+        else badgeEl.classList.add("bg-emerald-500/20", "text-emerald-300")
+      }
+
+      const imgEl = slot.querySelector<HTMLImageElement>("[data-ticker-ad-img]")
+      if (imgEl) {
+        if (ad.imagen) {
+          imgEl.src = ad.imagen
+          imgEl.classList.remove("hidden")
+        } else {
+          imgEl.classList.add("hidden")
+        }
+      }
+
+      const labelEl = slot.querySelector<HTMLElement>("[data-ticker-ad-label]")
+      if (labelEl) labelEl.textContent = ad.displayName
+    })
+  }
+
+  function setupTopTickerTooltip() {
+    const tooltipEl = document.getElementById("top-ticker-tooltip")
+    const slots = document.querySelectorAll<HTMLAnchorElement>("[data-ticker-ad-slot]")
+    if (!tooltipEl || slots.length === 0) return
+
+    const showTooltip = (target: HTMLElement) => {
+      const text = target.dataset.adTooltip || ""
+      if (!text) return
+      tooltipEl.textContent = text
+      tooltipEl.classList.remove("hidden")
+
+      const rect = target.getBoundingClientRect()
+      const tipRect = tooltipEl.getBoundingClientRect()
+      const left = Math.min(
+        Math.max(8, rect.left + rect.width / 2 - tipRect.width / 2),
+        window.innerWidth - tipRect.width - 8,
+      )
+      tooltipEl.style.left = `${left}px`
+      tooltipEl.style.top = `${rect.bottom + 8}px`
+    }
+
+    const hideTooltip = () => {
+      tooltipEl.classList.add("hidden")
+    }
+
+    slots.forEach((slot) => {
+      slot.addEventListener("mouseenter", () => showTooltip(slot))
+      slot.addEventListener("mouseleave", hideTooltip)
+      slot.addEventListener("focus", () => showTooltip(slot))
+      slot.addEventListener("blur", hideTooltip)
+    })
+  }
+
+  function trackAdClick(ad: ResolvedTickerAd) {
+    if (window.location.hostname.endsWith("github.io")) return
+
+    const body = JSON.stringify({
+      id: ad.id,
+      nombre: ad.displayName,
+      clase: ad.clase,
+      isFallback: ad.isFallback,
+      lang: activePageLang,
+      route: window.location.pathname,
+    })
+
+    try {
+      if (navigator.sendBeacon) {
+        const blob = new Blob([body], { type: "application/json" })
+        if (navigator.sendBeacon("/api/ads/click", blob)) return
+      }
+      void fetch("/api/ads/click", {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body,
+      }).catch(() => {})
+    } catch {
+      /* Silencioso para nunca interrumpir la navegación */
+    }
+  }
+
+  function setupTopTickerClickTracking() {
+    const tickerEl = document.getElementById("top-market-ticker")
+    if (!tickerEl || tickerEl.dataset.clickTracked === "true") return
+    tickerEl.dataset.clickTracked = "true"
+
+    const onAdClick = (event: MouseEvent) => {
+      if (event.type === "click" && event.button !== 0) return
+      if (event.type === "auxclick" && event.button !== 1) return
+
+      const target = event.target as HTMLElement | null
+      if (!target?.closest("[data-ticker-ad-slot]")) return
+      if (!activeTrackedAd) return
+
+      trackAdClick(activeTrackedAd)
+    }
+
+    tickerEl.addEventListener("click", onAdClick)
+    tickerEl.addEventListener("auxclick", onAdClick)
+  }
+
+  async function initTopTickerAds() {
+    setupTopTickerTooltip()
+    setupTopTickerClickTracking()
+
+    const dataEl = document.getElementById("top-ticker-ads-data")
+    if (!dataEl?.textContent) return
+
+    let payload: TickerAdsPayload
+    try {
+      payload = JSON.parse(dataEl.textContent) as TickerAdsPayload
+    } catch {
+      return
+    }
+
+    activePageLang = payload.lang || "es"
+    activeTrackedAd = payload.initialAd
+
+    const todayIso = getLocalTodayIso()
+    const country = await detectCountryCode()
+
+    const activeMatch = payload.primaryAds.find(
+      (ad) => isAdDateActive(ad, todayIso) && matchesCountryVisibility(ad.visibilidad, country),
+    )
+
+    if (activeMatch) {
+      activeTrackedAd = activeMatch
+      applySelectedAd(activeMatch, payload.labels)
+      return
+    }
+
+    if (payload.fallbackAds.length > 0) {
+      // Rotación determinista suave entre los mejores fallbacks afines sin ser estática en cada página
+      const idx = Math.floor(Math.random() * payload.fallbackAds.length)
+      activeTrackedAd = payload.fallbackAds[idx]
+      applySelectedAd(payload.fallbackAds[idx], payload.labels)
+    }
+  }
+
+  initTopTickerAds()
+  document.addEventListener("astro:page-load", initTopTickerAds)
+</script>
+
+<style is:global>
+  @keyframes top-ticker-marquee {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .top-ticker-track {
+    display: flex;
+    width: max-content;
+    animation: top-ticker-marquee 42s linear infinite;
+    will-change: transform;
+  }
+
+  #top-market-ticker:hover .top-ticker-track {
+    animation-play-state: paused;
+  }
+
+  @media (max-width: 768px) {
+    .top-ticker-track {
+      animation-duration: 30s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .top-ticker-track {
+      animation-duration: 70s;
+    }
+  }
+</style>
