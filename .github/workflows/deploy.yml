@@ -52,10 +52,16 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          secrets: |
-            SFL_API_KEY
+
+      - name: Sincronizar secreto SFL en Cloudflare
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SFL_API_KEY: ${{ secrets.SFL_API_KEY }}
+        run: |
+          if [ -n "$SFL_API_KEY" ]; then
+            node -e 'process.stdout.write(JSON.stringify({ SFL_API_KEY: process.env.SFL_API_KEY }))' | pnpm exec wrangler secret bulk
+          fi
 
       - name: Purgar caché KV post-deploy
         run: |
