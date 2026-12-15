@@ -77,7 +77,7 @@ export const routeMap: Record<string, Record<Lang, string>> = {
   "/sfl-betty": { es: "/sfl-betty/", en: "/en/sfl-betty/" },
   "/sfl-constantes": { es: "/sfl-constantes/", en: "/en/sfl-constants/" },
   "/sfl-cueva": { es: "/sfl-cueva/", en: "/en/sfl-cave/" },
-  "/fishing": { es: "/fishing/", en: "/en/fishing/" },
+  "/sfl-fishing": { es: "/sfl-fishing/", en: "/en/sfl-fishing/" },
   "/privacidad": { es: "/privacidad/", en: "/en/privacy/" },
   "/terminos": { es: "/terminos/", en: "/en/terms/" },
   "/contenido-social": { es: "/contenido-social/", en: "/en/social-content/" },

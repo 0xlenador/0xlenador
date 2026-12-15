@@ -504,7 +504,7 @@ export function mapPagefindItem(
     category = "activos"
     categoryLabel = isEn ? "Assets" : "Activos"
     iconName = "lucide:trending-up"
-  } else if (u.includes("/sfl-") || u.includes("/sunflowerland") || u.includes("/fishing")) {
+  } else if (u.includes("/sfl-") || u.includes("/sunflowerland")) {
     category = "sfl"
     ecosystem = "sunflowerland"
     categoryLabel = "Sunflower Land"

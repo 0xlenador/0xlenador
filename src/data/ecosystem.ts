@@ -370,13 +370,13 @@ const baseSoftwareTools: BaseSoftwareTool[] = [
     inDirectoryTable: true,
   },
   {
-    id: "fishing",
+    id: "sfl-fishing",
     name: { es: "SFL Pesca", en: "SFL Fishing" },
     description: {
       es: "Guía y optimizador de cebos, mareas y captura de peces en Sunflower Land.",
       en: "Bait, tide, and fish catch optimizer for Sunflower Land.",
     },
-    url: { es: "/fishing/", en: "/en/fishing/" },
+    url: { es: "/sfl-fishing/", en: "/en/sfl-fishing/" },
     category: "herramientas",
     categoryLabel: { es: "Herramientas", en: "Tools" },
     ecosystem: "sunflowerland",

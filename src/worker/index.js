@@ -136,6 +136,8 @@ const REDIRECTS_301 = {
   "/que-es-solana-y-por-que-esta-revolucionando-el-mundo-cripto":
     "/blog/que-es-solana-y-por-que-esta-revolucionando-el-mundo-cripto/",
   "/faucets.html": "/faucets/",
+  "/fishing": "/sfl-fishing/",
+  "/en/fishing": "/en/sfl-fishing/",
   "/en/blog/ganarle-a-la-inflacion": "/en/blog/beating-inflation/",
 }
 
