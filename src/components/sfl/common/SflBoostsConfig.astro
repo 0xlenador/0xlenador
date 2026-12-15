@@ -112,6 +112,9 @@ const formatDescription = (skill: any) => {
       .replace("{math2_pct}", parseFloat((m2 * 100).toFixed(2)))
       .replace("{math2_days}", parseFloat((m2 / 86400000).toFixed(2)))
   }
+  if (skill.name === "Frenzied Fish") {
+    desc = desc.replace(" and 0% chance of +1 fish", "")
+  }
   return desc
 }
 
@@ -874,29 +877,32 @@ const getEffectType = (desc: string, item?: any) => {
             const effectiveRank = rank === 0 ? 1 : rank
             let updatedDesc = originalDesc
 
+            let m1Val: number | undefined
+            let m2Val: number | undefined
+
             try {
               const m1Data = JSON.parse(card.dataset.math1 || "{}")
-              const m1 = m1Data[`rank_${effectiveRank}`]
-              if (m1 !== undefined) {
+              m1Val = m1Data[`rank_${effectiveRank}`]
+              if (m1Val !== undefined) {
                 updatedDesc = updatedDesc
-                  .replace("{math1}", m1)
-                  .replace("{math1_pct}", parseFloat((m1 * 100).toFixed(2)).toString())
-                  .replace("{math1_days}", parseFloat((m1 / 86400000).toFixed(2)).toString())
+                  .replace("{math1}", String(m1Val))
+                  .replace("{math1_pct}", parseFloat((m1Val * 100).toFixed(2)).toString())
+                  .replace("{math1_days}", parseFloat((m1Val / 86400000).toFixed(2)).toString())
               }
             } catch (e) {}
 
             try {
               const m2Data = JSON.parse(card.dataset.math2 || "{}")
-              const m2 = m2Data[`rank_${effectiveRank}`]
-              if (m2 !== undefined) {
+              m2Val = m2Data[`rank_${effectiveRank}`]
+              if (m2Val !== undefined) {
                 updatedDesc = updatedDesc
-                  .replace("{math2}", m2)
-                  .replace("{math2_pct}", parseFloat((m2 * 100).toFixed(2)).toString())
-                  .replace("{math2_days}", parseFloat((m2 / 86400000).toFixed(2)).toString())
+                  .replace("{math2}", String(m2Val))
+                  .replace("{math2_pct}", parseFloat((m2Val * 100).toFixed(2)).toString())
+                  .replace("{math2_days}", parseFloat((m2Val / 86400000).toFixed(2)).toString())
               }
             } catch (e) {}
 
-            if (skillId === "Frenzied Fish" && rank === 3) {
+            if (skillId === "Frenzied Fish") {
               updatedDesc = updatedDesc.replace(" and 0% chance of +1 fish", "")
             }
 
@@ -906,11 +912,16 @@ const getEffectType = (desc: string, item?: any) => {
             if (compactSpan) {
               compactSpan.title = updatedDesc
               const suffix = compactSpan.dataset.compactSuffix
-              const match = updatedDesc.match(/(?:^|\b|\s)([x+-]?\d+(?:\.\d+)?(?:%|x)?)/i)
-              if (match) {
-                let val = match[1].trim()
-                if (val.toLowerCase().endsWith("x")) val = "x" + val.slice(0, -1)
-                compactSpan.textContent = suffix ? `${val}${suffix}` : val
+              if (skillId === "Frenzied Fish" && m1Val !== undefined) {
+                const totalFrenzy = parseFloat((m1Val + (m2Val || 0)).toFixed(2))
+                compactSpan.textContent = suffix ? `+${totalFrenzy}${suffix}` : `+${totalFrenzy}`
+              } else {
+                const match = updatedDesc.match(/(?:^|\b|\s)([x+-]?\d+(?:\.\d+)?(?:%|x)?)/i)
+                if (match) {
+                  let val = match[1].trim()
+                  if (val.toLowerCase().endsWith("x")) val = "x" + val.slice(0, -1)
+                  compactSpan.textContent = suffix ? `${val}${suffix}` : val
+                }
               }
             }
           }

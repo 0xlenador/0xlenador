@@ -109,6 +109,9 @@ const formatDescription = (skill: any) => {
       .replace("{math2_pct}", parseFloat((m2 * 100).toFixed(2)))
       .replace("{math2_days}", parseFloat((m2 / 86400000).toFixed(2)))
   }
+  if (skill.name === "Frenzied Fish") {
+    desc = desc.replace(" and 0% chance of +1 fish", "")
+  }
   return desc
 }
 ---
@@ -956,7 +959,7 @@ const formatDescription = (skill: any) => {
             }
           } catch (e) {}
 
-          if (skillId === "Frenzied Fish" && rank === 3) {
+          if (skillId === "Frenzied Fish") {
             updatedDesc = updatedDesc.replace(" and 0% chance of +1 fish", "")
           }
 

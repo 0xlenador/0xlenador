@@ -9,6 +9,7 @@
 // ============================================================
 
 import { SflUserState, type SflUserGameState } from "./state"
+import { getBuffByName, resolveEffectValue } from "./buffs"
 import {
   getFishData,
   APEX_SHARKS,
@@ -211,17 +212,16 @@ export function calculateFishYield(
     bonusTags.push(`+${Math.round(chance * 100)}% Gamble`)
   }
 
-  // 11. Evento Fish Frenzy & Sinergia Frenzied Fish
+  // 11. Evento Fish Frenzy & Sinergia Frenzied Fish (leído dinámicamente desde JSON)
   const hasFishFrenzy = isFishingBuffActive("Fish Frenzy", userState)
   if (hasFishFrenzy) {
-    let frenzyBonus = 1.0
     const rankFrenzied = getFishingSkillRank("Frenzied Fish", userState)
+    const { eventBonus, skillTotal } = getFishFrenzyValues(rankFrenzied)
+    const frenzyBonus = eventBonus + skillTotal
     if (rankFrenzied > 0) {
-      const skillBonus = rankFrenzied + 0.5
-      frenzyBonus += skillBonus
-      bonusTags.push(`+${frenzyBonus.toFixed(1)} Frenesí+Skill`)
+      bonusTags.push(`+${parseFloat(frenzyBonus.toFixed(2))} Frenesí+Skill`)
     } else {
-      bonusTags.push("+1 Frenesí")
+      bonusTags.push(`+${parseFloat(eventBonus.toFixed(2))} Frenesí`)
     }
     fishYield += frenzyBonus
   }
@@ -231,6 +231,68 @@ export function calculateFishYield(
     bonusTags,
     seasonalMatches,
   }
+}
+
+/**
+ * Obtiene dinámicamente desde `calculo_buffs.json` y `skills.json` los bonos de Fish Frenzy y Frenzied Fish.
+ */
+export function getFishFrenzyValues(rankFrenzied: number = 0): {
+  eventBonus: number
+  skillGuaranteed: number
+  skillChance: number
+  skillTotal: number
+} {
+  const frenzyBuff = getBuffByName("Fish Frenzy")
+  const eventEff = frenzyBuff?.effects?.[0]
+  const eventBonus = eventEff ? resolveEffectValue(eventEff, 1) : 0.4
+
+  let skillGuaranteed = 0
+  let skillChance = 0
+  if (rankFrenzied > 0) {
+    const skillBuff = getBuffByName("Frenzied Fish")
+    const m1 = skillBuff?.effects?.[0]
+    const m2 = skillBuff?.effects?.[1]
+    skillGuaranteed = m1 ? resolveEffectValue(m1, rankFrenzied) : 0
+    skillChance = m2 ? resolveEffectValue(m2, rankFrenzied) : 0
+  }
+
+  return {
+    eventBonus,
+    skillGuaranteed,
+    skillChance,
+    skillTotal: skillGuaranteed + skillChance,
+  }
+}
+
+/**
+ * Genera descripciones dinámicas para tooltips de Fish Frenzy y Frenzied Fish.
+ */
+export function getFishFrenzyTooltips(rankFrenzied: number = 0): {
+  eventDesc: string
+  skillDesc: string
+} {
+  const { eventBonus, skillGuaranteed, skillChance } = getFishFrenzyValues(rankFrenzied)
+
+  const eventDesc =
+    eventBonus > 0 && eventBonus < 1
+      ? `Día de Frenesí (+${Math.round(eventBonus * 100)}% prob. +1 pez)`
+      : `Día de Frenesí (+${parseFloat(eventBonus.toFixed(2))} pez)`
+
+  const parts: string[] = []
+  if (skillGuaranteed > 0) {
+    parts.push(
+      skillGuaranteed < 1
+        ? `+${Math.round(skillGuaranteed * 100)}% prob. +1`
+        : `+${parseFloat(skillGuaranteed.toFixed(2))}`
+    )
+  }
+  if (skillChance > 0) {
+    parts.push(`+${Math.round(skillChance * 100)}% prob. +1`)
+  }
+  const detail = parts.length > 0 ? ` (${parts.join(" y ")} pez)` : ""
+  const skillDesc = `Frenzied Fish R${rankFrenzied}${detail}`
+
+  return { eventDesc, skillDesc }
 }
 
 /**

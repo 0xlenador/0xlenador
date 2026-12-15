@@ -131,8 +131,10 @@ export function extractMathEffects(rawItem: any): MathEffect[] {
 let cachedBuffList: BuffDefinition[] | null = null
 let cachedBuffMap: Map<string, BuffDefinition> | null = null
 
+const isDevEnv = typeof import.meta !== "undefined" && Boolean((import.meta as any).env?.DEV)
+
 export function getAllBuffs(): BuffDefinition[] {
-  if (cachedBuffList) return cachedBuffList
+  if (!isDevEnv && cachedBuffList) return cachedBuffList
 
   const list: BuffDefinition[] = []
 
@@ -242,7 +244,7 @@ export function getAllBuffs(): BuffDefinition[] {
 }
 
 export function getBuffMap(): Map<string, BuffDefinition> {
-  if (!cachedBuffMap) {
+  if (isDevEnv || !cachedBuffMap) {
     getAllBuffs()
   }
   return cachedBuffMap!

@@ -1119,17 +1119,27 @@ const counts = {
             img: "/img/sunflowerland/powerups/otty_the_otter.webp",
           })
         }
-        if (activeBuffs.has("Fish Frenzy") || activeBuffs.has("9020") || activeSkills["Fish Frenzy"]) {
+        const hasFishFrenzyActive =
+          activeBuffs.has("Fish Frenzy") || activeBuffs.has("9020") || Boolean(activeSkills["Fish Frenzy"])
+        const frenziedRank = activeSkills && activeSkills["Frenzied Fish"] ? activeSkills["Frenzied Fish"] : 0
+        const frenzyTooltips =
+          window.SflFishing && typeof window.SflFishing.getFishFrenzyTooltips === "function"
+            ? window.SflFishing.getFishFrenzyTooltips(frenziedRank)
+            : { eventDesc: "Día de Frenesí (+40% prob. +1 pez)", skillDesc: `Frenzied Fish R${frenziedRank}` }
+
+        if (hasFishFrenzyActive) {
           activeBuffItems.push({
             name: "Fish Frenzy",
-            desc: "Día de Frenesí (+1 pez)",
+            desc: frenzyTooltips.eventDesc,
             img: "/img/sunflowerland/aoe/frenzied_fish.webp",
           })
         }
-        if (activeSkills && activeSkills["Frenzied Fish"]) {
+        if (frenziedRank > 0) {
           activeBuffItems.push({
             name: "Frenzied Fish",
-            desc: `Frenzied Fish R${activeSkills["Frenzied Fish"]}`,
+            desc: hasFishFrenzyActive
+              ? frenzyTooltips.skillDesc
+              : `${frenzyTooltips.skillDesc} (requiere Fish Frenzy)`,
             img: "/img/sunflowerland/aoe/frenzied_fish.webp",
             isSkill: true,
           })
@@ -1148,6 +1158,14 @@ const counts = {
             name: "Fishy Roll",
             desc: `Fishy Roll R${activeSkills["Fishy Roll"]}`,
             img: "/img/sunflowerland/skills/fishy_roll.webp",
+            isSkill: true,
+          })
+        }
+        if (cardTier === "expert" && activeSkills && activeSkills["Fishy Gamble"]) {
+          activeBuffItems.push({
+            name: "Fishy Gamble",
+            desc: `Fishy Gamble R${activeSkills["Fishy Gamble"]}`,
+            img: "/img/sunflowerland/fish/Tuna.png",
             isSkill: true,
           })
         }
