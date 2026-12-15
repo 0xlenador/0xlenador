@@ -43,3 +43,22 @@ export const faucetItemSchema = z.object({
 
 export const faucetsSchema = z.array(faucetItemSchema)
 export type FaucetItem = z.infer<typeof faucetItemSchema>
+
+// ---------------------------------------------------------------------------
+// Schema para ecosystems.json (definición manual de ecosistemas por rutas)
+// ---------------------------------------------------------------------------
+export const ecosystemDefinitionSchema = z.object({
+  nombre: z.string(),
+  incluyeSubrutas: z.boolean().optional().default(false),
+  rutas: z.array(z.string()).default([]),
+})
+
+export const ecosystemsConfigSchema = z.record(z.string(), ecosystemDefinitionSchema)
+export type EcosystemDefinition = z.infer<typeof ecosystemDefinitionSchema>
+export type EcosystemsConfig = z.infer<typeof ecosystemsConfigSchema>
+
+// ---------------------------------------------------------------------------
+// Schema para tags.json (mapa centralizado de tags editoriales por ruta ES)
+// ---------------------------------------------------------------------------
+export const tagsConfigSchema = z.record(z.string(), z.array(z.string()))
+export type TagsConfig = z.infer<typeof tagsConfigSchema>

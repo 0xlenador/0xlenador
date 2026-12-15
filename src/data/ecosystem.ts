@@ -8,8 +8,135 @@
 import { getCollection } from "astro:content"
 import { getBlogPostsByLang, getGuiasByLang } from "../lib/content"
 import type { Lang } from "../i18n/ui"
+import { getLocalizedPath } from "../i18n/utils"
+import rawEcosystems from "./ecosystems.json"
+import rawTags from "./tags.json"
+import {
+  ecosystemsConfigSchema,
+  tagsConfigSchema,
+  type EcosystemDefinition,
+  type EcosystemsConfig,
+  type TagsConfig,
+} from "../lib/schemas"
 
 export type EcosystemCategory = "herramientas" | "activos" | "guias" | "directorio" | "blog"
+
+export const ecosystemsConfig: EcosystemsConfig = ecosystemsConfigSchema.parse(rawEcosystems)
+export const tagsConfig: TagsConfig = tagsConfigSchema.parse(rawTags)
+
+/**
+ * Normaliza cualquier ruta relativa a formato `/ruta/` (o `/` para la raíz).
+ */
+export function normalizeEcosystemPath(rawPath: string): string {
+  const clean = (rawPath || "").trim().split(/[?#]/)[0]
+  if (!clean || clean === "/") return "/"
+  const withLeading = clean.startsWith("/") ? clean : `/${clean}`
+  return withLeading.endsWith("/") ? withLeading : `${withLeading}/`
+}
+
+interface CompiledEcosystemMatcher {
+  key: string
+  definition: EcosystemDefinition
+  exactRoutes: Set<string>
+  prefixRoutes: string[]
+}
+
+const compiledEcosystems: CompiledEcosystemMatcher[] = Object.entries(ecosystemsConfig).map(
+  ([key, definition]) => {
+    const exactRoutes = new Set<string>()
+    const prefixRoutes: string[] = []
+
+    for (const rawRoute of definition.rutas) {
+      const esPath = normalizeEcosystemPath(rawRoute)
+      const enPath = normalizeEcosystemPath(getLocalizedPath(esPath, "en"))
+      exactRoutes.add(esPath)
+      exactRoutes.add(enPath)
+      if (definition.incluyeSubrutas) {
+        prefixRoutes.push(esPath, enPath)
+      }
+    }
+
+    return {
+      key,
+      definition,
+      exactRoutes,
+      prefixRoutes: Array.from(new Set(prefixRoutes)),
+    }
+  },
+)
+
+/**
+ * Devuelve todos los ecosistemas definidos en `ecosystems.json` a los que pertenece
+ * una ruta dada (soporta rutas ES, EN y una ruta alterna ES para slugs dinámicos).
+ */
+export function getEcosystemsForPath(pathname: string, esCounterpartPath?: string): string[] {
+  const candidates = [normalizeEcosystemPath(pathname)]
+  if (esCounterpartPath) {
+    candidates.push(normalizeEcosystemPath(esCounterpartPath))
+  }
+
+  const matched: string[] = []
+  for (const matcher of compiledEcosystems) {
+    const isExactMatch = candidates.some((c) => matcher.exactRoutes.has(c))
+    const isSubrouteMatch =
+      !isExactMatch &&
+      matcher.definition.incluyeSubrutas &&
+      candidates.some((c) =>
+        matcher.prefixRoutes.some((prefix) => prefix !== "/" && c.startsWith(prefix)),
+      )
+
+    if (isExactMatch || isSubrouteMatch) {
+      matched.push(matcher.key)
+    }
+  }
+
+  return matched
+}
+
+const compiledTagsByPath = new Map<string, string[]>()
+for (const [rawRoute, routeTags] of Object.entries(tagsConfig)) {
+  const esPath = normalizeEcosystemPath(rawRoute)
+  const enPath = normalizeEcosystemPath(getLocalizedPath(esPath, "en"))
+  compiledTagsByPath.set(esPath, routeTags)
+  compiledTagsByPath.set(enPath, routeTags)
+}
+
+/**
+ * Devuelve los tags editoriales definidos en `tags.json` para una ruta dada
+ * (soporta rutas ES, EN y una ruta alterna ES para slugs dinámicos).
+ */
+export function getTagsForPath(pathname: string, esCounterpartPath?: string): string[] {
+  const ownTags = compiledTagsByPath.get(normalizeEcosystemPath(pathname))
+  if (ownTags) return ownTags
+  if (esCounterpartPath) {
+    return compiledTagsByPath.get(normalizeEcosystemPath(esCounterpartPath)) ?? []
+  }
+  return []
+}
+
+/**
+ * Construye mapa bidireccional slug ↔ slugTraducido entre colecciones ES/EN.
+ */
+function buildEsSlugResolver<T extends { slug: string; data: { translationSlug?: string } }>(
+  esEntries: T[],
+  enEntries: T[],
+): (enSlug: string) => string {
+  const esByOwnSlug = new Set(esEntries.map((e) => e.slug))
+  const enToEs = new Map<string, string>()
+
+  for (const esItem of esEntries) {
+    if (esItem.data.translationSlug) {
+      enToEs.set(esItem.data.translationSlug, esItem.slug)
+    }
+  }
+  for (const enItem of enEntries) {
+    if (enItem.data.translationSlug && esByOwnSlug.has(enItem.data.translationSlug)) {
+      enToEs.set(enItem.slug, enItem.data.translationSlug)
+    }
+  }
+
+  return (enSlug: string) => enToEs.get(enSlug) ?? enSlug
+}
 
 export interface EcosystemCatalogItem {
   id: string
@@ -21,6 +148,8 @@ export interface EcosystemCatalogItem {
   categoryLabel: string
   ecosystem: string
   ecosystemLabel: string
+  ecosystems: string[]
+  editorialTags: string[]
   tags: string[]
   icon?: string
   iconName?: string
@@ -767,22 +896,39 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
   const isEn = lang === "en"
 
   // A. Herramientas de software y hubs interactivos
-  const toolItems: EcosystemCatalogItem[] = baseSoftwareTools.map((t) => ({
-    id: t.id,
-    name: t.name[lang],
-    h1: t.h1?.[lang] ?? t.name[lang],
-    description: t.description[lang],
-    url: t.url[lang],
-    category: t.category,
-    categoryLabel: t.categoryLabel[lang],
-    ecosystem: t.ecosystem,
-    ecosystemLabel: t.ecosystemLabel[lang],
-    tags: t.tags,
-    icon: t.icon,
-    iconName: t.iconName,
-    featured: t.featured ?? false,
-    inDirectoryTable: t.inDirectoryTable ?? true,
-  }))
+  const toolItems: EcosystemCatalogItem[] = baseSoftwareTools.map((t) => {
+    const matchedEcosystems = getEcosystemsForPath(t.url[lang], t.url.es)
+    const primaryEco = matchedEcosystems.includes("sunflowerland")
+      ? "sunflowerland"
+      : matchedEcosystems.includes("yakkamon")
+        ? "yakkamon"
+        : t.ecosystem
+    const primaryEcoLabel =
+      primaryEco === "sunflowerland"
+        ? ecosystemsConfig.sunflowerland?.nombre || "Sunflower Land"
+        : primaryEco === "yakkamon"
+          ? ecosystemsConfig.yakkamon?.nombre || "Yakkamon"
+          : t.ecosystemLabel[lang]
+
+    return {
+      id: t.id,
+      name: t.name[lang],
+      h1: t.h1?.[lang] ?? t.name[lang],
+      description: t.description[lang],
+      url: t.url[lang],
+      category: t.category,
+      categoryLabel: t.categoryLabel[lang],
+      ecosystem: primaryEco,
+      ecosystemLabel: primaryEcoLabel,
+      ecosystems: matchedEcosystems,
+      editorialTags: getTagsForPath(t.url[lang], t.url.es),
+      tags: t.tags,
+      icon: t.icon,
+      iconName: t.iconName,
+      featured: t.featured ?? false,
+      inDirectoryTable: t.inDirectoryTable ?? true,
+    }
+  })
 
   // B. Watchlist de Activos (Data Collection)
   const rawAssets = await getCollection("watchlist")
@@ -799,19 +945,28 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
       : ""
     const keywordTags = typeof keywords === "string" ? keywords.split(",").map((k) => k.trim()) : []
 
+    const esUrl = `/activos/${asset.id}/`
+    const url = isEn ? `/en/watchlist/${asset.id}/` : esUrl
+    const matchedEcosystems = getEcosystemsForPath(url, esUrl)
     const isFeatured = ["bitcoin", "ethereum", "hyperliquid"].includes(asset.id)
-    const isSfl = asset.id === "sunflowerland"
+    const primaryEco = matchedEcosystems.includes("sunflowerland")
+      ? "sunflowerland"
+      : matchedEcosystems.includes("yakkamon")
+        ? "yakkamon"
+        : asset.id
 
     return {
       id: asset.id,
       name: asset.data.name,
       h1: `${asset.data.name} ${asset.data.ticker || ""}`.trim(),
       description: def,
-      url: isEn ? `/en/watchlist/${asset.id}/` : `/activos/${asset.id}/`,
+      url,
       category: "activos",
       categoryLabel: isEn ? "Assets" : "Activos",
-      ecosystem: isSfl ? "sunflowerland" : asset.id,
+      ecosystem: primaryEco,
       ecosystemLabel: asset.data.name,
+      ecosystems: matchedEcosystems,
+      editorialTags: getTagsForPath(url, esUrl),
       tags: Array.from(
         new Set(
           [
@@ -833,15 +988,29 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
   })
 
   // C. Guías Operativas dinámicas (Content Collection guias)
-  const rawGuias = await getGuiasByLang(lang)
+  const [esGuias, enGuias, esBlogPosts, enBlogPosts] = await Promise.all([
+    getGuiasByLang("es"),
+    getGuiasByLang("en"),
+    getBlogPostsByLang("es"),
+    getBlogPostsByLang("en"),
+  ])
+  const resolveEsGuiaSlug = buildEsSlugResolver(esGuias, enGuias)
+  const resolveEsBlogSlug = buildEsSlugResolver(esBlogPosts, enBlogPosts)
+
+  const rawGuias = isEn ? enGuias : esGuias
   const guiaItems: EcosystemCatalogItem[] = rawGuias.map((guia) => {
-    const isSfl = guia.slug.includes("sfl") || guia.slug.includes("sunflower")
-    const isYakkamon = guia.slug.includes("yakkamon")
+    const url = isEn ? `/en/operations/${guia.slug}/` : `/operaciones/${guia.slug}/`
+    const esSlug = isEn ? resolveEsGuiaSlug(guia.slug) : guia.slug
+    const esUrl = `/operaciones/${esSlug}/`
+    const matchedEcosystems = getEcosystemsForPath(url, esUrl)
+
+    const isSfl = matchedEcosystems.includes("sunflowerland")
+    const isYakkamon = matchedEcosystems.includes("yakkamon")
     const eco = isSfl ? "sunflowerland" : isYakkamon ? "yakkamon" : "general"
     const ecoLabel = isSfl
-      ? "Sunflower Land"
+      ? ecosystemsConfig.sunflowerland?.nombre || "Sunflower Land"
       : isYakkamon
-        ? "Yakkamon"
+        ? ecosystemsConfig.yakkamon?.nombre || "Yakkamon"
         : guia.data.plataforma || (isEn ? "Operations" : "Operaciones")
 
     const tags = [
@@ -864,11 +1033,13 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
       name: guia.data.title,
       h1: guia.data.title,
       description: guia.data.description,
-      url: isEn ? `/en/operations/${guia.slug}/` : `/operaciones/${guia.slug}/`,
+      url,
       category: "guias",
       categoryLabel: isEn ? "Guides" : "Guías",
       ecosystem: eco,
       ecosystemLabel: ecoLabel,
+      ecosystems: matchedEcosystems,
+      editorialTags: getTagsForPath(url, esUrl),
       tags,
       icon: guia.data.imagen,
       iconName: guia.data.imagen ? undefined : "lucide:compass",
@@ -879,7 +1050,7 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
   })
 
   // D. Artículos de Blog dinámicos (Content Collection blog)
-  const rawBlogPosts = await getBlogPostsByLang(lang)
+  const rawBlogPosts = isEn ? enBlogPosts : esBlogPosts
   const blogItems: EcosystemCatalogItem[] = rawBlogPosts.map((post) => {
     // Si la portada es un objeto ImageMetadata de Astro, extraemos su src optimizado
     const coverSrc = post.data.coverImage
@@ -887,6 +1058,17 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
         ? post.data.coverImage
         : post.data.coverImage.src
       : undefined
+
+    const url = isEn ? `/en/blog/${post.slug}/` : `/blog/${post.slug}/`
+    const esSlug = isEn ? resolveEsBlogSlug(post.slug) : post.slug
+    const esUrl = `/blog/${esSlug}/`
+    const matchedEcosystems = getEcosystemsForPath(url, esUrl)
+
+    const eco = matchedEcosystems.includes("sunflowerland")
+      ? "sunflowerland"
+      : matchedEcosystems.includes("yakkamon")
+        ? "yakkamon"
+        : "general"
 
     const tags = [
       "blog",
@@ -906,11 +1088,13 @@ export async function getEcosystemCatalog(lang: Lang): Promise<EcosystemCatalogI
       name: post.data.title,
       h1: post.data.title,
       description: post.data.description,
-      url: isEn ? `/en/blog/${post.slug}/` : `/blog/${post.slug}/`,
+      url,
       category: "blog",
       categoryLabel: isEn ? "Education" : "Educación",
-      ecosystem: "general",
+      ecosystem: eco,
       ecosystemLabel: post.data.category || (isEn ? "Education" : "Educación"),
+      ecosystems: matchedEcosystems,
+      editorialTags: getTagsForPath(url, esUrl),
       tags,
       icon: coverSrc,
       iconName: coverSrc ? undefined : "lucide:book-open",
