@@ -17,36 +17,198 @@ interface Props {
 const { lang, esUrl } = Astro.props
 const t = useTranslations(lang)
 
-// 1. Activos seguidos con CoinGecko desde la colección watchlist
+// 1. Activos seguidos con CoinGecko desde la colección watchlist + activos globales extra
+interface TickerAsset {
+  id: string
+  ticker: string
+  nombre: string
+  imagen: string
+  isNft: boolean
+  href: string
+}
+
 const TICKER_ICON_OVERRIDES: Record<string, string> = {
   // En la cinta mostramos el icono del token $FLOWER en lugar del logo del juego
   sunflowerland: "/img/sunflowerland/flower.jpg",
 }
 
+function svgDataUri(innerSvg: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${innerSvg}</svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+const SVG_ICONS = {
+  bnb: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#F3BA2F"/><path d="M12 5.2l2.6 2.6 1.5-1.5L12 2.2 7.9 6.3l1.5 1.5L12 5.2zm-6.8 6.8l1.5-1.5L5.2 9 2.2 12l3 3 1.5-1.5-1.5-1.5zm13.6 0l-1.5 1.5L18.8 15l3-3-3-3-1.5 1.5 1.5 1.5zM12 18.8l-2.6-2.6-1.5 1.5L12 21.8l4.1-4.1-1.5-1.5L12 18.8zm0-4.2L14.6 12 12 9.4 9.4 12 12 14.6z" fill="#fff"/>`,
+  ),
+  doge: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#C2A633"/><path d="M9 6.5h4.1c3.2 0 5.4 2.1 5.4 5.5s-2.2 5.5-5.4 5.5H9V6.5zm2.2 2v7h1.8c1.9 0 3.1-1.3 3.1-3.5s-1.2-3.5-3.1-3.5h-1.8z" fill="#fff"/><rect x="6.5" y="11" width="6.5" height="2" rx="1" fill="#fff"/>`,
+  ),
+  trx: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#18181B"/><path d="M5.5 6.4l13.2 2.3-7.3 10.6L5.5 6.4zm2 1.6l3.9 8.1 1.7-5.5L7.5 8zm7 2.2l-1.5 4.8 4.2-5.6-2.7.8z" fill="#EF0027"/>`,
+  ),
+  xau: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#D97706"/><circle cx="12" cy="12" r="8.5" fill="#F59E0B"/><path d="M7.5 15.2l1.6-6.4h5.8l1.6 6.4H7.5zm2.4-4.8l-.8 3.2h5.8l-.8-3.2H9.9z" fill="#FEF3C7"/>`,
+  ),
+  xag: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#64748B"/><circle cx="12" cy="12" r="8.5" fill="#CBD5E1"/><path d="M7.5 15.2l1.6-6.4h5.8l1.6 6.4H7.5zm2.4-4.8l-.8 3.2h5.8l-.8-3.2H9.9z" fill="#F8FAFC"/>`,
+  ),
+  nvda: svgDataUri(
+    `<rect x="1" y="1" width="22" height="22" rx="5" fill="#76B900"/><path d="M10.5 7.5c3.4 0 6.2 1.9 7.2 4.5-1.1 2.7-3.9 4.5-7.2 4.5-2.6 0-4.9-1.2-6-3 1.2-1.8 3.4-3 6-3 1.8 0 3.4.6 4.4 1.6-.8.9-2.2 1.5-3.8 1.5-1.7 0-3.1-.7-3.8-1.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>`,
+  ),
+  tsla: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#18181B"/><path d="M5.8 7.5c3.8-1.1 8.6-1.1 12.4 0l-.8 1.5c-1.7-.4-3.4-.6-4.7-.6v9.8l-1.4 1.6-1.4-1.6V8.4c-1.3 0-3 .2-4.7.6l.6-1.5z" fill="#E82127"/>`,
+  ),
+  aapl: svgDataUri(
+    `<circle cx="12" cy="12" r="11" fill="#1F2937"/><path d="M14.9 12.4c0-1.7 1.4-2.5 1.5-2.6-.8-1.2-2.1-1.3-2.5-1.4-1.1-.1-2.1.6-2.6.6-.6 0-1.4-.6-2.3-.6-1.2 0-2.3.7-2.9 1.8-1.3 2.2-.3 5.4.9 7.1.6.9 1.3 1.8 2.2 1.8.9 0 1.2-.6 2.3-.6 1.1 0 1.4.6 2.3.6.9 0 1.6-.8 2.2-1.7.7-1 .9-2 1-2-.1-.1-2.1-.8-2.1-3zm-1.8-5.1c.5-.6.8-1.4.7-2.3-.7 0-1.6.5-2.1 1.1-.4.5-.8 1.4-.7 2.2.8.1 1.6-.4 2.1-1z" fill="#F3F4F6"/>`,
+  ),
+}
+
 const watchlistEntries = await getCollection("watchlist")
-const assets = watchlistEntries
-  .filter((entry) => entry.data.price?.apiUrl)
-  .map((entry) => {
-    const data = entry.data
-    const apiUrl = data.price!.apiUrl || ""
+const watchlistMap = new Map<string, TickerAsset>()
 
-    let coinId = ""
-    if (apiUrl.includes("/simple/price")) {
-      const match = apiUrl.match(/ids=([^&]+)/)
-      if (match) coinId = match[1]
-    } else if (apiUrl.includes("/nfts/")) {
-      coinId = apiUrl.split("/").pop() ?? ""
-    }
+for (const entry of watchlistEntries) {
+  const data = entry.data
+  if (!data.price?.apiUrl) continue
+  const apiUrl = data.price.apiUrl
 
-    return {
-      id: coinId || data.id,
-      ticker: data.ticker,
-      nombre: data.name,
-      imagen: TICKER_ICON_OVERRIDES[data.id] ?? data.image,
-      isNft: apiUrl.includes("/nfts/"),
-      href: getLocalizedPath(`/activos/${data.id}`, lang),
-    }
+  let coinId = ""
+  if (apiUrl.includes("/simple/price")) {
+    const match = apiUrl.match(/ids=([^&]+)/)
+    if (match) coinId = match[1]
+  } else if (apiUrl.includes("/nfts/")) {
+    coinId = apiUrl.split("/").pop() ?? ""
+  }
+
+  watchlistMap.set(data.id, {
+    id: coinId || data.id,
+    ticker: data.ticker,
+    nombre: data.name,
+    imagen: TICKER_ICON_OVERRIDES[data.id] ?? data.image,
+    isNft: apiUrl.includes("/nfts/"),
+    href: getLocalizedPath(`/activos/${data.id}`, lang),
   })
+}
+
+const activosHref = getLocalizedPath("/activos", lang)
+const undervaluedHref = getLocalizedPath("/infravalorados", lang)
+
+const extraAssetsMap: Record<string, TickerAsset> = {
+  solana: {
+    id: "solana",
+    ticker: "SOL",
+    nombre: "Solana",
+    imagen: "/img/cripto/solana.webp",
+    isNft: false,
+    href: {
+      es: "/blog/que-es-solana-y-por-que-esta-revolucionando-el-mundo-cripto/",
+      en: "/en/blog/what-is-solana-and-why-it-is-revolutionizing-crypto/",
+    }[lang],
+  },
+  bnb: {
+    id: "binancecoin",
+    ticker: "BNB",
+    nombre: "BNB",
+    imagen: SVG_ICONS.bnb,
+    isNft: false,
+    href: activosHref,
+  },
+  doge: {
+    id: "dogecoin",
+    ticker: "DOGE",
+    nombre: "Dogecoin",
+    imagen: SVG_ICONS.doge,
+    isNft: false,
+    href: activosHref,
+  },
+  tron: {
+    id: "tron",
+    ticker: "TRX",
+    nombre: "TRON",
+    imagen: SVG_ICONS.trx,
+    isNft: false,
+    href: activosHref,
+  },
+  sp500: {
+    id: "sp500-xstock",
+    ticker: "SPY",
+    nombre: "S&P 500 ETF",
+    imagen: "/img/cripto/spy.webp",
+    isNft: false,
+    href: {
+      es: "/blog/que-es-el-sp500/",
+      en: "/en/blog/what-is-the-sp500/",
+    }[lang],
+  },
+  brk: {
+    id: "berkshire-hathaway-xstock",
+    ticker: "BRK.B",
+    nombre: "Berkshire Hathaway",
+    imagen: "/img/cripto/brk.webp",
+    isNft: false,
+    href: {
+      es: "/blog/que-es-berkshire-hathaway/",
+      en: "/en/blog/what-is-berkshire-hathaway/",
+    }[lang],
+  },
+  xau: {
+    id: "tether-gold",
+    ticker: "XAU",
+    nombre: "Oro (XAU)",
+    imagen: SVG_ICONS.xau,
+    isNft: false,
+    href: activosHref,
+  },
+  xag: {
+    id: "kinesis-silver",
+    ticker: "XAG",
+    nombre: "Plata (XAG)",
+    imagen: SVG_ICONS.xag,
+    isNft: false,
+    href: activosHref,
+  },
+  nvda: {
+    id: "nvidia-xstock",
+    ticker: "NVDA",
+    nombre: "NVIDIA",
+    imagen: SVG_ICONS.nvda,
+    isNft: false,
+    href: undervaluedHref,
+  },
+  tsla: {
+    id: "tesla-xstock",
+    ticker: "TSLA",
+    nombre: "Tesla",
+    imagen: SVG_ICONS.tsla,
+    isNft: false,
+    href: undervaluedHref,
+  },
+  aapl: {
+    id: "apple-xstock",
+    ticker: "AAPL",
+    nombre: "Apple",
+    imagen: SVG_ICONS.aapl,
+    isNft: false,
+    href: undervaluedHref,
+  },
+}
+
+const ORDERED_FIRST_KEYS = ["bitcoin", "ethereum", "solana", "bnb", "hyperliquid", "doge", "tron"]
+const ORDERED_SECOND_KEYS = [
+  "sp500",
+  "brk",
+  "xau",
+  "xag",
+  "nvda",
+  "tsla",
+  "aapl",
+  "sunflowerland",
+  "runestone",
+]
+
+const pickAsset = (key: string) => watchlistMap.get(key) ?? extraAssetsMap[key]
+const firstChunk = ORDERED_FIRST_KEYS.map(pickAsset).filter(Boolean) as TickerAsset[]
+const secondChunk = ORDERED_SECOND_KEYS.map(pickAsset).filter(Boolean) as TickerAsset[]
 
 // 2. Resolver ecosistemas, tags y candidatos de anuncios para esta ruta
 const ecosystems = getEcosystemsForPath(Astro.url.pathname, esUrl)
@@ -81,15 +243,7 @@ function getBadgeLabel(ad: ResolvedTickerAd | null): string {
   return adLabels.ad
 }
 
-// Construimos 1 secuencia de cinta (ej. primeros 2 activos + anuncio + resto de activos)
-const splitAt = Math.min(2, assets.length)
-const firstChunk = assets.slice(0, splitAt)
-const secondChunk = assets.slice(splitAt)
-
-// 3 secuencias por mitad (6 totales) para garantizar loop infinito sin huecos en pantallas ultrawide
-const halfCycles = [0, 1, 2]
-const trackHalves = [0, 1]
-
+// Un único listado base de activos (sin duplicados ni clones en el DOM)
 const clientPayload = JSON.stringify({
   lang,
   initialAd,
@@ -101,146 +255,141 @@ const clientPayload = JSON.stringify({
 
 <div
   id="top-market-ticker"
-  class="w-full h-7 shrink-0 bg-terminal-surface/35 border-y border-terminal-border-subtle relative overflow-hidden select-none z-20"
+  class="w-full h-7 shrink-0 bg-terminal-surface/35 border-y border-terminal-border-subtle relative z-20 select-none overflow-hidden"
   role="region"
   aria-label={t("tickerbar.aria")}
   data-pagefind-ignore="all"
 >
-  <!-- Degradados laterales suaves -->
-  <div
-    class="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-12 bg-gradient-to-r from-terminal-bg to-transparent z-10"
-  >
-  </div>
-  <div
-    class="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-12 bg-gradient-to-l from-terminal-bg to-transparent z-10"
-  >
-  </div>
+  <!-- Carril adaptativo único (activos + anuncio mezclados en la misma fila, sin clones) -->
+  <div id="top-ticker-lane" class="relative w-full h-full overflow-hidden">
+    <div
+      id="top-ticker-fade-left"
+      class="hidden pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-12 bg-gradient-to-r from-terminal-bg to-transparent z-10"
+    >
+    </div>
+    <div
+      id="top-ticker-fade-right"
+      class="hidden pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-12 bg-gradient-to-l from-terminal-bg to-transparent z-10"
+    >
+    </div>
 
-  <!-- Pista animada continua (2 mitades idénticas para translate3d(-50%, 0, 0)) -->
-  <div class="top-ticker-track flex items-center h-full w-max">
-    {
-      trackHalves.map((halfIdx) => (
-        <div
-          class="flex items-center shrink-0 h-full"
-          aria-hidden={halfIdx === 1 ? "true" : undefined}
-        >
-          {halfCycles.map((cycleIdx) => (
-            <div class="flex items-center gap-3.5 sm:gap-5 pr-3.5 sm:pr-5 shrink-0 h-full">
-              {firstChunk.map((asset) => (
-                <a
-                  href={asset.href}
-                  data-astro-prefetch
-                  tabindex={halfIdx === 1 || cycleIdx > 0 ? -1 : undefined}
-                  class="inline-flex items-center gap-1 text-[10px] leading-none font-mono no-underline group hover:opacity-95 transition-opacity shrink-0"
-                >
-                  <img
-                    src={asset.imagen}
-                    alt={asset.nombre}
-                    width={14}
-                    height={14}
-                    loading="eager"
-                    class="w-3.5 h-3.5 rounded-full object-contain shrink-0"
-                  />
-                  <span class="font-bold text-white group-hover:text-emerald-400 transition-colors">
-                    {asset.ticker}
-                  </span>
-                  <span
-                    class="price-value text-terminal-secondary tabular-nums font-medium"
-                    data-coin-id={asset.id}
-                    data-is-nft={asset.isNft ? "true" : "false"}
-                  >
-                    $---
-                  </span>
-                  <span
-                    class="price-change hidden text-[9px] font-semibold tabular-nums"
-                    data-coin-id={asset.id}
-                  />
-                </a>
-              ))}
+    <div id="top-ticker-track" class="flex items-center h-full w-max will-change-transform">
+      {
+        firstChunk.map((asset) => (
+          <a
+            href={asset.href}
+            data-astro-prefetch
+            class="inline-flex items-center gap-1 pr-4 sm:pr-5 text-[10px] leading-none font-mono no-underline group hover:opacity-95 transition-opacity shrink-0"
+          >
+            <img
+              src={asset.imagen}
+              alt={asset.nombre}
+              width={14}
+              height={14}
+              loading="eager"
+              class="w-3.5 h-3.5 rounded-full object-contain shrink-0"
+            />
+            <span class="font-bold text-white group-hover:text-emerald-400 transition-colors">
+              {asset.ticker}
+            </span>
+            <span
+              class="price-value text-terminal-secondary tabular-nums font-medium"
+              data-coin-id={asset.id}
+              data-is-nft={asset.isNft ? "true" : "false"}
+            >
+              $---
+            </span>
+            <span
+              class="price-change hidden text-[9px] font-semibold tabular-nums"
+              data-coin-id={asset.id}
+            />
+          </a>
+        ))
+      }
 
-              {initialAd && (
-                <a
-                  href={initialAd.link}
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  title={initialAd.tooltip}
-                  tabindex={halfIdx === 1 || cycleIdx > 0 ? -1 : undefined}
-                  data-ticker-ad-slot
-                  data-ad-tooltip={initialAd.tooltip}
-                  data-is-direct={initialAd.clase === "directo" ? "true" : "false"}
-                  class:list={[
-                    "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] leading-none font-mono no-underline transition-all shrink-0",
-                    initialAd.clase === "directo"
-                      ? "bg-amber-500/10 border-amber-400/35 hover:border-amber-400/70 text-amber-200"
-                      : "bg-emerald-500/[0.08] border-emerald-500/30 hover:border-emerald-400/70 hover:bg-emerald-500/15 text-emerald-100",
-                  ]}
-                >
-                  <span
-                    data-ticker-ad-badge
-                    class:list={[
-                      "text-[8px] font-bold uppercase tracking-wider px-1 py-px rounded",
-                      initialAd.clase === "directo"
-                        ? "bg-amber-400/20 text-amber-300"
-                        : "bg-emerald-500/20 text-emerald-300",
-                    ]}
-                  >
-                    {getBadgeLabel(initialAd)}
-                  </span>
-                  <img
-                    src={initialAd.imagen || ""}
-                    alt=""
-                    aria-hidden="true"
-                    width={14}
-                    height={14}
-                    loading="eager"
-                    data-ticker-ad-img
-                    class:list={[
-                      "w-3.5 h-3.5 rounded object-contain shrink-0",
-                      !initialAd.imagen && "hidden",
-                    ]}
-                  />
-                  <span data-ticker-ad-label class="font-semibold text-white whitespace-nowrap">
-                    {initialAd.displayName}
-                  </span>
-                </a>
-              )}
+      {
+        initialAd && (
+          <div class="shrink-0 pr-4 sm:pr-5 flex items-center h-full">
+            <a
+              href={initialAd.link}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              title={initialAd.tooltip}
+              data-ticker-ad-slot
+              data-ad-tooltip={initialAd.tooltip}
+              data-is-direct={initialAd.clase === "directo" ? "true" : "false"}
+              class:list={[
+                "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border backdrop-blur-sm text-[10px] leading-none font-mono no-underline transition-all shrink-0",
+                initialAd.clase === "directo"
+                  ? "bg-white/[0.06] border-amber-200/20 hover:bg-white/[0.1] hover:border-amber-200/35 text-terminal-text"
+                  : "bg-white/[0.04] border-white/15 hover:bg-white/[0.08] hover:border-white/30 text-terminal-text",
+              ]}
+            >
+              <span
+                data-ticker-ad-badge
+                class:list={[
+                  "text-[8px] font-bold uppercase tracking-wider px-1 py-px rounded border shrink-0",
+                  initialAd.clase === "directo"
+                    ? "bg-white/10 text-amber-200/90 border-amber-200/15"
+                    : "bg-white/10 text-terminal-secondary border-white/10",
+                ]}
+              >
+                {getBadgeLabel(initialAd)}
+              </span>
+              <img
+                src={initialAd.imagen || ""}
+                alt=""
+                aria-hidden="true"
+                width={14}
+                height={14}
+                loading="eager"
+                data-ticker-ad-img
+                class:list={[
+                  "w-3.5 h-3.5 rounded object-contain shrink-0",
+                  !initialAd.imagen && "hidden",
+                ]}
+              />
+              <span data-ticker-ad-label class="font-semibold text-white whitespace-nowrap">
+                {initialAd.displayName}
+              </span>
+            </a>
+          </div>
+        )
+      }
 
-              {secondChunk.map((asset) => (
-                <a
-                  href={asset.href}
-                  data-astro-prefetch
-                  tabindex={halfIdx === 1 || cycleIdx > 0 ? -1 : undefined}
-                  class="inline-flex items-center gap-1 text-[10px] leading-none font-mono no-underline group hover:opacity-95 transition-opacity shrink-0"
-                >
-                  <img
-                    src={asset.imagen}
-                    alt={asset.nombre}
-                    width={14}
-                    height={14}
-                    loading="eager"
-                    class="w-3.5 h-3.5 rounded-full object-contain shrink-0"
-                  />
-                  <span class="font-bold text-white group-hover:text-emerald-400 transition-colors">
-                    {asset.ticker}
-                  </span>
-                  <span
-                    class="price-value text-terminal-secondary tabular-nums font-medium"
-                    data-coin-id={asset.id}
-                    data-is-nft={asset.isNft ? "true" : "false"}
-                  >
-                    $---
-                  </span>
-                  <span
-                    class="price-change hidden text-[9px] font-semibold tabular-nums"
-                    data-coin-id={asset.id}
-                  />
-                </a>
-              ))}
-            </div>
-          ))}
-        </div>
-      ))
-    }
+      {
+        secondChunk.map((asset) => (
+          <a
+            href={asset.href}
+            data-astro-prefetch
+            class="inline-flex items-center gap-1 pr-4 sm:pr-5 text-[10px] leading-none font-mono no-underline group hover:opacity-95 transition-opacity shrink-0"
+          >
+            <img
+              src={asset.imagen}
+              alt={asset.nombre}
+              width={14}
+              height={14}
+              loading="eager"
+              class="w-3.5 h-3.5 rounded-full object-contain shrink-0"
+            />
+            <span class="font-bold text-white group-hover:text-emerald-400 transition-colors">
+              {asset.ticker}
+            </span>
+            <span
+              class="price-value text-terminal-secondary tabular-nums font-medium"
+              data-coin-id={asset.id}
+              data-is-nft={asset.isNft ? "true" : "false"}
+            >
+              $---
+            </span>
+            <span
+              class="price-change hidden text-[9px] font-semibold tabular-nums"
+              data-coin-id={asset.id}
+            />
+          </a>
+        ))
+      }
+    </div>
   </div>
 </div>
 
@@ -249,7 +398,7 @@ const clientPayload = JSON.stringify({
   id="top-ticker-tooltip"
   role="tooltip"
   data-pagefind-ignore="all"
-  class="hidden fixed z-50 px-2.5 py-1 rounded-md bg-terminal-bg/95 border border-emerald-500/35 text-[10px] font-mono text-terminal-text shadow-xl backdrop-blur-md pointer-events-none max-w-xs"
+  class="hidden fixed z-50 px-2.5 py-1 rounded-md bg-terminal-bg/90 border border-white/15 text-[10px] font-mono text-terminal-text shadow-xl backdrop-blur-md pointer-events-none max-w-xs"
 >
 </div>
 
@@ -330,30 +479,31 @@ const clientPayload = JSON.stringify({
       slot.dataset.isDirect = isDirect ? "true" : "false"
 
       slot.classList.remove(
-        "bg-amber-500/10",
-        "border-amber-400/35",
-        "hover:border-amber-400/70",
-        "text-amber-200",
-        "bg-emerald-500/[0.08]",
-        "border-emerald-500/30",
-        "hover:border-emerald-400/70",
-        "hover:bg-emerald-500/15",
-        "text-emerald-100",
+        "bg-white/[0.06]",
+        "border-amber-200/20",
+        "hover:bg-white/[0.1]",
+        "hover:border-amber-200/35",
+        "bg-white/[0.04]",
+        "border-white/15",
+        "hover:bg-white/[0.08]",
+        "hover:border-white/30",
+        "text-terminal-text",
       )
       if (isDirect) {
         slot.classList.add(
-          "bg-amber-500/10",
-          "border-amber-400/35",
-          "hover:border-amber-400/70",
-          "text-amber-200",
+          "bg-white/[0.06]",
+          "border-amber-200/20",
+          "hover:bg-white/[0.1]",
+          "hover:border-amber-200/35",
+          "text-terminal-text",
         )
       } else {
         slot.classList.add(
-          "bg-emerald-500/[0.08]",
-          "border-emerald-500/30",
-          "hover:border-emerald-400/70",
-          "hover:bg-emerald-500/15",
-          "text-emerald-100",
+          "bg-white/[0.04]",
+          "border-white/15",
+          "hover:bg-white/[0.08]",
+          "hover:border-white/30",
+          "text-terminal-text",
         )
       }
 
@@ -361,13 +511,15 @@ const clientPayload = JSON.stringify({
       if (badgeEl) {
         badgeEl.textContent = badgeText
         badgeEl.classList.remove(
-          "bg-amber-400/20",
-          "text-amber-300",
-          "bg-emerald-500/20",
-          "text-emerald-300",
+          "bg-white/10",
+          "text-amber-200/90",
+          "border-amber-200/15",
+          "text-terminal-secondary",
+          "border-white/10",
         )
-        if (isDirect) badgeEl.classList.add("bg-amber-400/20", "text-amber-300")
-        else badgeEl.classList.add("bg-emerald-500/20", "text-emerald-300")
+        badgeEl.classList.add("bg-white/10")
+        if (isDirect) badgeEl.classList.add("text-amber-200/90", "border-amber-200/15")
+        else badgeEl.classList.add("text-terminal-secondary", "border-white/10")
       }
 
       const imgEl = slot.querySelector<HTMLImageElement>("[data-ticker-ad-img]")
@@ -466,7 +618,150 @@ const clientPayload = JSON.stringify({
     tickerEl.addEventListener("auxclick", onAdClick)
   }
 
+  // Velocidad del carril en píxeles por segundo (solo se activa cuando no cabe todo en pantalla)
+  // Baja este número para hacerlo más lento (ej. 16) o súbelo para acelerarlo (ej. 32).
+  const TICKER_SPEED_PX_PER_SEC = 22
+
+  let activeRafId: number | null = null
+  let activeResizeObserver: ResizeObserver | null = null
+  let activeResizeHandler: (() => void) | null = null
+
+  function setupAdaptiveTickerMotion() {
+    const lane = document.getElementById("top-ticker-lane")
+    const track = document.getElementById("top-ticker-track")
+    const fadeLeft = document.getElementById("top-ticker-fade-left")
+    const fadeRight = document.getElementById("top-ticker-fade-right")
+    if (!lane || !track) return
+
+    if (activeRafId !== null) {
+      cancelAnimationFrame(activeRafId)
+      activeRafId = null
+    }
+    if (activeResizeObserver) {
+      activeResizeObserver.disconnect()
+      activeResizeObserver = null
+    }
+    if (activeResizeHandler) {
+      window.removeEventListener("resize", activeResizeHandler)
+      activeResizeHandler = null
+    }
+
+    let mode: "static" | "circular" | "bounce" = "static"
+    let offset = 0
+    let maxBounceOffset = 0
+    let bounceDirection: 1 | -1 = 1
+    let bounceWaitUntil = 0
+    let lastTs = 0
+
+    const setFades = (visible: boolean) => {
+      fadeLeft?.classList.toggle("hidden", !visible)
+      fadeRight?.classList.toggle("hidden", !visible)
+    }
+
+    const measureLayout = () => {
+      const laneWidth = lane.clientWidth
+      const trackWidth = track.scrollWidth
+
+      if (laneWidth <= 0 || trackWidth <= laneWidth + 2) {
+        mode = "static"
+        offset = 0
+        bounceWaitUntil = 0
+        track.style.transform = "translate3d(0, 0, 0)"
+        setFades(false)
+        return
+      }
+
+      let maxItemWidth = 0
+      for (let i = 0; i < track.children.length; i += 1) {
+        const w = (track.children[i] as HTMLElement).offsetWidth
+        if (w > maxItemWidth) maxItemWidth = w
+      }
+
+      setFades(true)
+
+      // Si los ítems sobrantes cubren el carril completo sin dejar hueco, usamos cola circular sin clones
+      if (trackWidth - maxItemWidth >= laneWidth) {
+        mode = "circular"
+        bounceWaitUntil = 0
+        return
+      }
+
+      // Franja intermedia (ej. tablet estrecha): vaivén suave sin cortes ni clones
+      mode = "bounce"
+      maxBounceOffset = Math.max(0, trackWidth - laneWidth)
+      offset = Math.min(offset, maxBounceOffset)
+    }
+
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    const speed = reducedMotion ? TICKER_SPEED_PX_PER_SEC * 0.55 : TICKER_SPEED_PX_PER_SEC
+
+    const tick = (now: number) => {
+      if (!lastTs) lastTs = now
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000))
+      lastTs = now
+
+      const paused = lane.dataset.paused === "true" || document.hidden
+      if (!paused && mode !== "static") {
+        if (mode === "circular") {
+          offset += speed * dt
+          let first = track.firstElementChild as HTMLElement | null
+          while (first && first.offsetWidth > 0 && offset >= first.offsetWidth) {
+            offset -= first.offsetWidth
+            track.appendChild(first)
+            first = track.firstElementChild as HTMLElement | null
+          }
+          track.style.transform = `translate3d(${-offset.toFixed(2)}px, 0, 0)`
+        } else if (mode === "bounce" && maxBounceOffset > 0) {
+          if (now >= bounceWaitUntil) {
+            offset += bounceDirection * speed * 0.8 * dt
+            if (offset >= maxBounceOffset) {
+              offset = maxBounceOffset
+              bounceDirection = -1
+              bounceWaitUntil = now + 1200
+            } else if (offset <= 0) {
+              offset = 0
+              bounceDirection = 1
+              bounceWaitUntil = now + 1200
+            }
+          }
+          track.style.transform = `translate3d(${-offset.toFixed(2)}px, 0, 0)`
+        }
+      }
+
+      activeRafId = requestAnimationFrame(tick)
+    }
+
+    if (lane.dataset.motionBound !== "true") {
+      lane.dataset.motionBound = "true"
+      lane.addEventListener("mouseenter", () => {
+        lane.dataset.paused = "true"
+      })
+      lane.addEventListener("mouseleave", () => {
+        lane.dataset.paused = "false"
+      })
+      lane.addEventListener("focusin", () => {
+        lane.dataset.paused = "true"
+      })
+      lane.addEventListener("focusout", () => {
+        lane.dataset.paused = "false"
+      })
+    }
+
+    measureLayout()
+
+    if (typeof ResizeObserver !== "undefined") {
+      activeResizeObserver = new ResizeObserver(() => measureLayout())
+      activeResizeObserver.observe(lane)
+      activeResizeObserver.observe(track)
+    }
+    activeResizeHandler = measureLayout
+    window.addEventListener("resize", activeResizeHandler, { passive: true })
+
+    activeRafId = requestAnimationFrame(tick)
+  }
+
   async function initTopTickerAds() {
+    setupAdaptiveTickerMotion()
     setupTopTickerTooltip()
     setupTopTickerClickTracking()
 
@@ -507,37 +802,3 @@ const clientPayload = JSON.stringify({
   initTopTickerAds()
   document.addEventListener("astro:page-load", initTopTickerAds)
 </script>
-
-<style is:global>
-  @keyframes top-ticker-marquee {
-    0% {
-      transform: translate3d(0, 0, 0);
-    }
-    100% {
-      transform: translate3d(-50%, 0, 0);
-    }
-  }
-
-  .top-ticker-track {
-    display: flex;
-    width: max-content;
-    animation: top-ticker-marquee 42s linear infinite;
-    will-change: transform;
-  }
-
-  #top-market-ticker:hover .top-ticker-track {
-    animation-play-state: paused;
-  }
-
-  @media (max-width: 768px) {
-    .top-ticker-track {
-      animation-duration: 30s;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .top-ticker-track {
-      animation-duration: 70s;
-    }
-  }
-</style>
