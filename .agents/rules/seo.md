@@ -11,7 +11,7 @@ trigger: always_on
 ## 2. Indexabilidad, Sitemap y Redirecciones
 
 - **Directiva explícita:** definir en cada página si se indexa o pasa `noindex` a `<Layout>`.
-- **Coherencia sitemap/robots:** excluir del filtro de `sitemap` en `astro.config.mjs` toda ruta `noindex`, `404` o redirección; nunca bloquearlas en `public/robots.txt` (solo bloquea `/api/`, `/data/`).
+- **Coherencia sitemap/robots:** excluir del filtro de `sitemap` en `astro.config.mjs` toda ruta `noindex`, `404` o redirección; nunca bloquearlas en `public/robots.txt` (solo bloquea `/api/admin/`, `/api/ads/`, `/data/`).
 - **Migración de URLs:** registrar `301` en `REDIRECTS_301` (`src/worker/index.js`) al mover o retirar URLs y actualizar enlaces internos a la URL destino `200 OK`.
 
 ## 3. URLs Limpias, Canonical y `hreflang`

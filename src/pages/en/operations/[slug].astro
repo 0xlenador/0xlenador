@@ -45,78 +45,80 @@ const guiaSchema = {
   author: {
     "@type": "Person",
     name: "0x Leñador",
-    url: new URL("/en/author", Astro.site).href,
+    url: new URL("/en/author/", Astro.site).href,
   },
   publisher: {
     "@type": "Organization",
     name: "0x Leñador",
-    url: "https://0xlenador.xyz",
+    url: "https://0xlenador.xyz/",
   },
-  image: ogImage ? new URL(ogImage, "https://0xlenador.xyz").href : undefined,
+  image: ogImage ? new URL(ogImage, "https://0xlenador.xyz/").href : undefined,
   mainEntityOfPage: {
     "@type": "WebPage",
-    "@id": new URL(Astro.url.pathname, Astro.site).href,
+    "@id": new URL(`/en/operations/${guia.slug}/`, Astro.site).href,
   },
 }
 
 // Extraer dinámicamente los pasos del markdown para armar el Schema HowTo (En inglés sería ## Step X:)
-const stepMatches = guia.body ? guia.body.match(/## Step \d+:\s*(.*)/g) : null;
-const steps = stepMatches ? stepMatches.map((match, index) => {
-  const stepName = match.replace(/## Step \d+:\s*/, '').trim();
-  return {
-    "@type": "HowToStep",
-    "position": index + 1,
-    "name": stepName,
-    "text": stepName
-  }
-}) : [];
+const stepMatches = guia.body ? guia.body.match(/## Step \d+:\s*(.*)/g) : null
+const steps = stepMatches
+  ? stepMatches.map((match, index) => {
+      const stepName = match.replace(/## Step \d+:\s*/, "").trim()
+      return {
+        "@type": "HowToStep",
+        position: index + 1,
+        name: stepName,
+        text: stepName,
+      }
+    })
+  : []
 
-let finalSchema: any = [guiaSchema];
+let finalSchema: any = [guiaSchema]
 
 if (steps.length > 0) {
-  const durationMatch = tiempoEstimado ? String(tiempoEstimado).match(/(\d+)/) : null;
-  const totalTimeISO = durationMatch ? `PT${durationMatch[1]}M` : undefined;
+  const durationMatch = tiempoEstimado ? String(tiempoEstimado).match(/(\d+)/) : null
+  const totalTimeISO = durationMatch ? `PT${durationMatch[1]}M` : undefined
 
   const howToSchema = {
     "@context": "https://schema.org",
     "@type": "HowTo",
-    "name": title,
-    "description": description,
-    "totalTime": totalTimeISO,
-    "step": steps,
-    "image": ogImage ? new URL(ogImage, "https://0xlenador.xyz").href : undefined
-  };
-  
-  finalSchema.push(howToSchema);
+    name: title,
+    description: description,
+    totalTime: totalTimeISO,
+    step: steps,
+    image: ogImage ? new URL(ogImage, "https://0xlenador.xyz/").href : undefined,
+  }
+
+  finalSchema.push(howToSchema)
 }
 
 // Schema.org BreadcrumbList para migas de pan (Inglés)
 const breadcrumbSchema = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
-  "itemListElement": [
+  itemListElement: [
     {
       "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": new URL("/en/", Astro.site).href
+      position: 1,
+      name: "Home",
+      item: new URL("/en/", Astro.site).href,
     },
     {
       "@type": "ListItem",
-      "position": 2,
-      "name": "Operations",
-      "item": new URL("/en/operations/", Astro.site).href
+      position: 2,
+      name: "Operations",
+      item: new URL("/en/operations/", Astro.site).href,
     },
     {
       "@type": "ListItem",
-      "position": 3,
-      "name": title,
-      "item": new URL(Astro.url.pathname, Astro.site).href
-    }
-  ]
-};
+      position: 3,
+      name: title,
+      item: new URL(`/en/operations/${guia.slug}/`, Astro.site).href,
+    },
+  ],
+}
 
-finalSchema.push(breadcrumbSchema);
+finalSchema.push(breadcrumbSchema)
 
 const translationSlug = guia.data.translationSlug
 const enUrl = `/en/operations/${guia.slug}/`
@@ -126,7 +128,6 @@ const esUrl = translationSlug ? `/operaciones/${translationSlug}/` : `/operacion
 <Layout
   title={`${title} | 0x Leñador`}
   description={description}
-  keywords={tags.join(", ")}
   ogType="article"
   image={ogImage}
   schema={finalSchema}

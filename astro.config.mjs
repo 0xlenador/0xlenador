@@ -217,15 +217,15 @@ export default defineConfig({
     pagefind(),
     sitemap({
       // Filtrar páginas que no deben estar en el sitemap:
-      // - Páginas 404
-      // - Páginas redirect legacy (simulador/, tesis/)
-      // - Páginas legales (no aportan tráfico orgánico, diluyen calidad del sitemap)
-      // - Páginas de autor (sin valor de búsqueda)
+      // - Páginas 404 (/404, /en/404)
+      // - Rutas redirect legacy (simulador/, tesis/)
+      // - Páginas legales marcadas con noindex (/privacidad/, /terminos/, /en/privacy/, /en/terms/)
+      // Nota: /autor/ y /en/author/ se mantienen indexables por señales E-E-A-T y enlazado en JSON-LD.
       filter: (page) => {
         const { pathname } = new URL(page)
         return (
           !pathname.includes("/404") &&
-          !pathname.match(/^\/(simulador|tesis|design)\/$/) &&
+          !pathname.match(/^\/(simulador|tesis)\/$/) &&
           !pathname.match(/^\/(privacidad|terminos)\/$/) &&
           !pathname.match(/^\/en\/(privacy|terms)\/$/)
         )

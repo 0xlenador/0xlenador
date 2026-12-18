@@ -53,12 +53,12 @@ const blogSchema = {
   publisher: {
     "@type": "Organization",
     name: "0x Leñador",
-    url: "https://0xlenador.xyz",
+    url: "https://0xlenador.xyz/",
   },
-  image: ogImage ? new URL(ogImage, "https://0xlenador.xyz").href : undefined,
+  image: ogImage ? new URL(ogImage, "https://0xlenador.xyz/").href : undefined,
   mainEntityOfPage: {
     "@type": "WebPage",
-    "@id": new URL(Astro.url.pathname, Astro.site).href,
+    "@id": new URL(`/en/blog/${post.slug}/`, Astro.site).href,
   },
 }
 
@@ -82,7 +82,7 @@ const breadcrumbSchema = {
       "@type": "ListItem",
       position: 3,
       name: title,
-      item: new URL(Astro.url.pathname, Astro.site).href,
+      item: new URL(`/en/blog/${post.slug}/`, Astro.site).href,
     },
   ],
 }

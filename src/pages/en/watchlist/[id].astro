@@ -18,6 +18,10 @@ const lang = getLangFromUrl(Astro.url)
 const seoTitle = getBilingual(data.seo.title, lang)
 const seoDesc = getBilingual(data.seo.description, lang)
 
+// hreflang cruzado: /en/watchlist/{id}/ ↔ /activos/{id}/
+const esUrl = `/activos/${Astro.params.id}/`
+const enUrl = `/en/watchlist/${Astro.params.id}/`
+
 // Estructura Schema.org para SEO
 const schema = [
   {
@@ -25,20 +29,17 @@ const schema = [
     "@type": "TechArticle",
     headline: seoTitle,
     description: seoDesc,
-    image: data.seo.ogImage,
+    inLanguage: lang,
+    image: new URL(data.seo.ogImage, Astro.site).href,
     author: {
       "@type": "Person",
       name: "0x Leñador",
-      url: "https://0xlenador.xyz/",
+      url: "https://0xlenador.xyz/en/",
     },
-    publisher: { "@type": "Organization", name: "0x Leñador" },
-    mainEntityOfPage: { "@type": "WebPage", "@id": data.pageUrl },
+    publisher: { "@type": "Organization", name: "0x Leñador", url: "https://0xlenador.xyz/" },
+    mainEntityOfPage: { "@type": "WebPage", "@id": new URL(enUrl, Astro.site).href },
   },
 ]
-
-// hreflang cruzado: /en/watchlist/{id}/ ↔ /activos/{id}/
-const esUrl = `/activos/${Astro.params.id}/`
-const enUrl = `/en/watchlist/${Astro.params.id}/`
 ---
 
 <Layout

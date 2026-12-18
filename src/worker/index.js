@@ -14,6 +14,7 @@ const KV_JSON_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Cache-Control": "public, max-age=60, s-maxage=120",
   "X-Data-Source": "cloudflare-kv",
+  "X-Robots-Tag": "noindex",
 }
 const KV_ROUTE_MAP = {
   "/api/sfl/sfl_data.json": { kvKey: "sfl_data", canonicalPath: "/api/sfl/sfl_data.json" },
@@ -33,8 +34,24 @@ const KV_ROUTE_MAP = {
   },
 }
 
+function withNoIndex(response) {
+  if (response.headers.get("X-Robots-Tag") === "noindex") {
+    return response
+  }
+  const headers = new Headers(response.headers)
+  headers.set("X-Robots-Tag", "noindex")
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
 async function fetchCanonicalAsset(request, env, origin, canonicalPath) {
-  return env.ASSETS.fetch(new Request(new URL(canonicalPath, origin).toString(), request))
+  const response = await env.ASSETS.fetch(
+    new Request(new URL(canonicalPath, origin).toString(), request),
+  )
+  return canonicalPath.startsWith("/api/") ? withNoIndex(response) : response
 }
 
 async function serveKvJson(request, env, url, { kvKey, canonicalPath }) {
@@ -54,6 +71,7 @@ async function serveKvJson(request, env, url, { kvKey, canonicalPath }) {
 const YAKKA_META_CORS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
+  "X-Robots-Tag": "noindex",
 }
 
 async function serveYakkaMetadata(request, ctx, rawId) {
@@ -72,7 +90,7 @@ async function serveYakkaMetadata(request, ctx, rawId) {
 
   if (cache) {
     const cachedRes = await cache.match(cacheKey)
-    if (cachedRes) return cachedRes
+    if (cachedRes) return withNoIndex(cachedRes)
   }
 
   try {
@@ -363,6 +381,7 @@ export default {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex",
         },
       })
     }
@@ -387,6 +406,7 @@ export default {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
+          "X-Robots-Tag": "noindex",
         },
       })
     }
@@ -400,12 +420,14 @@ export default {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
+          "X-Robots-Tag": "noindex",
         },
       })
     }
 
     // 3. Todo lo demás lo sirve la CDN estática de Astro
-    return env.ASSETS.fetch(request)
+    const assetResponse = await env.ASSETS.fetch(request)
+    return url.pathname.startsWith("/api/") ? withNoIndex(assetResponse) : assetResponse
   },
 
   async scheduled(event, env, ctx) {

@@ -35,8 +35,10 @@ export function buildBlogSlugMap() {
     if (!fs.existsSync(langDir)) continue
 
     for (const slug of fs.readdirSync(langDir)) {
-      const indexFile = path.join(langDir, slug, "index.md")
-      if (!fs.existsSync(indexFile)) continue
+      const mdFile = path.join(langDir, slug, "index.md")
+      const mdxFile = path.join(langDir, slug, "index.mdx")
+      const indexFile = fs.existsSync(mdFile) ? mdFile : fs.existsSync(mdxFile) ? mdxFile : null
+      if (!indexFile) continue
 
       const content = fs.readFileSync(indexFile, "utf-8")
       const translationSlug = parseFrontmatterField(content, "translationSlug")
