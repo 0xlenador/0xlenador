@@ -627,3 +627,132 @@ export function applyDexCatalogLocalization(
     }),
   }
 }
+
+export interface YakkaSkillLearnerRef {
+  id: string
+  dexId: string
+  dexNumber: number
+  name: string
+  img: string
+  type: string
+  isSignature: boolean
+  isGenesis: boolean
+}
+
+export interface YakkaSkillLearnersInfo {
+  scope: "species" | "type" | "generic" | "variant"
+  totalCount: number
+  learners: YakkaSkillLearnerRef[]
+}
+
+/**
+ * Cruza el catálogo oficial de 375 habilidades con las 39 especies del Yakkadex
+ * respetando las 3 bolsas oficiales del motor (`species`, `type`, `generic`)
+ * más las skills firma garantizadas a Nv.1 y las pasivas `#V` de variante/shiny.
+ */
+export function buildSkillLearnersMap(
+  skills: YakkaSkillCatalogEntry[],
+  species: YakkaSpeciesEntry[],
+): Map<string, YakkaSkillLearnersInfo> {
+  const sortedSpecies = [...species].sort((a, b) => a.dexNumber - b.dexNumber)
+  const speciesByType = new Map<string, YakkaSpeciesEntry[]>()
+  const signatureBySkillId = new Map<string, YakkaSpeciesEntry[]>()
+  const exclusiveBySkillId = new Map<string, YakkaSpeciesEntry[]>()
+
+  for (const sp of sortedSpecies) {
+    const tKey = (sp.type || "").trim().toLowerCase()
+    const byType = speciesByType.get(tKey)
+    if (byType) byType.push(sp)
+    else speciesByType.set(tKey, [sp])
+
+    for (const sig of sp.signatureSkills || []) {
+      const list = signatureBySkillId.get(sig.id)
+      if (list) list.push(sp)
+      else signatureBySkillId.set(sig.id, [sp])
+    }
+
+    for (const ex of sp.speciesSkills || []) {
+      const list = exclusiveBySkillId.get(ex.id)
+      if (list) list.push(sp)
+      else exclusiveBySkillId.set(ex.id, [sp])
+    }
+  }
+
+  const toRef = (sp: YakkaSpeciesEntry, isSignature: boolean): YakkaSkillLearnerRef => ({
+    id: sp.id,
+    dexId: sp.dexId,
+    dexNumber: sp.dexNumber,
+    name: sp.name,
+    img: sp.img,
+    type: sp.type,
+    isSignature,
+    isGenesis: Boolean(sp.genesis?.isGenesis),
+  })
+
+  const out = new Map<string, YakkaSkillLearnersInfo>()
+
+  for (const skill of skills) {
+    const pool = (skill.pool || "").trim().toLowerCase()
+    const sigSpecies = signatureBySkillId.get(skill.id) || []
+    const sigIds = new Set(sigSpecies.map((s) => s.id))
+
+    if (pool === "generic") {
+      const learners: YakkaSkillLearnerRef[] = [
+        ...sigSpecies.map((sp) => toRef(sp, true)),
+        ...sortedSpecies.filter((sp) => !sigIds.has(sp.id)).map((sp) => toRef(sp, false)),
+      ]
+      out.set(skill.id, {
+        scope: "generic",
+        totalCount: learners.length,
+        learners,
+      })
+      continue
+    }
+
+    if (pool === "type") {
+      const typeMatches = speciesByType.get((skill.type || "").trim().toLowerCase()) || []
+      const learners: YakkaSkillLearnerRef[] = [
+        ...sigSpecies.map((sp) => toRef(sp, true)),
+        ...typeMatches.filter((sp) => !sigIds.has(sp.id)).map((sp) => toRef(sp, false)),
+      ]
+      out.set(skill.id, {
+        scope: "type",
+        totalCount: learners.length,
+        learners,
+      })
+      continue
+    }
+
+    const exclusiveMatches = exclusiveBySkillId.get(skill.id) || []
+    const seen = new Set<string>()
+    const learners: YakkaSkillLearnerRef[] = []
+
+    for (const sp of sigSpecies) {
+      if (seen.has(sp.id)) continue
+      seen.add(sp.id)
+      learners.push(toRef(sp, true))
+    }
+    for (const sp of exclusiveMatches) {
+      if (seen.has(sp.id)) continue
+      seen.add(sp.id)
+      learners.push(toRef(sp, false))
+    }
+
+    if (learners.length === 0 && (skill.dexId || "").trim().toUpperCase().startsWith("#V")) {
+      out.set(skill.id, {
+        scope: "variant",
+        totalCount: sortedSpecies.length,
+        learners: sortedSpecies.map((sp) => toRef(sp, false)),
+      })
+      continue
+    }
+
+    out.set(skill.id, {
+      scope: "species",
+      totalCount: learners.length,
+      learners,
+    })
+  }
+
+  return out
+}

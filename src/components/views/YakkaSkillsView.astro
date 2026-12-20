@@ -5,8 +5,10 @@
 // ============================================================================
 
 import YakkaTabs from "../YakkaTabs.astro"
+import { getYakkaDexCatalog } from "../../data/yakkadex"
 import { getYakkaSkillsCatalog } from "../../data/yakkamon"
 import { getLangFromUrl, useTranslations } from "../../i18n/utils"
+import { buildSkillLearnersMap } from "../../lib/yakkamon/dex"
 import { getElementDef } from "../../lib/yakkamon/elements"
 import {
   ACTION_ICON_SVG,
@@ -26,6 +28,9 @@ const t = useTranslations(lang)
 
 const catalog = getYakkaSkillsCatalog(lang)
 const skills = catalog.skills
+const dexCatalog = getYakkaDexCatalog(lang)
+const sortedSpecies = [...dexCatalog.species].sort((a, b) => a.dexNumber - b.dexNumber)
+const skillLearnersMap = buildSkillLearnersMap(skills, sortedSpecies)
 
 const skillI18n: SkillSectionI18n = {
   lang,
@@ -230,6 +235,23 @@ function formatRange(range?: string): string {
           }
         </select>
 
+        <label for="yakka-skills-species-filter" class="sr-only">
+          {t("yakkamon.skills.table.filterSpeciesAll")}
+        </label>
+        <select
+          id="yakka-skills-species-filter"
+          class="input-premium h-8 px-2.5 rounded-xl text-xs font-mono cursor-pointer"
+        >
+          <option value="all">{t("yakkamon.skills.table.filterSpeciesAll")}</option>
+          {
+            sortedSpecies.map((sp) => (
+              <option value={sp.id}>
+                {sp.dexId} {sp.name}
+              </option>
+            ))
+          }
+        </select>
+
         <label for="yakka-skills-rarity-filter" class="sr-only">
           {t("yakkamon.skills.table.filterRarityAll")}
         </label>
@@ -264,6 +286,7 @@ function formatRange(range?: string): string {
               <th scope="col">{t("yakkamon.skills.table.colName")}</th>
               <th scope="col">{t("yakkamon.skills.table.colDescription")}</th>
               <th scope="col">{t("yakkamon.skills.table.colType")}</th>
+              <th scope="col">{t("yakkamon.skills.table.colSpecies")}</th>
               <th scope="col">{t("yakkamon.skills.table.colEffect")}</th>
               <th scope="col">{t("yakkamon.skills.table.colRange")}</th>
               <th scope="col">{t("yakkamon.skills.table.colTarget")}</th>
@@ -282,6 +305,37 @@ function formatRange(range?: string): string {
                 const actionDef = ACTION_ICON_SVG[actionKind]
                 const effectBadge = resolveSkillEffectBadge(skill, lang)
                 const targetBadge = resolveSkillTargetBadge(skill, lang)
+                const learnersInfo = skillLearnersMap.get(skill.id) || {
+                  scope: "species" as const,
+                  totalCount: 0,
+                  learners: [],
+                }
+                const isUniversalPool =
+                  learnersInfo.scope === "generic" || learnersInfo.scope === "variant"
+                const speciesFilterAttr = isUniversalPool
+                  ? "all"
+                  : `,${learnersInfo.learners.map((l) => l.id).join(",")},`
+                const speciesSummaryTooltip =
+                  learnersInfo.scope === "generic"
+                    ? t("yakkamon.skills.species.allTooltip").replace(
+                        "{total}",
+                        String(learnersInfo.totalCount),
+                      )
+                    : learnersInfo.scope === "variant"
+                      ? t("yakkamon.skills.species.variantTooltip").replace(
+                          "{total}",
+                          String(learnersInfo.totalCount),
+                        )
+                      : learnersInfo.learners
+                          .map((l) =>
+                            l.isSignature
+                              ? `${l.name} (${t("yakkamon.viewer.modal.signatureTag")})`
+                              : l.name,
+                          )
+                          .join(" • ")
+                const searchableSpeciesNames = isUniversalPool
+                  ? ""
+                  : learnersInfo.learners.map((l) => l.name).join(" ")
                 const searchBlob = [
                   skill.dexId,
                   skill.name,
@@ -298,6 +352,7 @@ function formatRange(range?: string): string {
                   skill.conditionEn || "",
                   skill.description || "",
                   skill.descriptionEn || "",
+                  searchableSpeciesNames,
                 ]
                   .join(" ")
                   .toLowerCase()
@@ -308,6 +363,7 @@ function formatRange(range?: string): string {
                     data-usage={skill.usage}
                     data-type={(skill.type || "normal").toLowerCase()}
                     data-rarity={rarityKey}
+                    data-species={speciesFilterAttr}
                     data-search={searchBlob}
                   >
                     <td
@@ -401,6 +457,57 @@ function formatRange(range?: string): string {
                       </span>
                     </td>
 
+                    <td class="whitespace-nowrap">
+                      {isUniversalPool ? (
+                        <span
+                          class:list={[
+                            "inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase tracking-wide border cursor-help",
+                            learnersInfo.scope === "variant"
+                              ? "bg-purple-500/15 text-purple-200 border-purple-400/30"
+                              : "bg-white/[0.05] text-white/80 border-white/15",
+                          ]}
+                          title={speciesSummaryTooltip}
+                        >
+                          {t("yakkamon.skills.species.allBadge")}
+                        </span>
+                      ) : learnersInfo.learners.length > 0 ? (
+                        <div
+                          class:list={[
+                            "inline-flex items-center isolate align-middle",
+                            learnersInfo.learners.length > 1 && "-space-x-2",
+                          ]}
+                          title={speciesSummaryTooltip}
+                        >
+                          {learnersInfo.learners.map((learner, sIdx) => (
+                            <div
+                              class="species-stack-tile w-7 h-7 rounded-[6px] bg-[#161618] border border-[#2c2c30] ring-1 ring-black/80 p-0.5 flex items-center justify-center overflow-hidden shrink-0 cursor-help"
+                              style={`z-index: ${20 - sIdx};`}
+                              title={
+                                learner.isSignature
+                                  ? `${learner.name} (${learner.dexId}) · ${t("yakkamon.viewer.modal.signatureTag")}`
+                                  : `${learner.name} (${learner.dexId})`
+                              }
+                            >
+                              <img
+                                src={learner.img}
+                                alt={learner.name}
+                                width="28"
+                                height="28"
+                                loading="lazy"
+                                decoding="async"
+                                class:list={[
+                                  "w-full h-full object-contain pixelated pointer-events-none",
+                                  learner.isGenesis && "scale-[1.75]",
+                                ]}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span class="text-white/30">—</span>
+                      )}
+                    </td>
+
                     <td class="whitespace-nowrap tabular-nums">
                       <span
                         class={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border ${EFFECT_TONE_CLASSES[effectBadge.tone]}`}
@@ -440,7 +547,7 @@ function formatRange(range?: string): string {
             }
 
             <tr id="yakka-skills-empty-row" class="hidden">
-              <td colspan="8" class="text-center py-10 text-xs font-mono text-terminal-muted">
+              <td colspan="9" class="text-center py-10 text-xs font-mono text-terminal-muted">
                 {t("yakkamon.skills.table.empty")}
               </td>
             </tr>
@@ -450,6 +557,25 @@ function formatRange(range?: string): string {
     </div>
   </section>
 </main>
+
+<style>
+  .species-stack-tile {
+    position: relative;
+    transition:
+      transform 0.14s ease-out,
+      border-color 0.14s ease-out,
+      box-shadow 0.14s ease-out;
+  }
+
+  .species-stack-tile:hover {
+    z-index: 50 !important;
+    transform: scale(1.32);
+    border-color: rgba(52, 211, 153, 0.9);
+    box-shadow:
+      0 0 12px rgba(0, 0, 0, 0.9),
+      0 0 6px rgba(52, 211, 153, 0.45);
+  }
+</style>
 
 <script>
   function initYakkaSkillsTable() {
@@ -463,6 +589,9 @@ function formatRange(range?: string): string {
     const searchInput = document.getElementById("yakka-skills-search") as HTMLInputElement | null
     const typeSelect = document.getElementById(
       "yakka-skills-type-filter",
+    ) as HTMLSelectElement | null
+    const speciesSelect = document.getElementById(
+      "yakka-skills-species-filter",
     ) as HTMLSelectElement | null
     const raritySelect = document.getElementById(
       "yakka-skills-rarity-filter",
@@ -484,16 +613,22 @@ function formatRange(range?: string): string {
     function applyFilters() {
       const q = (searchInput?.value || "").trim().toLowerCase()
       const selectedType = typeSelect?.value || "all"
+      const selectedSpecies = speciesSelect?.value || "all"
       const selectedRarity = raritySelect?.value || "all"
 
       let visibleCount = 0
       for (const row of rows) {
         const matchUsage = activeUsage === "all" || row.dataset.usage === activeUsage
         const matchType = selectedType === "all" || row.dataset.type === selectedType
+        const rowSpecies = row.dataset.species || ""
+        const matchSpecies =
+          selectedSpecies === "all" ||
+          rowSpecies === "all" ||
+          rowSpecies.includes(`,${selectedSpecies},`)
         const matchRarity = selectedRarity === "all" || row.dataset.rarity === selectedRarity
         const matchQuery = !q || (row.dataset.search || "").includes(q)
 
-        const show = matchUsage && matchType && matchRarity && matchQuery
+        const show = matchUsage && matchType && matchSpecies && matchRarity && matchQuery
         row.classList.toggle("hidden", !show)
         if (show) {
           visibleCount += 1
@@ -513,7 +648,11 @@ function formatRange(range?: string): string {
       }
 
       const hasFilters =
-        activeUsage !== "all" || selectedType !== "all" || selectedRarity !== "all" || q !== ""
+        activeUsage !== "all" ||
+        selectedType !== "all" ||
+        selectedSpecies !== "all" ||
+        selectedRarity !== "all" ||
+        q !== ""
       if (resetBtn) {
         resetBtn.classList.toggle("hidden", !hasFilters)
       }
@@ -533,6 +672,7 @@ function formatRange(range?: string): string {
 
     searchInput?.addEventListener("input", applyFilters)
     typeSelect?.addEventListener("change", applyFilters)
+    speciesSelect?.addEventListener("change", applyFilters)
     raritySelect?.addEventListener("change", applyFilters)
 
     resetBtn?.addEventListener("click", () => {
@@ -544,6 +684,7 @@ function formatRange(range?: string): string {
       })
       if (searchInput) searchInput.value = ""
       if (typeSelect) typeSelect.value = "all"
+      if (speciesSelect) speciesSelect.value = "all"
       if (raritySelect) raritySelect.value = "all"
       applyFilters()
     })
