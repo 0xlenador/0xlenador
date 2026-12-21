@@ -1,0 +1,1421 @@
+---
+import { Image } from "astro:assets"
+import type {
+  ChapterImage,
+  CurrencyType,
+  LocalizedText,
+  SflSeasonData,
+  StoreCategory,
+} from "../../data/sfl/seasons/types"
+import { formatDate, getLocalizedPath, useTranslations, type Lang } from "../../i18n"
+
+// Fuentes de solo lectura de la base de datos maestra SFL (no se modifican nunca)
+import caveData from "../../content/data/sfl/cave_mining"
+import animalsData from "../../content/data/sfl/animals/animals.json"
+import buildingsData from "../../content/data/sfl/animals/buildings.json"
+import consumablesData from "../../content/data/sfl/animals/consumables.json"
+import recipesData from "../../content/data/sfl/recipes.json"
+import agingShedData from "../../content/data/sfl/aging_shed.json"
+import marineMarvelsData from "../../content/data/sfl/fishing/marine_marvels.json"
+import fishData from "../../content/data/sfl/fishing/fish.json"
+
+// Iconos base de monedas (transparentes)
+import coinsIcon from "../../assets/img/guias/sfl-season-16/coins.png"
+import flowerIcon from "../../assets/img/guias/sfl-season-16/flower.png"
+import gemIcon from "../../assets/img/guias/sfl-season-16/gem.png"
+import cloverIcon from "../../assets/img/guias/sfl-season-16/clover_coin.webp"
+
+export type ChapterSection =
+  | "meta"
+  | "pigs"
+  | "cave"
+  | "store"
+  | "track"
+  | "mutants"
+  | "marvels"
+  | "crafting"
+  | "auctions"
+  | "raffles"
+
+interface Props {
+  season: SflSeasonData
+  section: ChapterSection
+  lang?: Lang
+}
+
+const { season, section, lang = "es" } = Astro.props
+const t = useTranslations(lang)
+
+const pick = (text: LocalizedText | null | undefined): string => {
+  if (!text) return ""
+  return text[lang] ?? text.es
+}
+
+const getCurrencyIcon = (currency: CurrencyType): ChapterImage => {
+  switch (currency) {
+    case "coins":
+      return coinsIcon
+    case "flower":
+      return flowerIcon
+    case "gems":
+      return gemIcon
+    case "clover":
+      return cloverIcon
+    case "ticket":
+    default:
+      return season.ticket.image
+  }
+}
+
+const getRoundTitle = (currency: "flower" | "gems" | "ticket"): string => {
+  if (currency === "flower") return t("sfl.chapter.auctions.roundFlower")
+  if (currency === "gems") return t("sfl.chapter.auctions.roundGems")
+  return `${t("sfl.chapter.auctions.roundTicket")} (${season.ticket.name})`
+}
+
+// Formateo de fechas de temporada
+const startFormatted = formatDate(season.dates.start, lang)
+const endFormatted = formatDate(season.dates.end, lang)
+
+// ── Datos cruzados de solo lectura: Megastore agrupada ──
+const storeGroupsOrder: StoreCategory[] = ["wearable", "collectible", "hourglass", "other"]
+const storeGroupLabels: Record<StoreCategory, string> = {
+  wearable: t("sfl.chapter.store.group.wearable"),
+  collectible: t("sfl.chapter.store.group.collectible"),
+  hourglass: t("sfl.chapter.store.group.hourglass"),
+  other: t("sfl.chapter.store.group.other"),
+}
+const storeGroups = storeGroupsOrder
+  .map((cat) => ({
+    category: cat,
+    label: storeGroupLabels[cat],
+    items: season.store.items.filter((i) => i.category === cat),
+  }))
+  .filter((g) => g.items.length > 0)
+
+// ── Datos cruzados de solo lectura: Peces Maravilla del Capítulo ──
+interface FishEntry {
+  id: string
+  name: string
+  image: string
+  tier: string
+  baits: string[]
+  seasons: string[]
+  chum: { item: string; amount: number }[]
+  guaranteedBy?: string
+}
+
+const fishByName = new Map<string, FishEntry>(
+  (fishData as FishEntry[]).map((f) => [f.name.toLowerCase(), f]),
+)
+
+const seasonIcons: Record<string, { icon: string; label: string }> = {
+  spring: {
+    icon: "/img/sunflowerland/123/primavera.webp",
+    label: t("sfl.fishing.filter.season.spring"),
+  },
+  summer: {
+    icon: "/img/sunflowerland/123/verano.webp",
+    label: t("sfl.fishing.filter.season.summer"),
+  },
+  autumn: {
+    icon: "/img/sunflowerland/123/otono.webp",
+    label: t("sfl.fishing.filter.season.autumn"),
+  },
+  winter: {
+    icon: "/img/sunflowerland/123/invierno.webp",
+    label: t("sfl.fishing.filter.season.winter"),
+  },
+}
+
+const chapterMarvels = marineMarvelsData.chapters
+  .filter((m) => m.chapter.toLowerCase() === season.marvelsChapter.toLowerCase())
+  .map((m) => ({
+    ...m,
+    triggers: m.mapTriggers.map((tr) => {
+      const fish = fishByName.get(tr.fish.toLowerCase())
+      return {
+        fishName: tr.fish,
+        oddsPct: `${Number((tr.odds * 100).toFixed(2))}%`,
+        image: fish?.image ?? "/img/sunflowerland/123/Desconocido.png",
+        baits: fish?.baits ?? [],
+        seasons: fish?.seasons ?? [],
+        chum: fish?.chum ?? [],
+        guaranteedBy: fish?.guaranteedBy ?? null,
+      }
+    }),
+  }))
+
+// ── Datos cruzados de solo lectura: La Cueva (S16) ──
+const caveBeetles = (caveData.mixes[0]?.beetleOdds ?? []).map((b) => {
+  const c = (consumablesData as Record<string, { xp?: number }>)[b.id]
+  return {
+    ...b,
+    chancePct: `${Math.round(b.chance * 100)}%`,
+    xp: c?.xp ?? 0,
+  }
+})
+
+// ── Datos cruzados de solo lectura: Cerdos, Slops y Recetas con Trufa (S16) ──
+const pigData = animalsData.pig
+const pigpenData = buildingsData.pigpen
+const slopIds = ["basic_slop", "hearty_slop", "rich_slop", "gourmet_slop"] as const
+const slopsList = slopIds.map((id) => {
+  const s = (
+    consumablesData as Record<
+      string,
+      {
+        id: string
+        name: string
+        unlockLevel?: number
+        xp?: number
+        image: string
+        options?: unknown[]
+      }
+    >
+  )[id]
+  return {
+    id,
+    name: s.name,
+    unlockLevel: s.unlockLevel ?? 1,
+    xp: s.xp ?? 60,
+    image: s.image,
+    optionsCount: s.options?.length ?? 0,
+  }
+})
+
+const truffleRecipeNames = new Set([
+  "Ember-Roasted Truffle Potatoes",
+  "Truffle Cake",
+  "Creamy Truffle Risotto",
+])
+const truffleRecipes = (
+  recipesData.recipes as {
+    name: string
+    building: string
+    time: string
+    xp: number
+    image: string
+    ingredients: { name: string; amount: number; image: string }[]
+  }[]
+).filter((r) => truffleRecipeNames.has(r.name))
+
+const spiceTab = agingShedData.building.tabs.find((tab) => tab.id === "spice")
+const truffleSeasoning = spiceTab?.categories
+  .flatMap((cat) => cat.items)
+  .find((item) => item.id === "truffle_seasoning")
+
+// Rutas localizadas a herramientas de 0x Leñador
+const fishingToolHref = getLocalizedPath("/sfl-fishing", lang)
+const caveToolHref = getLocalizedPath("/sfl-cueva", lang)
+const animalsToolHref = getLocalizedPath("/sfl-animales", lang)
+const cookingToolHref = getLocalizedPath("/sfl-cocinando", lang)
+---
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 0. META: FICHA DEL CAPÍTULO (PERMANENTE VS TEMPORAL)           */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "meta" && (
+    <div class="my-6 not-prose rounded-2xl bg-terminal-surface/60 border border-terminal-border p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-terminal-border pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-terminal-bg border border-terminal-border flex items-center justify-center shrink-0">
+            {typeof season.ticket.image === "string" ? (
+              <img
+                src={season.ticket.image}
+                alt={season.ticket.name}
+                width="24"
+                height="24"
+                loading="lazy"
+                decoding="async"
+                class="w-6 h-6 object-contain [image-rendering:pixelated]"
+              />
+            ) : (
+              <Image
+                src={season.ticket.image}
+                alt={season.ticket.name}
+                width={24}
+                height={24}
+                loading="lazy"
+                class="w-6 h-6 object-contain [image-rendering:pixelated]"
+              />
+            )}
+          </div>
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted">
+              {t("sfl.chapter.badge.season")} {season.number} · {t("sfl.chapter.badge.currency")}
+            </div>
+            <div class="text-sm font-mono font-bold text-white flex flex-wrap items-center gap-1.5">
+              <span class="text-emerald-400">{season.ticket.name}</span>
+              {season.ticket.legacyName && (
+                <span class="text-[10.5px] font-normal text-terminal-muted">
+                  ({t("sfl.chapter.badge.previously")} {season.ticket.legacyName})
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-terminal-bg border border-terminal-border text-xs font-mono text-terminal-secondary">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span>
+            {startFormatted} — {endFormatted}
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-terminal-bg border border-emerald-500/20 p-3.5 space-y-2">
+          <div class="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span>{t("sfl.chapter.badge.permanent")}</span>
+          </div>
+          <ul class="space-y-1.5 text-xs text-terminal-secondary">
+            {season.permanentFeatures.map((item) => (
+              <li class="flex items-start gap-2 leading-relaxed">
+                <span class="text-emerald-400 mt-0.5">›</span>
+                <span>{pick(item)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-terminal-bg border border-amber-500/20 p-3.5 space-y-2">
+          <div class="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-bold uppercase tracking-wider text-amber-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            <span>{t("sfl.chapter.badge.temporary")}</span>
+          </div>
+          <ul class="space-y-1.5 text-xs text-terminal-secondary">
+            {season.temporaryFeatures.map((item) => (
+              <li class="flex items-start gap-2 leading-relaxed">
+                <span class="text-amber-400 mt-0.5">›</span>
+                <span>{pick(item)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 1. CERDOS, PIGPEN, SLOPS Y TRUFAS (SOLO LECTURA DE JSON SFL)   */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "pigs" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <div>
+          <h3 class="text-base font-mono font-bold text-white tracking-tight">
+            {t("sfl.chapter.pigs.title")}
+          </h3>
+          <p class="text-[11px] font-mono text-terminal-muted mt-0.5">
+            {t("sfl.chapter.pigs.unlock")}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a
+            href={animalsToolHref}
+            data-astro-prefetch
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-mono font-bold hover:bg-emerald-500/20 transition-colors no-underline"
+          >
+            <span>{t("sfl.chapter.pigs.openTool")}</span>
+            <span>→</span>
+          </a>
+          <a
+            href={cookingToolHref}
+            data-astro-prefetch
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[11px] font-mono font-bold hover:bg-cyan-500/20 transition-colors no-underline"
+          >
+            <span>{t("sfl.chapter.pigs.openCooking")}</span>
+            <span>→</span>
+          </a>
+        </div>
+      </div>
+
+      {/* Pigpen Levels */}
+      <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-3">
+        <div class="flex items-center gap-2">
+          <img
+            src={pigpenData.icon}
+            alt={pigpenData.name}
+            width="24"
+            height="24"
+            loading="lazy"
+            decoding="async"
+            class="w-6 h-6 object-contain [image-rendering:pixelated]"
+          />
+          <span class="text-xs font-mono font-bold text-white uppercase tracking-wider">
+            {t("sfl.chapter.pigs.pigpenTitle")}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          {pigpenData.levels.map((lv) => (
+            <div class="rounded-xl bg-terminal-bg border border-terminal-border p-3 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-mono font-bold text-white">Lv. {lv.level}</span>
+                <span class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                  {t("sfl.chapter.pigs.capacity")}: {lv.capacity}
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[10.5px] font-mono text-terminal-secondary">
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-terminal-surface border border-terminal-border text-amber-400">
+                  <Image
+                    src={coinsIcon}
+                    alt="Coins"
+                    width={12}
+                    height={12}
+                    loading="lazy"
+                    class="w-3 h-3 object-contain [image-rendering:pixelated]"
+                  />
+                  {lv.coins.toLocaleString("en-US")}
+                </span>
+                {lv.ingredients.map((ing) => (
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-terminal-surface border border-terminal-border">
+                    <img
+                      src={ing.image}
+                      alt={ing.name}
+                      width="12"
+                      height="12"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-3 h-3 object-contain [image-rendering:pixelated]"
+                    />
+                    {ing.amount} {ing.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div class="text-[11px] font-mono text-terminal-secondary bg-terminal-bg border border-terminal-border rounded-lg px-3 py-2">
+          {t("sfl.chapter.pigs.bristlesNote")}
+        </div>
+      </div>
+
+      {/* Slops + Truffle Yield */}
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-3">
+          <span class="text-xs font-mono font-bold text-white uppercase tracking-wider block">
+            {t("sfl.chapter.pigs.slopsTitle")}
+          </span>
+          <div class="grid grid-cols-2 gap-2">
+            {slopsList.map((slop) => (
+              <div class="rounded-lg bg-terminal-bg border border-terminal-border p-2.5 flex items-center gap-2.5">
+                <img
+                  src={slop.image}
+                  alt={slop.name}
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                  class="w-7 h-7 object-contain [image-rendering:pixelated] shrink-0"
+                />
+                <div class="min-w-0">
+                  <div class="text-xs font-mono font-bold text-white truncate">{slop.name}</div>
+                  <div class="text-[10.5px] font-mono text-terminal-muted">
+                    Lv.{slop.unlockLevel}+ · <span class="text-emerald-400">{slop.xp} XP</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 flex items-center gap-2 text-[11px] font-mono text-emerald-300">
+            <img
+              src="/img/sunflowerland/123/mud.webp"
+              alt="Mud"
+              width="16"
+              height="16"
+              loading="lazy"
+              decoding="async"
+              class="w-4 h-4 object-contain [image-rendering:pixelated] shrink-0"
+            />
+            <span>{t("sfl.chapter.pigs.mudBath")}</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <img
+              src={pigData.drops.primary.image}
+              alt="Truffle"
+              width="20"
+              height="20"
+              loading="lazy"
+              decoding="async"
+              class="w-5 h-5 object-contain [image-rendering:pixelated]"
+            />
+            <span class="text-xs font-mono font-bold text-white uppercase tracking-wider">
+              {t("sfl.chapter.pigs.trufflesTitle")}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {pigData.drops.primary.yieldTiers.map((tier) => (
+              <div class="rounded-lg bg-terminal-bg border border-terminal-border p-2.5 text-center font-mono">
+                <div class="text-[10px] text-terminal-muted">
+                  {tier.minLevel === tier.maxLevel
+                    ? `Lv. ${tier.minLevel}`
+                    : `Lv. ${tier.minLevel}–${tier.maxLevel}`}
+                </div>
+                <div class="text-sm font-bold text-emerald-400 mt-0.5">{tier.amount}x</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Recetas con Trufas + Truffle Seasoning */}
+          <div class="pt-1 space-y-2">
+            <span class="text-[11px] font-mono font-bold text-terminal-secondary uppercase tracking-wider block">
+              {t("sfl.chapter.pigs.recipesTitle")}
+            </span>
+            <div class="space-y-1.5">
+              {truffleRecipes.map((rec) => (
+                <div class="rounded-lg bg-terminal-bg border border-terminal-border px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <img
+                      src={rec.image}
+                      alt={rec.name}
+                      width="20"
+                      height="20"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-5 h-5 object-contain [image-rendering:pixelated] shrink-0"
+                    />
+                    <span class="text-white font-bold truncate">{rec.name}</span>
+                    <span class="text-terminal-muted text-[10px]">({rec.building})</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-terminal-muted">{rec.time}</span>
+                    <span class="text-emerald-400 font-bold">
+                      {rec.xp.toLocaleString("en-US")} XP
+                    </span>
+                  </div>
+                </div>
+              ))}
+              {truffleSeasoning && (
+                <div class="rounded-lg bg-terminal-bg border border-amber-500/25 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <div class="flex items-center gap-2">
+                    <img
+                      src={truffleSeasoning.image}
+                      alt={truffleSeasoning.name}
+                      width="20"
+                      height="20"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-5 h-5 object-contain [image-rendering:pixelated] shrink-0"
+                    />
+                    <span class="text-white font-bold">{truffleSeasoning.name}</span>
+                    <span class="text-terminal-muted text-[10px]">
+                      (x{truffleSeasoning.yield} / 5 Refined Salt + 10 Truffle)
+                    </span>
+                  </div>
+                  <span class="text-amber-400 font-bold">-50% Sleep</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 2. LA CUEVA Y MYCO BIN (SOLO LECTURA DE cave_mining.ts)        */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "cave" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <div>
+          <h3 class="text-base font-mono font-bold text-white tracking-tight">
+            {t("sfl.chapter.cave.title")}
+          </h3>
+          <p class="text-[11px] font-mono text-terminal-muted mt-0.5">
+            {t("sfl.chapter.cave.unlock")}
+          </p>
+        </div>
+        <a
+          href={caveToolHref}
+          data-astro-prefetch
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-mono font-bold hover:bg-emerald-500/20 transition-colors no-underline"
+        >
+          <span>{t("sfl.chapter.cave.openTool")}</span>
+          <span>→</span>
+        </a>
+      </div>
+
+      {/* Tabla de las 3 Mezclas del Myco Bin */}
+      <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-mono text-xs border-collapse">
+            <thead>
+              <tr class="bg-terminal-bg border-b border-terminal-border text-[10.5px] text-terminal-muted uppercase">
+                <th class="py-2.5 px-3">{t("sfl.chapter.cave.mix")}</th>
+                <th class="py-2.5 px-3">{t("sfl.chapter.cave.cost")}</th>
+                <th class="py-2.5 px-3">{t("sfl.chapter.cave.output")}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-terminal-border text-[11.5px]">
+              {caveData.mixes.map((mix) => (
+                <tr class="hover:bg-white/[0.02] transition-colors">
+                  <td class="py-2.5 px-3">
+                    <div class="flex items-center gap-2">
+                      <img
+                        src={mix.image}
+                        alt={mix.name}
+                        width="22"
+                        height="22"
+                        loading="lazy"
+                        decoding="async"
+                        class="w-5.5 h-5.5 object-contain [image-rendering:pixelated] shrink-0"
+                      />
+                      <span class="font-bold text-white whitespace-nowrap">{mix.name}</span>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-3 text-terminal-secondary">
+                    {mix.requirement.options ? (
+                      <span class="text-[11px]">{t("sfl.chapter.cave.mudOptions")}</span>
+                    ) : (
+                      <span class="inline-flex items-center gap-1.5">
+                        <img
+                          src={mix.requirement.image}
+                          alt={mix.requirement.name}
+                          width="16"
+                          height="16"
+                          loading="lazy"
+                          decoding="async"
+                          class="w-4 h-4 object-contain [image-rendering:pixelated]"
+                        />
+                        <strong class="text-white">{mix.requirement.amount}</strong>{" "}
+                        {mix.requirement.name}
+                      </span>
+                    )}
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                      <span class="px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border text-terminal-secondary">
+                        {mix.rewards.mushrooms} Mushrooms
+                      </span>
+                      <span class="px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border text-cyan-400">
+                        {mix.rewards.beetles} Beetles
+                      </span>
+                      <span class="px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border text-amber-400">
+                        {mix.rewards.mudBoosted
+                          ? `${mix.rewards.mud} (${mix.rewards.mudBoosted} x2)`
+                          : mix.rewards.mud}{" "}
+                        Mud
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Los 4 Escarabajos con probabilidad y XP exactos */}
+      <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-3">
+        <div class="text-xs font-mono font-bold text-white uppercase tracking-wider">
+          {t("sfl.chapter.cave.beetlesTitle")}
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {caveBeetles.map((b) => (
+            <div class="rounded-xl bg-terminal-bg border border-terminal-border p-3 flex flex-col items-center text-center gap-1.5">
+              <img
+                src={b.image}
+                alt={b.name}
+                width="32"
+                height="32"
+                loading="lazy"
+                decoding="async"
+                class="w-8 h-8 object-contain [image-rendering:pixelated]"
+              />
+              <div class="text-xs font-mono font-bold text-white">{b.name}</div>
+              <div class="flex items-center gap-1.5 text-[10.5px] font-mono">
+                <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 font-bold">
+                  {b.xp} XP
+                </span>
+                <span class="text-terminal-muted">{b.chancePct}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 3. MEGASTORE DE STELLA (GENÉRICO TERMINAL PREMIUM)             */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "store" && (
+    <div class="my-6 not-prose space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-mono font-bold text-white tracking-tight">
+            {t("sfl.chapter.store.title")} — {season.name}
+          </h3>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[10.5px] font-mono text-amber-400">
+          <span>{t("sfl.chapter.store.vipPerk")}</span>
+        </div>
+      </div>
+
+      <div class="space-y-5">
+        {storeGroups.map((group) => (
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <h4 class="text-xs font-mono font-bold uppercase tracking-wider text-terminal-secondary">
+                {group.label}
+              </h4>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              {group.items.map((item) => {
+                const currencySrc = getCurrencyIcon(item.currency)
+                return (
+                  <div class="relative rounded-xl bg-terminal-surface/60 border border-terminal-border hover:border-terminal-dim p-3 flex flex-col justify-between gap-2 transition-colors">
+                    {/* Badges superiores: Rayo si tiene boost + -50% VIP */}
+                    <div class="flex items-center justify-between gap-1 min-h-[18px]">
+                      {item.boost ? (
+                        <span
+                          class="inline-flex items-center gap-1 text-[9.5px] font-mono font-bold text-amber-400"
+                          title={t("sfl.chapter.badge.boost")}
+                        >
+                          <svg
+                            class="w-3.5 h-3.5 fill-amber-400"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                          >
+                            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                          </svg>
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {item.vipDiscount && (
+                        <span class="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/25">
+                          {t("sfl.chapter.badge.vipDiscount")}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Sprite centrado */}
+                    <div class="h-12 w-full flex items-center justify-center">
+                      {typeof item.image === "string" ? (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          width="44"
+                          height="44"
+                          loading="lazy"
+                          decoding="async"
+                          class="max-w-[44px] max-h-[44px] object-contain [image-rendering:pixelated]"
+                        />
+                      ) : (
+                        <Image
+                          src={item.image}
+                          alt={item.name}
+                          width={44}
+                          height={44}
+                          loading="lazy"
+                          class="max-w-[44px] max-h-[44px] object-contain [image-rendering:pixelated]"
+                        />
+                      )}
+                    </div>
+
+                    {/* Nombre + Boost */}
+                    <div class="text-center space-y-1 flex-1 flex flex-col justify-center">
+                      <div class="text-xs font-mono font-bold text-white leading-snug">
+                        {item.name}
+                      </div>
+                      {item.boost ? (
+                        <div class="text-[10.5px] font-mono text-emerald-400 leading-tight bg-terminal-bg border border-emerald-500/20 rounded-lg px-2 py-1">
+                          {pick(item.boost)}
+                        </div>
+                      ) : (
+                        <div class="text-[10px] font-mono text-terminal-muted bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1">
+                          {t("sfl.chapter.badge.decorative")}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Pastilla de precio */}
+                    <div class="mt-auto pt-1">
+                      <div class="w-full rounded-lg bg-terminal-bg border border-terminal-border px-2 py-1 flex items-center justify-center gap-1.5 font-mono text-xs font-bold text-amber-400">
+                        {typeof currencySrc === "string" ? (
+                          <img
+                            src={currencySrc}
+                            alt={item.currency}
+                            width="14"
+                            height="14"
+                            loading="lazy"
+                            decoding="async"
+                            class="w-3.5 h-3.5 object-contain [image-rendering:pixelated]"
+                          />
+                        ) : (
+                          <Image
+                            src={currencySrc}
+                            alt={item.currency}
+                            width={14}
+                            height={14}
+                            loading="lazy"
+                            class="w-3.5 h-3.5 object-contain [image-rendering:pixelated]"
+                          />
+                        )}
+                        <span>{item.cost}</span>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 4. CHAPTER TRACK / PASE DE TEMPORADA (FREE VS VIP)             */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "track" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <h3 class="text-base font-mono font-bold text-white tracking-tight">
+          {t("sfl.chapter.track.title")}
+        </h3>
+        <span class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
+          {season.track.totalMilestones} {t("sfl.chapter.track.milestones")}
+        </span>
+      </div>
+
+      <p class="text-xs sm:text-sm text-terminal-secondary leading-relaxed">
+        {pick(season.track.howToEarn)}
+      </p>
+
+      {/* Comparativa Free vs VIP */}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-1.5">
+          <div class="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span>{t("sfl.chapter.badge.free")}</span>
+          </div>
+          <p class="text-xs text-terminal-secondary leading-relaxed">
+            {pick(season.track.freeSummary)}
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-terminal-surface/60 border border-amber-500/30 p-4 space-y-1.5">
+          <div class="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-amber-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            <span>{t("sfl.chapter.badge.vip")}</span>
+          </div>
+          <p class="text-xs text-terminal-secondary leading-relaxed">
+            {pick(season.track.vipSummary)}
+          </p>
+        </div>
+      </div>
+
+      {/* Recompensas clave del Track */}
+      <div class="space-y-2.5">
+        <div class="text-xs font-mono font-bold uppercase tracking-wider text-terminal-secondary">
+          {t("sfl.chapter.track.highlights")}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {season.track.highlights.map((item) => (
+            <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-3.5 flex flex-col justify-between gap-2.5">
+              <div class="flex items-center justify-between gap-1">
+                <span
+                  class={`text-[9.5px] font-mono font-bold px-2 py-0.5 rounded border ${
+                    item.track === "vip"
+                      ? "bg-amber-500/10 text-amber-400 border-amber-500/25"
+                      : "bg-emerald-500/10 text-emerald-400 border-emerald-500/25"
+                  }`}
+                >
+                  {item.track === "vip" ? t("sfl.chapter.badge.vip") : t("sfl.chapter.badge.free")}
+                </span>
+                {item.milestone && (
+                  <span class="text-[10px] font-mono text-terminal-muted">
+                    {pick(item.milestone)}
+                  </span>
+                )}
+              </div>
+
+              <div class="h-14 w-full flex items-center justify-center">
+                {item.image ? (
+                  typeof item.image === "string" ? (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      width="48"
+                      height="48"
+                      loading="lazy"
+                      decoding="async"
+                      class="max-w-[48px] max-h-[48px] object-contain [image-rendering:pixelated]"
+                    />
+                  ) : (
+                    <Image
+                      src={item.image}
+                      alt={item.name}
+                      width={48}
+                      height={48}
+                      loading="lazy"
+                      class="max-w-[48px] max-h-[48px] object-contain [image-rendering:pixelated]"
+                    />
+                  )
+                ) : (
+                  <div class="w-11 h-11 rounded-lg bg-terminal-bg border border-terminal-border flex items-center justify-center text-xs font-mono text-terminal-muted">
+                    ?
+                  </div>
+                )}
+              </div>
+
+              <div class="text-center space-y-1.5">
+                <div class="text-xs font-mono font-bold text-white">{item.name}</div>
+                {item.boost ? (
+                  <div class="text-[10.5px] font-mono text-emerald-400 leading-tight bg-terminal-bg border border-emerald-500/20 rounded-lg px-2 py-1.5">
+                    {pick(item.boost)}
+                  </div>
+                ) : (
+                  <div class="text-[10px] font-mono text-terminal-muted bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1.5">
+                    {t("sfl.chapter.badge.decorative")}
+                  </div>
+                )}
+                {item.note && (
+                  <div class="text-[10px] text-terminal-muted leading-snug">{pick(item.note)}</div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 5. MUTANTES DEL CAPÍTULO (DATOS PUROS)                         */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "mutants" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="border-b border-terminal-border pb-3 space-y-1">
+        <h3 class="text-base font-mono font-bold text-white tracking-tight">
+          {t("sfl.chapter.mutants.title")} — {season.name}
+        </h3>
+        <p class="text-xs text-terminal-secondary leading-relaxed">{pick(season.mutants.note)}</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {season.mutants.items.map((m) => (
+          <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border hover:border-terminal-dim p-3.5 flex flex-col justify-between gap-2.5 transition-colors">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[9.5px] font-mono font-bold px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border text-terminal-secondary">
+                  {m.kind === "animal"
+                    ? t("sfl.chapter.badge.animal")
+                    : t("sfl.chapter.badge.flower")}
+                </span>
+              </div>
+
+              <div class="h-16 w-full flex items-center justify-center my-1.5">
+                {typeof m.image === "string" ? (
+                  <img
+                    src={m.image}
+                    alt={m.name}
+                    width="56"
+                    height="56"
+                    loading="lazy"
+                    decoding="async"
+                    class="max-w-[56px] max-h-[56px] object-contain [image-rendering:pixelated]"
+                  />
+                ) : (
+                  <Image
+                    src={m.image}
+                    alt={m.name}
+                    width={56}
+                    height={56}
+                    loading="lazy"
+                    class="max-w-[56px] max-h-[56px] object-contain [image-rendering:pixelated]"
+                  />
+                )}
+              </div>
+
+              <h4 class="text-sm font-mono font-bold text-white text-center mb-2">{m.name}</h4>
+
+              <div class="rounded-lg bg-terminal-bg border border-terminal-border p-2 mb-2">
+                <div class="text-[9.5px] font-mono uppercase text-terminal-muted mb-0.5">
+                  {t("sfl.chapter.mutants.howToGet")}
+                </div>
+                <div class="text-[11px] text-terminal-secondary leading-snug">{pick(m.source)}</div>
+              </div>
+            </div>
+
+            {m.boost ? (
+              <div class="rounded-lg bg-terminal-bg border border-emerald-500/25 p-2 text-center">
+                <div class="text-[9.5px] font-mono uppercase text-terminal-muted mb-0.5">
+                  {t("sfl.chapter.badge.boost")}
+                </div>
+                <div class="text-[11px] font-mono font-bold text-emerald-400 leading-tight">
+                  {pick(m.boost)}
+                </div>
+              </div>
+            ) : (
+              <div class="rounded-lg bg-terminal-bg border border-terminal-border p-2 text-center text-[10.5px] font-mono text-terminal-muted">
+                {t("sfl.chapter.badge.decorative")}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 6. PECES MARAVILLA DEL CAPÍTULO (CRUZADOS DE marine_marvels)   */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "marvels" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <div>
+          <h3 class="text-base font-mono font-bold text-white tracking-tight">
+            {t("sfl.chapter.marvels.title")} ({season.marvelsChapter})
+          </h3>
+          <p class="text-[11px] font-mono text-terminal-muted mt-0.5 flex items-center gap-1.5">
+            <img
+              src="/img/sunflowerland/powerups/treasure_map.webp"
+              alt="Map Piece"
+              width="14"
+              height="14"
+              loading="lazy"
+              decoding="async"
+              class="w-3.5 h-3.5 object-contain [image-rendering:pixelated]"
+            />
+            <span>{t("sfl.chapter.marvels.subtitle")}</span>
+          </p>
+        </div>
+        <a
+          href={fishingToolHref}
+          data-astro-prefetch
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[11px] font-mono font-bold hover:bg-cyan-500/20 transition-colors no-underline"
+        >
+          <span>{t("sfl.chapter.marvels.openTool")}</span>
+          <span>→</span>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        {chapterMarvels.map((marvel) => (
+          <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 flex flex-col justify-between gap-3">
+            {/* Cabecera del Marvel */}
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-mono text-terminal-muted">
+                  {t("sfl.chapter.marvels.puzzleDiff")}:{" "}
+                  <strong class="text-white">{marvel.mapPuzzleDifficulty}/5</strong>
+                </span>
+                <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border text-amber-400">
+                  9x Map Pieces
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <div class="w-14 h-14 rounded-xl bg-terminal-bg border border-terminal-border flex items-center justify-center shrink-0">
+                  <img
+                    src={marvel.image}
+                    alt={marvel.name}
+                    width="44"
+                    height="44"
+                    loading="lazy"
+                    decoding="async"
+                    class="max-w-[44px] max-h-[44px] object-contain [image-rendering:pixelated]"
+                  />
+                </div>
+                <div class="min-w-0">
+                  <h4 class="text-sm font-mono font-bold text-white truncate">{marvel.name}</h4>
+                  {marvel.buff ? (
+                    <div class="inline-block mt-1 text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                      {marvel.buff}
+                    </div>
+                  ) : (
+                    <div class="inline-block mt-1 text-[10px] font-mono px-2 py-0.5 rounded bg-terminal-bg text-terminal-muted border border-terminal-border">
+                      {t("sfl.chapter.badge.decorative")}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Peces fuente que dropean el mapa */}
+            <div class="space-y-2 pt-2 border-t border-terminal-border">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted">
+                {t("sfl.chapter.marvels.triggers")}
+              </div>
+              <div class="space-y-2">
+                {marvel.triggers.map((tr) => (
+                  <div class="rounded-lg bg-terminal-bg border border-terminal-border p-2.5 space-y-1.5 text-[11px] font-mono">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <img
+                          src={tr.image}
+                          alt={tr.fishName}
+                          width="20"
+                          height="20"
+                          loading="lazy"
+                          decoding="async"
+                          class="w-5 h-5 object-contain [image-rendering:pixelated] shrink-0"
+                        />
+                        <span class="font-bold text-white truncate">{tr.fishName}</span>
+                      </div>
+                      <span class="text-cyan-400 font-bold shrink-0">{tr.oddsPct}</span>
+                    </div>
+
+                    {/* Estaciones */}
+                    {tr.seasons.length > 0 && (
+                      <div class="flex flex-wrap items-center gap-1">
+                        {tr.seasons.map((s) => {
+                          const cfg = seasonIcons[s]
+                          return cfg ? (
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-terminal-surface border border-terminal-border text-[9.5px] text-terminal-secondary">
+                              <img
+                                src={cfg.icon}
+                                alt={cfg.label}
+                                width="11"
+                                height="11"
+                                loading="lazy"
+                                decoding="async"
+                                class="w-2.5 h-2.5 object-contain [image-rendering:pixelated]"
+                              />
+                              {cfg.label}
+                            </span>
+                          ) : null
+                        })}
+                      </div>
+                    )}
+
+                    {/* Cebos y Chum */}
+                    {tr.baits.length > 0 && (
+                      <div class="text-[10px] text-terminal-secondary leading-snug">
+                        <span class="text-terminal-muted">{t("sfl.chapter.marvels.baits")}:</span>{" "}
+                        {tr.baits.join(" · ")}
+                      </div>
+                    )}
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-terminal-secondary">
+                      {tr.chum.length > 0 && (
+                        <span>
+                          <span class="text-terminal-muted">{t("sfl.chapter.marvels.chum")}:</span>{" "}
+                          {tr.chum.map((c) => `${c.amount} ${c.item}`).join(" / ")}
+                        </span>
+                      )}
+                      {tr.guaranteedBy && (
+                        <span class="text-emerald-400">
+                          · {t("sfl.chapter.marvels.guaranteed")}: {tr.guaranteedBy}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 7. CRAFTING BOX TEMPORAL (OPCIONAL POR TEMPORADA)              */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "crafting" && season.craftingBox && (
+    <div class="my-6 not-prose rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-2.5">
+        <h3 class="text-sm font-mono font-bold text-white tracking-tight">
+          {t("sfl.chapter.crafting.title")}
+        </h3>
+        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border text-terminal-muted">
+          {t("sfl.chapter.badge.crafting")}
+        </span>
+      </div>
+      <p class="text-xs text-terminal-secondary leading-relaxed">{pick(season.craftingBox.note)}</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {season.craftingBox.items.map((item) => (
+          <div class="rounded-lg bg-terminal-bg border border-terminal-border p-3 flex items-center gap-3">
+            {item.image ? (
+              typeof item.image === "string" ? (
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  width="36"
+                  height="36"
+                  loading="lazy"
+                  decoding="async"
+                  class="w-9 h-9 object-contain [image-rendering:pixelated] shrink-0"
+                />
+              ) : (
+                <Image
+                  src={item.image}
+                  alt={item.name}
+                  width={36}
+                  height={36}
+                  loading="lazy"
+                  class="w-9 h-9 object-contain [image-rendering:pixelated] shrink-0"
+                />
+              )
+            ) : (
+              <div class="w-9 h-9 rounded-lg bg-terminal-surface border border-terminal-border flex items-center justify-center text-xs font-mono font-bold text-terminal-muted shrink-0">
+                3x3
+              </div>
+            )}
+            <div class="min-w-0">
+              <div class="text-xs font-mono font-bold text-white">{item.name}</div>
+              <div class="text-[10.5px] font-mono text-terminal-muted">
+                {item.boost ? pick(item.boost) : t("sfl.chapter.badge.decorative")}
+              </div>
+              {item.note && (
+                <div class="text-[10px] text-terminal-secondary mt-0.5">{pick(item.note)}</div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 8. SUBASTAS — LAYOUT MINIMALISTA EN ESTÉTICA TERMINAL PREMIUM  */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "auctions" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <h3 class="text-base font-mono font-bold text-white tracking-tight">
+          {t("sfl.chapter.auctions.title")}
+        </h3>
+        <span class="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-terminal-bg border border-terminal-border text-terminal-secondary">
+          {t("sfl.chapter.auctions.blindBadge")}
+        </span>
+      </div>
+
+      {season.auctions.note && (
+        <p class="text-xs text-terminal-secondary leading-relaxed">{pick(season.auctions.note)}</p>
+      )}
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {season.auctions.items.map((item) => (
+          <div class="rounded-2xl bg-terminal-surface/60 border border-terminal-border hover:border-terminal-dim p-4 flex flex-col justify-between gap-3 transition-colors">
+            <div class="flex flex-col items-center text-center">
+              {/* Sprite centrado */}
+              <div class="w-full h-16 flex items-center justify-center mb-1.5">
+                {item.image ? (
+                  typeof item.image === "string" ? (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      width="56"
+                      height="56"
+                      loading="lazy"
+                      decoding="async"
+                      class="max-w-[56px] max-h-[56px] object-contain [image-rendering:pixelated]"
+                    />
+                  ) : (
+                    <Image
+                      src={item.image}
+                      alt={item.name}
+                      width={56}
+                      height={56}
+                      loading="lazy"
+                      class="max-w-[56px] max-h-[56px] object-contain [image-rendering:pixelated]"
+                    />
+                  )
+                ) : (
+                  <div class="w-12 h-12 rounded-xl bg-terminal-bg border border-terminal-border flex items-center justify-center text-xs font-mono font-bold text-terminal-muted">
+                    NFT
+                  </div>
+                )}
+              </div>
+
+              {/* Título */}
+              <h4 class="font-mono font-bold text-sm text-white tracking-tight">{item.name}</h4>
+
+              {/* Subtítulo: Tipo · Lotes */}
+              <div class="text-[11px] font-mono text-terminal-muted mt-0.5 mb-2.5">
+                {item.itemType === "wearable"
+                  ? t("sfl.chapter.badge.wearable")
+                  : t("sfl.chapter.badge.collectible")}
+                {" · "}
+                {item.lots !== null
+                  ? `${item.lots} ${t("sfl.chapter.auctions.lots")}`
+                  : t("sfl.chapter.auctions.lotsTbd")}
+              </div>
+
+              {/* Boosts limpios sin relleno o badge Decorativo */}
+              <div class="min-h-[34px] flex flex-col items-center justify-center space-y-0.5">
+                {item.boostLines.length > 0 ? (
+                  item.boostLines.map((line) => (
+                    <div class="text-[11px] font-mono text-emerald-400 leading-tight">
+                      {pick(line)}
+                    </div>
+                  ))
+                ) : (
+                  <span class="text-[10.5px] font-mono text-terminal-muted px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border">
+                    {t("sfl.chapter.badge.decorative")}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Pastilla inferior minimalista de 3 rondas (FLOWER | Gems | Ticket) */}
+            <div class="rounded-xl bg-terminal-bg border border-amber-500/30 px-2.5 py-1.5 flex items-center justify-between gap-1 w-full">
+              {item.rounds.map((round, rIdx) => {
+                const iconSrc = getCurrencyIcon(round.currency)
+                const dateLabel = round.date ? pick(round.date) : t("sfl.chapter.badge.tbd")
+                return (
+                  <>
+                    {rIdx > 0 && <span class="text-terminal-border text-[10px]">|</span>}
+                    <div
+                      class="flex items-center gap-1 min-w-0"
+                      title={getRoundTitle(round.currency)}
+                    >
+                      {typeof iconSrc === "string" ? (
+                        <img
+                          src={iconSrc}
+                          alt={round.currency}
+                          width="14"
+                          height="14"
+                          loading="lazy"
+                          decoding="async"
+                          class="w-3.5 h-3.5 object-contain [image-rendering:pixelated] shrink-0"
+                        />
+                      ) : (
+                        <Image
+                          src={iconSrc}
+                          alt={round.currency}
+                          width={14}
+                          height={14}
+                          loading="lazy"
+                          class="w-3.5 h-3.5 object-contain [image-rendering:pixelated] shrink-0"
+                        />
+                      )}
+                      <span
+                        class={`font-mono text-[10px] font-bold truncate ${
+                          round.date ? "text-amber-400" : "text-terminal-muted font-normal"
+                        }`}
+                      >
+                        {dateLabel}
+                      </span>
+                    </div>
+                  </>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+{/* ═══════════════════════════════════════════════════════════════ */}
+{/* 9. RIFAS DEL CAPÍTULO (SEMANALES + BUDS MENSUAL)               */}
+{/* ═══════════════════════════════════════════════════════════════ */}
+{
+  section === "raffles" && (
+    <div class="my-6 not-prose space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-3">
+        <h3 class="text-base font-mono font-bold text-white tracking-tight">
+          {t("sfl.chapter.raffles.title")}
+        </h3>
+        <span class="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-400">
+          {pick(season.raffles.frequency)}
+        </span>
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-xs sm:text-sm text-terminal-secondary leading-relaxed">
+          {pick(season.raffles.summary)}
+        </p>
+        <div class="text-[11px] font-mono text-terminal-muted">
+          <strong class="text-white">{t("sfl.chapter.raffles.location")}:</strong>{" "}
+          {pick(season.raffles.location)}
+        </div>
+      </div>
+
+      {/* Equivalencias de entradas */}
+      <div class="space-y-2">
+        <div class="text-xs font-mono font-bold uppercase tracking-wider text-terminal-secondary">
+          {t("sfl.chapter.raffles.weights")}
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {season.raffles.entryWeights.map((w) => (
+            <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-3.5 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-lg bg-terminal-bg border border-terminal-border flex items-center justify-center shrink-0">
+                    {typeof w.image === "string" ? (
+                      <img
+                        src={w.image}
+                        alt={w.name}
+                        width="24"
+                        height="24"
+                        loading="lazy"
+                        decoding="async"
+                        class="w-6 h-6 object-contain [image-rendering:pixelated]"
+                      />
+                    ) : (
+                      <Image
+                        src={w.image}
+                        alt={w.name}
+                        width={24}
+                        height={24}
+                        loading="lazy"
+                        class="w-6 h-6 object-contain [image-rendering:pixelated]"
+                      />
+                    )}
+                  </div>
+                  <span class="text-xs font-mono font-bold text-white truncate">{w.name}</span>
+                </div>
+                <span class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0">
+                  {w.entries}{" "}
+                  {w.entries === 1
+                    ? t("sfl.chapter.raffles.entry")
+                    : t("sfl.chapter.raffles.entries")}
+                </span>
+              </div>
+              <p class="text-[11px] text-terminal-secondary leading-snug">{pick(w.source)}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Reglas operativas */}
+      <div class="rounded-xl bg-terminal-surface/60 border border-terminal-border p-4 space-y-2">
+        <div class="text-xs font-mono font-bold uppercase tracking-wider text-terminal-secondary">
+          {t("sfl.chapter.raffles.rules")}
+        </div>
+        <ul class="space-y-1.5 text-xs text-terminal-secondary">
+          {season.raffles.rules.map((rule) => (
+            <li class="flex items-start gap-2 leading-relaxed">
+              <span class="text-emerald-400 mt-0.5">›</span>
+              <span>{pick(rule)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}

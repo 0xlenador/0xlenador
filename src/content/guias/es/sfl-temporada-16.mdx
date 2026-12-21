@@ -1,6 +1,6 @@
 ---
-title: "Sunflower Land — Temporada 16: Cave Dwellers (Guía de Operaciones)"
-description: "Manual operativo de la Temporada 16 (Cave Dwellers): Tienda de Stella, cuevas, crianza de cerdos, trufas, clima dinámico, mutantes y estrategias por perfil de jugador."
+title: "Sunflower Land — Temporada 16: Cave Dwellers (Guía)"
+description: "Guía verificada de la Temporada 16 (Cave Dwellers) de Sunflower Land: Cerdos, Cueva, Megastore de Stella, Chapter Track, Mutantes, Peces Maravilla, Subastas y Rifas."
 categoria: "Gaming"
 estado: "activa"
 temporada: "Temporada 16: Cave Dwellers"
@@ -8,165 +8,112 @@ fechaLimite: "2027-02-01"
 plataforma: "Polygon"
 imagen: "/img/sunflowerland/123/season-16.webp"
 ogImage: "/img/cripto/sunflowerland.webp"
-tags: ["gaming", "polygon", "sunflower-land", "cave-dwellers", "temporada-16", "operacion", "guia", "beetle-wing"]
+tags: ["gaming", "polygon", "sunflower-land", "cave-dwellers", "temporada-16", "duende-cap", "guia"]
 dificultad: "media"
-tiempoEstimado: "15 min"
+tiempoEstimado: "10 min"
 date: "2026-10-12"
-updatedDate: "2026-10-30"
+updatedDate: "2026-12-20"
 prioridad: 8
 translationSlug: "sfl-season-16"
 ---
 
-import ResourceCard from "@components/buttons/ResourceCard.astro"
 import GuideSummary from "@components/guias/GuideSummary.astro"
 import GuideStep from "@components/guias/GuideStep.astro"
-import ZoomableImage from "@components/guias/ZoomableImage.astro"
-import MegastoreModal from "@components/guias/MegastoreModal.astro"
-import SeasonPassTrack from "@components/guias/SeasonPassTrack.astro"
-import MutantsAndMarvels from "@components/guias/MutantsAndMarvels.astro"
-import AuctionsBlock from "@components/guias/AuctionsBlock.astro"
-import RafflesBlock from "@components/guias/RafflesBlock.astro"
+import SflChapterGuide from "@components/guias/SflChapterGuide.astro"
+import { season16Data } from "../../../data/sfl/seasons/season-16"
 
 import pigImg from "../../../assets/img/guias/sfl-season-16/pig.webp"
-import truffleImg from "../../../assets/img/guias/sfl-season-16/truffle.webp"
-import truffleSeasoningImg from "../../../assets/img/guias/sfl-season-16/truffle_seasoning.webp"
-import duendeHatImg from "../../../assets/img/guias/sfl-season-16/duende_hat.png"
-import herculesBeetleHatImg from "../../../assets/img/guias/sfl-season-16/hercules_beetle_hat.png"
-import pigOnesieImg from "../../../assets/img/guias/sfl-season-16/pig_onesie.png"
-import caveBannerImg from "../../../assets/img/guias/sfl-season-16/cave_dwellers_banner.webp"
-import beetleWingImg from "../../../assets/img/guias/sfl-season-16/beetle_wing.webp"
-import duendeMonumentImg from "../../../assets/img/guias/sfl-season-16/duende_monument.webp"
-import minersBedImg from "../../../assets/img/guias/sfl-season-16/miners_bed.webp"
-import mushroomChickenImg from "../../../assets/img/guias/sfl-season-16/mushroom_chicken.webp"
-import ladybugCowImg from "../../../assets/img/guias/sfl-season-16/ladybug_cow.webp"
-import beetleSheepImg from "../../../assets/img/guias/sfl-season-16/beetle_sheep.webp"
-import cyclopsBloomImg from "../../../assets/img/guias/sfl-season-16/cyclops_bloom.webp"
-import giantTruffleImg from "../../../assets/img/guias/sfl-season-16/giant_truffle.webp"
-import piggyBankImg from "../../../assets/img/guias/sfl-season-16/piggy_bank.webp"
-import brickHouseImg from "../../../assets/img/guias/sfl-season-16/brick_house.webp"
-import bigBadWolfImg from "../../../assets/img/guias/sfl-season-16/big_bad_wolf.webp"
 import miningDrillImg from "../../../assets/img/guias/sfl-season-16/mining_drill.webp"
+import ticketImg from "../../../assets/img/guias/sfl-season-16/beetle_wing.webp"
+import caveBannerImg from "../../../assets/img/guias/sfl-season-16/cave_dwellers_banner.webp"
+import mushroomChickenImg from "../../../assets/img/guias/sfl-season-16/mushroom_chicken.webp"
+import brickHouseImg from "../../../assets/img/guias/sfl-season-16/brick_house.webp"
 import raffleTicketImg from "../../../assets/img/guias/sfl-season-16/raffle_ticket.png"
-import wildMushroomImg from "../../../assets/img/guias/sfl-season-16/wild_mushroom.webp"
-import duendeShirtImg from "../../../assets/img/guias/sfl-season-16/duende_shirt.png"
-import duendePantsImg from "../../../assets/img/guias/sfl-season-16/duende_pants.png"
-import duendeShoesImg from "../../../assets/img/guias/sfl-season-16/duende_shoes.png"
-import strawHouseImg from "../../../assets/img/guias/sfl-season-16/straw_house.webp"
-import gourmetHourglassImg from "../../../assets/img/guias/sfl-season-16/gourmet_hourglass.webp"
 
 <GuideSummary>
-  <GuideStep image={pigImg} text="Cerdos y Trufas">
-    <a href="#cerdos-y-trufas" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
+  <GuideStep image={pigImg} text="Cerdos, Pigpen y Trufas">
+    <a
+      href="#cerdos-y-trufas"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
       <span>Cerdos & Trufas</span>
     </a>
   </GuideStep>
-  <GuideStep image={miningDrillImg} text="Cueva y Minijuegos">
-    <a href="#cueva-y-minijuego" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
-      <span>Cueva & Minijuego</span>
+  <GuideStep image={miningDrillImg} text="La Cueva y Myco Bin">
+    <a
+      href="#cueva-y-minijuego"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
+      <span>La Cueva</span>
     </a>
   </GuideStep>
-  <GuideStep image={beetleWingImg} text="Megastore de Stella">
-    <a href="#megastore" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
+  <GuideStep image={ticketImg} text="Megastore de Stella">
+    <a
+      href="#megastore"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
       <span>Megastore</span>
     </a>
   </GuideStep>
-  <GuideStep image={caveBannerImg} text="Pase de Temporada">
-    <a href="#pase-de-temporada" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
-      <span>Pase Temporada</span>
+  <GuideStep image={caveBannerImg} text="Chapter Track (Pase)">
+    <a
+      href="#pase-de-temporada"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
+      <span>Chapter Track</span>
     </a>
   </GuideStep>
-  <GuideStep image={mushroomChickenImg} text="Mutantes y Peces Marvels">
-    <a href="#mutantes-y-peces" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
+  <GuideStep image={mushroomChickenImg} text="Mutantes y Peces Maravilla">
+    <a
+      href="#mutantes-y-peces"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
       <span>Mutantes & Peces</span>
     </a>
   </GuideStep>
-  <GuideStep image={brickHouseImg} text="Subastas">
-    <a href="#subastas" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
+  <GuideStep image={brickHouseImg} text="Subastas de la Plaza">
+    <a
+      href="#subastas"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
       <span>Subastas</span>
     </a>
   </GuideStep>
-  <GuideStep image={raffleTicketImg} text="Rifas">
-    <a href="#rifas" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline">
+  <GuideStep image={raffleTicketImg} text="Rifas Semanales">
+    <a
+      href="#rifas"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-medium text-xs hover:bg-emerald-500/20 hover:border-emerald-300 transition-all no-underline"
+    >
       <span>Rifas</span>
     </a>
   </GuideStep>
 </GuideSummary>
 
-## Temporada 16: Cave Dwellers (2 Nov 2026 – 1 Feb 2027)
+## Temporada 16: Cave Dwellers
 
-La **Temporada 16 (Cave Dwellers)** llega a Sunflower Land introduciendo la cría de cerdos y cosecha de trufas, minería en cuevas con el Myco-Composter, clima dinámico global, mutantes subterráneos, la Megastore de Stella, el Pase de Temporada, rifas y subastas.
+La **Temporada 16 (Cave Dwellers)** introduce dos expansiones permanentes en **Petal Paradise** —**La Cueva (Myco Bin)** y la **Pocilga de Cerdos (Pigpen)**— junto con el ciclo estacional de **Duende Caps** en la Megastore de Stella, Chapter Track de 60 hitos, mutantes subterráneos, 3 Peces Maravilla, subastas y rifas semanales.
+
+<SflChapterGuide season={season16Data} section="meta" lang="es" />
+
 ---
 
 <div id="cerdos-y-trufas" class="scroll-mt-24"></div>
 
-## 1. Cerdos y Trufas (Nivel 30+)
+## 1. Cerdos, Pigpen y Trufas
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white/[0.02] border border-white/5 p-5 rounded-2xl items-center my-6">
-  <div>
-    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold mb-2">
-      <span>Ganadería Porcina (Nivel 30+)</span>
-    </div>
-    <h3 class="text-base font-bold text-white mb-2">Cerdos, Baño de Lodo y Trufas</h3>
-    <ul class="text-sm text-terminal-secondary space-y-2 mb-3">
-      <li>• <strong class="text-white">Pocilga (Pigpen):</strong> Aloja de 3 a 9 cerdos (primeros 3 gratis, luego 100 Coins). Suben de nivel 1 a 15.</li>
-      <li>• <strong class="text-white">Baño de Lodo:</strong> 10 de Lodo = 3 cargas. Otorga <span class="text-emerald-400 font-bold">+25% XP</span> por comida y los hace <span class="text-emerald-400 font-bold">inmunes a enfermarse</span>.</li>
-      <li>• <strong class="text-white">Cosecha de Trufas:</strong> Se recogen diariamente al despertar el cerdo (1 a 4 trufas/día según su nivel).</li>
-      <li>• <strong class="text-white">Pig Bristles (Cerdas):</strong> Se ganan al jubilar/retirar al cerdo (1 a 12 cerdas). Claves para mejoras de cueva Tier V+.</li>
-    </ul>
-  </div>
+Los cerdos se desbloquean a **Nivel 30 en Petal Paradise** construyendo el **Pigpen** con Lodo (_Mud_) de la cueva. A diferencia del resto de animales, los cerdos se alimentan con cuatro niveles de **Slops** (_Basic, Hearty, Rich y Gourmet_) o con escarabajos de la cueva, producen **Trufas** en cada cosecha y otorgan **Pig Bristles** al entregarlos desde Nivel 3+ en el Bounty Board.
 
-  <div class="flex justify-center md:justify-end gap-3">
-    <div class="w-full max-w-[120px] bg-[#121212] border border-white/10 p-3 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg text-center">
-      <ZoomableImage src={pigImg} alt="Cerdo (Pig)" class="w-16 h-auto object-contain [image-rendering:pixelated]" />
-      <span class="text-[11px] font-medium text-white/80">Cerdo</span>
-    </div>
-    <div class="w-full max-w-[120px] bg-[#121212] border border-white/10 p-3 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg text-center">
-      <ZoomableImage src={truffleImg} alt="Trufa (Truffle)" class="w-14 h-auto object-contain [image-rendering:pixelated]" />
-      <span class="text-[11px] font-medium text-white/80">Trufa</span>
-    </div>
-    <div class="w-full max-w-[120px] bg-[#121212] border border-white/10 p-3 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg text-center">
-      <ZoomableImage src={truffleSeasoningImg} alt="Truffle Seasoning" class="w-14 h-auto object-contain [image-rendering:pixelated]" />
-      <span class="text-[11px] font-medium text-white/80">Seasoning (-50% Sueño)</span>
-    </div>
-  </div>
-</div>
+<SflChapterGuide season={season16Data} section="pigs" lang="es" />
 
 ---
 
 <div id="cueva-y-minijuego" class="scroll-mt-24"></div>
 
-## 2. Cueva y Minijuegos (Nivel 11+)
+## 2. La Cueva y Myco Bin
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white/[0.02] border border-white/5 p-5 rounded-2xl items-center my-6">
-  <div>
-    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold mb-2">
-      <span>Minería y Excavación (Nivel 11+)</span>
-    </div>
-    <h3 class="text-base font-bold text-white mb-2">Cuevas Subterráneas y Minijuego de Excavación</h3>
-    <ul class="text-sm text-terminal-secondary space-y-2 mb-3">
-      <li>• <strong class="text-white">Desbloqueo:</strong> Spring Island (Nivel 11, 200 Coins, 20 Wood, 5 Stone, 1h).</li>
-      <li>• <strong class="text-white">Myco-Composter (12h):</strong> 10 Madera ➔ Setas Silvestres (10% Seta Mágica) • 10 Huevos ➔ Escarabajos • 10 Cultivos ➔ Lodo.</li>
-      <li>• <strong class="text-white">Minijuego de Excavación:</strong> Cuadrícula de 25 casillas (5x5). <span class="text-emerald-400 font-bold">Sin límite diario de excavación</span> usando Sand Shovels y Sand Drills.</li>
-      <li>• <strong class="text-white">Escarabajos Comestibles:</strong> Marrón (80 XP) • Azul (160 XP) • Rosa (320 XP) • Ámbar (640 XP) para alimentar al instante cualquier animal.</li>
-      <li>• <strong class="text-white">Expansión (Tier I a VIII):</strong> Añade hasta 8 máquinas y 200 casillas. Desde Tier V pide Pig Bristles y Lodo.</li>
-    </ul>
-  </div>
+La **Cueva** se construye desde el Workbench a partir de **Nivel 11 en Petal Paradise**. Dentro colocas una de las 3 mezclas del **Myco Bin** (ciclo de 12 horas) para generar una cuadrícula enterrada de **5×5 (25 casillas)** que excavas con **Sand Shovels** (1 casilla) o **Sand Drills** (área 2×2), revelando pistas numéricas estilo buscaminas para recoger **Mud**, **Setas Silvestres / Mágicas** y **Escarabajos**.
 
-  <div class="flex justify-center md:justify-end gap-3">
-    <div class="w-full max-w-[120px] bg-[#121212] border border-white/10 p-3 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg text-center">
-      <ZoomableImage src={miningDrillImg} alt="Taladro Minero (Mining Drill)" class="w-14 h-auto object-contain [image-rendering:pixelated]" />
-      <span class="text-[11px] font-medium text-white/80">Sand Drill</span>
-    </div>
-    <div class="w-full max-w-[120px] bg-[#121212] border border-white/10 p-3 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg text-center">
-      <ZoomableImage src={wildMushroomImg} alt="Seta Silvestre (Wild Mushroom)" class="w-14 h-auto object-contain [image-rendering:pixelated]" />
-      <span class="text-[11px] font-medium text-white/80">Seta Cueva</span>
-    </div>
-    <div class="w-full max-w-[120px] bg-[#121212] border border-white/10 p-3 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg text-center">
-      <ZoomableImage src={beetleWingImg} alt="Escarabajo" class="w-14 h-auto object-contain [image-rendering:pixelated]" />
-      <span class="text-[11px] font-medium text-white/80">Escarabajos XP</span>
-    </div>
-  </div>
-</div>
+<SflChapterGuide season={season16Data} section="cave" lang="es" />
 
 ---
 
@@ -174,103 +121,54 @@ La **Temporada 16 (Cave Dwellers)** llega a Sunflower Land introduciendo la crí
 
 ## 3. Megastore de Stella
 
-<MegastoreModal lang="es" />
+Todos los artículos disponibles en la tienda de capítulo usando **Duende Caps** (además de los wearables iniciales en Coins / `$FLOWER` y `Pot of Luck` en Clover Coins). Los ítems con icono de rayo otorgan potenciadores activos.
+
+<SflChapterGuide season={season16Data} section="store" lang="es" />
 
 ---
 
 <div id="pase-de-temporada" class="scroll-mt-24"></div>
 
-## 4. Pase de Temporada (Rewards de Stella)
+## 4. Chapter Track (Pase de Temporada)
 
-<SeasonPassTrack lang="es" />
+<SflChapterGuide season={season16Data} section="track" lang="es" />
 
 ---
 
-
 <div id="mutantes-y-peces" class="scroll-mt-24"></div>
 
-## 5. Mutantes y Peces Marvels
+## 5. Mutantes y Peces Maravilla
 
-<MutantsAndMarvels lang="es" />
+<SflChapterGuide season={season16Data} section="mutants" lang="es" />
+
+<SflChapterGuide season={season16Data} section="marvels" lang="es" />
+
+<SflChapterGuide season={season16Data} section="crafting" lang="es" />
 
 ---
 
 <div id="subastas" class="scroll-mt-24"></div>
 
-## 6. Subastas
+## 6. Subastas de la Plaza
 
-<AuctionsBlock lang="es" />
+<SflChapterGuide season={season16Data} section="auctions" lang="es" />
 
 ---
 
 <div id="rifas" class="scroll-mt-24"></div>
 
-## 7. Rifas
+## 7. Rifas del Capítulo
 
-<RafflesBlock lang="es" />
-
----
-
-### Tablas de Referencia de Identificadores (IDs 3102 al 3121)
-
-| Mutante | Tipo / ID | Dimensiones | Descripción Técnica |
-| :--- | :--- | :--- | :--- |
-| **Mushroom Chicken** | Gallina / 3107 | 1x1 | Gallina con cresta y capucha de seta silvestre adaptada a la humedad de la cueva. |
-| **Ladybug Cow** | Vaca / 3108 | 2x1 | Vaca con caparazón moteado de mariquita; pasta siempre cerca de la boca de la cueva. |
-| **Beetle Sheep** | Oveja / 3109 | 2x1 | Oveja cuya lana se endureció formando un caparazón rígido y brillante de escarabajo. |
-| **Cyclops Bloom** | Flor Mutante / 3110 | 1x1 | Flor solitaria de un solo ojo que custodia y vigila las profundidades de la cueva. |
-| **Cave Dwellers Fish** | Pez / 3102 | 2x2 | Especie cavernícola exclusiva capturada mediante pesca durante el capítulo. |
-
-| Decoración / Coleccionable | ID | Tamaño | Concepto y Función |
-| :--- | :--- | :--- | :--- |
-| **Duende Monument** | 3111 | 3x3 | Monumento de la Megastore completado con 1,000 cheers colectivos. |
-| **Miner's Bed** | 3112 | 1x1 | Cama crafteable que desbloquea la ranura del 14º peón (Farmhand #14). |
-| **Giant Truffle** | 3113 | 2x2 | Una trufa tan descomunal que protagoniza los sueños de toda la piara. |
-| **Mining Drill** | 3114 | 2x2 | Taladro minero mecánico que ha perforado incontables galerías subterráneas. |
-| **Piggy Bank** | 3115 | 2x2 | Hucha tradicional de cerdito para custodiar tus reservas de Coins. |
-| **Straw House** | 3116 | 2x2 | La endeble casa de paja del primer cerdito del cuento. |
-| **Stick House** | 3117 | 2x2 | La cabaña de ramas y palos construida por el segundo cerdito. |
-| **Brick House** | 3118 | 2x2 | La sólida fortaleza de ladrillos fabricada por el tercer cerdito. |
-| **Big Bad Wolf** | 3119 | 1x2 | El Lobo Feroz acechando alrededor de las construcciones porcinas. |
-| **Pig Plush** | 3120 | 1x1 | Un peluche mullido y abrazable de cerdito para decorar. |
-| **Pig Doll** | 3121 | 1x2 | Pequeña figura ceremonial de cerdo colocada sobre su propio pedestal. |
+<SflChapterGuide season={season16Data} section="raffles" lang="es" />
 
 ---
 
-## 8. Estrategias por Perfil de Jugador: ¿En Qué Enfocarte?
+## Herramientas y Enlaces Relacionados
 
-Dado que los 90 días de temporada ofrecen demasiadas ramas simultáneas, selecciona la ruta que mejor encaje con tu nivel de Bumpkin y tus objetivos:
-
-### Ruta A: El Coleccionista de Stella (Megastore & Pase)
-* **Requisito:** Cualquier nivel de Bumpkin.
-* **Objetivo:** Conseguir la mayor cantidad de **Beetle Wings** antes de que cierre la tienda el 1 de febrero.
-* **Estrategia:** Compra el *Cave Dwellers Banner* el primer día para recibir el `+1 Beetle Wing` en todas las entregas. Concentra tu producción agrícola y pesquera en cumplir todos los pedidos de NPCs (Deliveries) y tareas del tablón de Bounties. Reserva tus alas para los coleccionables limitados de la Megastore (como el *Duende Monument* y la *Miner's Bed*).
-
-### Ruta B: El Ganadero y Maestro de Trufas (Nivel 30+)
-* **Requisito:** Bumpkin Nivel 30.
-* **Objetivo:** Maximizar producción de Trufas, acelerar la cocina con recetas gourmet y controlar la cría de cerdos.
-* **Estrategia:** Reclama los 3 cerdos gratuitos e inicia la alimentación con bandejas de Zanahorias, Coliflores o Trigo. Mantén siempre activo el baño de lodo (10 Mud) para garantizar el +25% de XP y blindarlos contra enfermedades. Craftea **Truffle Seasoning** continuamente para reducir en un 50% el sueño de tus animales y acelerar su ciclo. Jubila cerdos a Nivel 6 o 10 cuando necesites **Pig Bristles** para craftear protecciones de clima.
-
-### Ruta C: El Minero Subterráneo (Nivel 11+)
-* **Requisito:** Bumpkin Nivel 11.
-* **Objetivo:** Explotar la excavación sin límite diario para acumular Setas Silvestres, Setas Mágicas y Escarabajos.
-* **Estrategia:** Desbloquea la Cueva en Spring Island. Usa madera para lotes de setas y huevos para lotes de escarabajos. Consume escarabajos para dar chutes instantáneos de XP a tus animales prioritarios, o véndelos en el marketplace P2P. Invierte en herramientas de arena (Palas y Taladros) para excavar cuadrículas completas de 25 casillas en cuanto salgan del Myco-Composter.
-
-### Ruta D: El Cazador de Mutantes
-* **Requisito:** Granja activa con animales y jardín de flores.
-* **Objetivo:** Obtener las 4 mutaciones del capítulo (*Mushroom Chicken*, *Ladybug Cow*, *Beetle Sheep*, *Cyclops Bloom*).
-* **Estrategia:** Mantén rotaciones constantes de cría animal y polinización de flores. Las mutaciones son activos raros con valor permanente de colección o reventa en el mercado.
-
-### Ruta E: El Arbitrajista / Trader P2P
-* **Requisito:** Acceso al Marketplace.
-* **Objetivo:** Ganar FLOWER y Coins arbitrando la alta volatilidad de la temporada.
-* **Estrategia:** La demanda de **Lana Merina**, **Cuero**, **Trufas**, **Lodo** y **Escarabajos** se dispara con cada rotación climática y mejora de cueva. Monitorea los precios en tiempo real con las herramientas de 0x Leñador y vende los excedentes a jugadores apurados por completar expansiones.
-
----
-
-## Enlaces Oficiales y Herramientas
-
-* [Jugar a Sunflower Land (Acceso Oficial)](https://sunflower-land.com/play/?ref=Oxlenador)
-* [Propuesta Técnica y Balance Oficial del Capítulo 16 (GitHub Discussion #7721)](https://github.com/sunflower-land/sunflower-land/discussions/7721)
-* [Commit Oficial de Art & Items de Cave Dwellers (GitHub #7840)](https://github.com/sunflower-land/sunflower-land/commit/2c92b66fa2bf04ff750c1f4be14c24f3e337fea5)
-* [Directorio de Herramientas de 0x Leñador](/directorio/)
+- [Calculadora de La Cueva (Myco Bin y rentabilidad)](/sfl-cueva/)
+- [Calculadora de Animales (Cerdos, Slops y Mud Bath)](/sfl-animales/)
+- [Enciclopedia de Pesca y Maravillas Marinas](/sfl-fishing/)
+- [Calculadora de Cocina (Recetas con Trufas)](/sfl-cocinando/)
+- [Mercado P2P en Vivo de Sunflower Land](/sfl-mercado/)
+- [Jugar a Sunflower Land (Acceso Oficial)](https://sunflower-land.com/play/?ref=Oxlenador)
+- [Documentación Oficial de Sunflower Land](https://docs.sunflower-land.com/)
