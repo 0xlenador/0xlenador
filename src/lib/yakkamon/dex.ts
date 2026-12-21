@@ -323,9 +323,18 @@ export interface YakkaSpeciesCatalogData {
         maxCombatLevel: number
         maxFarmLevel: number
         milestones: Array<{ level: number; statPercent: number }>
-        farmerLv5WorkSpeedPercent: number
-        farmerLv5RestBonusSlots: number
+        fixedFarmerChunks: number
+        fixedFarmerStamina: number
         staminaPerChunk: number
+        hungryWorkSpeedMultiplier: number
+        wellFedWorkSpeedPercent: number
+        freeStaminaNodes: string[]
+        farmerWorkSpeed: {
+          pinRung: number
+          pinPercentPerLevel: number
+          topRung: number
+          topTimes: number
+        }
       }
       archetypeModifiers: Record<string, { hp: number; atk: number; def: number; spd: number }>
       growthTiers: Record<string, { min: number; max: number; chance: number }>
@@ -376,21 +385,21 @@ const ARCHETYPE_LABELS: Record<string, { es: string; en: string }> = {
 }
 
 const JOB_LABELS: Record<string, { es: string; en: string }> = {
-  haul: { es: "Cargar al cocinero", en: "Hauling" },
-  regen: { es: "Regenerar nodos", en: "Regenerate" },
-  cook: { es: "Cocinar alimento", en: "Cooking" },
+  haul: { es: "Transportar", en: "Hauling" },
+  regen: { es: "Regenerar", en: "Regenerate" },
+  cook: { es: "Cocinar", en: "Cooking" },
   dig: { es: "Excavar veta", en: "Dig Seam" },
-  grow: { es: "Cultivar", en: "Grow crops" },
-  irrigate: { es: "Regar parcelas", en: "Irrigate" },
+  grow: { es: "Cultivar", en: "Grow" },
+  irrigate: { es: "Regar", en: "Irrigate" },
 }
 
 const FEED_LABELS: Record<string, { es: string; en: string }> = {
   "plant-feed": { es: "Alimento vegetal", en: "Plant Feed" },
   "mineral-feed": { es: "Alimento mineral", en: "Mineral Feed" },
   "energy-feed": { es: "Alimento energético", en: "Energy Feed" },
-  "chargrass-feed": { es: "Alimento hierba ígnea", en: "Chargrass Feed" },
-  "firefruit-feed": { es: "Alimento fruta de fuego", en: "Firefruit Feed" },
-  "embercrop-feed": { es: "Alimento cultivo ascua", en: "Embercrop Feed" },
+  "chargrass-feed": { es: "Alimento de hierba ígnea", en: "Chargrass Feed" },
+  "firefruit-feed": { es: "Alimento de fruta de fuego", en: "Firefruit Feed" },
+  "embercrop-feed": { es: "Alimento de cultivo ascua", en: "Embercrop Feed" },
 }
 
 const RESOURCE_LABELS: Record<string, { es: string; en: string }> = {
@@ -399,9 +408,10 @@ const RESOURCE_LABELS: Record<string, { es: string; en: string }> = {
   stone: { es: "Piedra", en: "Stone" },
   water: { es: "Agua", en: "Water" },
   clay: { es: "Arcilla", en: "Clay" },
-  lumber: { es: "Tablón", en: "Lumber" },
+  lumber: { es: "Tablones", en: "Lumber" },
   ore: { es: "Mineral", en: "Ore" },
-  grass: { es: "Hierba silvestre", en: "Grass" },
+  grass: { es: "Hierba", en: "Grass" },
+  psycrop: { es: "Psicultivos", en: "Psycrops" },
   rockfruit: { es: "Fruta de roca", en: "Rockfruit" },
   firefruit: { es: "Fruta de fuego", en: "Firefruit" },
   chargrass: { es: "Hierba ígnea", en: "Chargrass" },

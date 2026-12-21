@@ -4,8 +4,36 @@
 // ============================================================================
 
 export const STAMINA_PER_CHUNK = 25
+export const FIXED_FARMER_CHUNKS = 5
+export const FIXED_FARMER_STAMINA = FIXED_FARMER_CHUNKS * STAMINA_PER_CHUNK
+export const HUNGRY_WORK_SPEED_MULT = 0.25
+export const WELL_FED_WORK_SPEED_PCT = 5
+export const FREE_STAMINA_NODES = new Set(["bush"])
 export const FARM_MAX_LEVEL = 10
 export const FIGHTER_MAX_LEVEL = 60
+
+export const FARM_WORK_SPEED_PIN_RUNG = 6
+export const FARM_WORK_SPEED_PIN_PCT_PER_LV = 2
+export const FARM_WORK_SPEED_TOP_RUNG = 14
+export const FARM_WORK_SPEED_TOP_TIMES = 3.25
+
+const RARITY_RANK_MAP: Record<string, number> = {
+  common: 0,
+  uncommon: 1,
+  exotic: 2,
+  rare: 3,
+  legendary: 4,
+}
+
+const GROWTH_TIER_INDEX_MAP: Record<string, number> = {
+  F: 0,
+  E: 1,
+  D: 2,
+  C: 3,
+  B: 4,
+  A: 5,
+  S: 6,
+}
 
 export interface StaminaBreakdown {
   total: number
@@ -27,7 +55,7 @@ export interface TypeMatchupSummary {
 }
 
 export interface FarmPerkItem {
-  id: "jobHaul" | "jobCook" | "jobRegen" | "jobDig" | "nodeRock" | "nodeWater" | "perkSpeedLv5"
+  id: "jobHaul" | "jobCook" | "jobRegen" | "jobDig" | "nodeRock" | "nodeWater"
   unlockLv: number
   unlocked: boolean
 }
@@ -159,6 +187,61 @@ export function getStaminaBreakdown(rawStamina: number): StaminaBreakdown {
   return { total, chunks, remainder, remainderPct }
 }
 
+/** Escalón oficial (0..14) para la curva de Velocidad de trabajo de Granjeros */
+export function getFarmerWorkSpeedRung(
+  rarity: string | null | undefined,
+  growthTier: string | null | undefined,
+  variantBonus = 0,
+): number {
+  const rKey = (rarity || "common").trim().toLowerCase()
+  const tKey = (growthTier || "F").trim().toUpperCase()
+  const rarityIdx = RARITY_RANK_MAP[rKey] ?? 0
+  const tierIdx = GROWTH_TIER_INDEX_MAP[tKey] ?? 0
+  return Math.min(FARM_WORK_SPEED_TOP_RUNG, 2 * rarityIdx + tierIdx + variantBonus)
+}
+
+/** % oficial de Velocidad de trabajo ganado por cada nivel de granja (1 decimal) */
+export function calcFarmerWorkSpeedPerLevel(
+  rarity: string | null | undefined,
+  growthTier: string | null | undefined,
+  variantBonus = 0,
+): number {
+  const rung = getFarmerWorkSpeedRung(rarity, growthTier, variantBonus)
+  const factor =
+    FARM_WORK_SPEED_TOP_TIMES **
+    ((rung - FARM_WORK_SPEED_PIN_RUNG) / (FARM_WORK_SPEED_TOP_RUNG - FARM_WORK_SPEED_PIN_RUNG))
+  return Math.round(FARM_WORK_SPEED_PIN_PCT_PER_LV * factor * 10) / 10
+}
+
+/** % total oficial de Velocidad de trabajo acumulado al nivel `farmLevel` (Nv.1 = 0%) */
+export function calcFarmerWorkSpeedBonusPct(
+  rarity: string | null | undefined,
+  growthTier: string | null | undefined,
+  farmLevel: number,
+  variantBonus = 0,
+): number {
+  const lv = Math.min(FARM_MAX_LEVEL, Math.max(1, Math.round(farmLevel || 1)))
+  const perLevel = calcFarmerWorkSpeedPerLevel(rarity, growthTier, variantBonus)
+  return Math.round(perLevel * Math.max(0, lv - 1) * 10) / 10
+}
+
+/** Rango oficial de Velocidad de trabajo (Categoría F → Categoría S) para una rareza dada */
+export function getSpeciesWorkSpeedRangeLv10(rarity: string | null | undefined): {
+  minPerLv: number
+  maxPerLv: number
+  minLv10: number
+  maxLv10: number
+} {
+  const minPerLv = calcFarmerWorkSpeedPerLevel(rarity, "F")
+  const maxPerLv = calcFarmerWorkSpeedPerLevel(rarity, "S")
+  return {
+    minPerLv,
+    maxPerLv,
+    minLv10: calcFarmerWorkSpeedBonusPct(rarity, "F", FARM_MAX_LEVEL),
+    maxLv10: calcFarmerWorkSpeedBonusPct(rarity, "S", FARM_MAX_LEVEL),
+  }
+}
+
 export function getCombatMilestonePct(lv: number): number {
   let pct = 0
   if (lv >= 10) pct += 10
@@ -202,17 +285,9 @@ export function getFarmPerks(rawType: string | null, farmLevel: number): FarmPer
   const typeKey = rawType?.trim().toLowerCase() || ""
   const specific = FARM_JOBS_BY_TYPE[typeKey] || []
 
-  const items: FarmPerkItem[] = specific.map((item) => ({
+  return specific.map((item) => ({
     id: item.id,
     unlockLv: item.unlockLv,
     unlocked: lv >= item.unlockLv,
   }))
-
-  items.push({
-    id: "perkSpeedLv5",
-    unlockLv: 5,
-    unlocked: lv >= 5,
-  })
-
-  return items
 }

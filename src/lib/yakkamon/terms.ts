@@ -14,14 +14,14 @@ const ELEMENT_TERMS: Record<string, BilingualTerm> = {
   normal: { es: "Normal", en: "Normal" },
   fire: { es: "Fuego", en: "Fire" },
   water: { es: "Agua", en: "Water" },
-  grass: { es: "Hierba", en: "Grass" },
+  grass: { es: "Planta", en: "Grass" },
   rock: { es: "Roca", en: "Rock" },
   ice: { es: "Hielo", en: "Ice" },
   wind: { es: "Viento", en: "Wind" },
   flying: { es: "Viento", en: "Wind" },
-  electric: { es: "Rayo", en: "Electric" },
+  electric: { es: "Eléctrico", en: "Electric" },
   bug: { es: "Bicho", en: "Bug" },
-  dark: { es: "Oscuro", en: "Dark" },
+  dark: { es: "Siniestro", en: "Dark" },
   psychic: { es: "Psíquico", en: "Psychic" },
   spirit: { es: "Espíritu", en: "Spirit" },
   dragon: { es: "Dragón", en: "Dragon" },
@@ -36,10 +36,11 @@ const ROLE_TERMS: Record<string, BilingualTerm> = {
 const BUILD_TERMS: Record<string, BilingualTerm> = {
   balanced: { es: "Equilibrado", en: "Balanced" },
   swift: { es: "Veloz", en: "Swift" },
-  "glass cannon": { es: "Cañón de Cristal", en: "Glass Cannon" },
+  "glass cannon": { es: "Cañón de cristal", en: "Glass Cannon" },
+  glasscannon: { es: "Cañón de cristal", en: "Glass Cannon" },
   tank: { es: "Tanque", en: "Tank" },
-  support: { es: "Soporte", en: "Support" },
-  bruiser: { es: "Matón", en: "Bruiser" },
+  support: { es: "Apoyo", en: "Support" },
+  bruiser: { es: "Pegador", en: "Bruiser" },
 }
 
 const RARITY_TERMS: Record<string, BilingualTerm> = {
@@ -77,7 +78,7 @@ const SKILL_CLASS_TERMS: Record<string, BilingualTerm> = {
 
 const SKILL_RANGE_TERMS: Record<string, BilingualTerm> = {
   melee: { es: "Cuerpo a cuerpo", en: "Melee" },
-  ranged: { es: "Distancia", en: "Ranged" },
+  ranged: { es: "A distancia", en: "Ranged" },
   magic: { es: "Mágico", en: "Magic" },
 }
 
@@ -88,31 +89,48 @@ const SKILL_AIM_TERMS: Record<string, BilingualTerm> = {
 }
 
 const SKILL_CONDITION_TERMS: Record<string, BilingualTerm> = {
-  gathering: { es: "Recolectando", en: "Gathering" },
-  "stone mining": { es: "Minando piedra", en: "Stone Mining" },
-  "clay gathering": { es: "Recogiendo arcilla", en: "Clay Gathering" },
-  "night-time": { es: "De noche", en: "Night-time" },
-  working: { es: "Trabajando", en: "Working" },
-  "gathering wood": { es: "Talando madera", en: "Gathering Wood" },
+  "above 75% stamina": { es: "Más del 75% de energía", en: "Above 75% stamina" },
+  "after resting": { es: "Después de descansar", en: "After resting" },
+  "after socialising": { es: "Después de socializar", en: "After socialising" },
+  "alone at a job site": { es: "A solas en un lugar de trabajo", en: "Alone at a job site" },
   daytime: { es: "De día", en: "Daytime" },
-  irrigating: { es: "Regando", en: "Irrigating" },
-  "gathering water": { es: "Recogiendo agua", en: "Gathering Water" },
+  "every 10 minutes": { es: "Cada 10 minutos", en: "Every 10 minutes" },
   farming: { es: "Cultivando", en: "Farming" },
-  "farming grass": { es: "Cultivando hierba", en: "Farming Grass" },
-  sleeping: { es: "Durmiendo", en: "Sleeping" },
-  "gathering berries": { es: "Recogiendo bayas", en: "Gathering Berries" },
-  "farming fire fruits": { es: "Cultivando frutos ígneos", en: "Farming Fire Fruits" },
-  idling: { es: "En espera", en: "Idling" },
+  "farming chargrass": { es: "Cultivando hierba ígnea", en: "Farming Chargrass" },
+  "farming fire fruits": { es: "Cultivo de frutas de fuego", en: "Farming Fire Fruits" },
+  "farming grass": { es: "Cultivo de hierba", en: "Farming Grass" },
+  "farming psycrops": { es: "Cultivo de psicultivos", en: "Farming Psycrops" },
+  "farming rock fruit": { es: "Cultivo de fruta de roca", en: "Farming Rock Fruit" },
+  gathering: { es: "Recolectando", en: "Gathering" },
+  "gathering berries": { es: "Recolección de bayas", en: "Gathering Berries" },
+  "gathering clay": { es: "Recolectar arcilla", en: "Gathering Clay" },
+  "gathering stone": { es: "Recolectar piedra", en: "Gathering Stone" },
+  "gathering water": { es: "Recolección de agua", en: "Gathering Water" },
+  "gathering wood": { es: "Recolección de madera", en: "Gathering Wood" },
+  idling: { es: "Ocioso", en: "Idling" },
+  irrigating: { es: "Regando", en: "Irrigating" },
+  "irrigating or gathering water": {
+    es: "Regar o recolectar agua",
+    en: "Irrigating or Gathering Water",
+  },
+  "night-time": { es: "De noche", en: "Night-time" },
+  "once per completed rest": {
+    es: "Una vez por cada descanso completado",
+    en: "Once per completed rest",
+  },
+  "only one on this kind of job": {
+    es: "Solo uno en este tipo de tarea",
+    en: "Only one on this kind of job",
+  },
   resting: { es: "Descansando", en: "Resting" },
-  "making chargrass": { es: "Haciendo hierba ígnea", en: "Making Chargrass" },
-  "farming rock fruit": { es: "Cultivando fruto pétreo", en: "Farming Rock Fruit" },
-  "farming psycrops": { es: "Cultivando psicocultivos", en: "Farming Psycrops" },
+  "sharing a job site": { es: "Compartir lugar de trabajo", en: "Sharing a job site" },
   training: { es: "Entrenando", en: "Training" },
+  working: { es: "Trabajando", en: "Working" },
 }
 
 const BASIC_ATTACK_TERMS: Record<string, BilingualTerm> = {
   tackle: { es: "Placaje", en: "Tackle" },
-  ember: { es: "Brasas", en: "Ember" },
+  ember: { es: "Ascuas", en: "Ember" },
   "water jet": { es: "Chorro de Agua", en: "Water Jet" },
   "razor leaf": { es: "Hoja Afilada", en: "Razor Leaf" },
   gust: { es: "Ráfaga", en: "Gust" },

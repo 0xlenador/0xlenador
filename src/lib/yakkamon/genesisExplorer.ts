@@ -19,9 +19,16 @@ import {
   type YakkaMetadataResponse,
   type YakkaSkillCatalogEntry,
 } from "./genesisViewer"
-import { calcActionsPerSec } from "./mechanics"
+import {
+  FARM_MAX_LEVEL,
+  FIXED_FARMER_STAMINA,
+  calcActionsPerSec,
+  calcFarmerWorkSpeedBonusPct,
+  calcFarmerWorkSpeedPerLevel,
+} from "./mechanics"
 import {
   localizeBuild,
+  localizeElementType,
   localizeOrigin,
   localizeRarity,
   localizeRole,
@@ -38,7 +45,7 @@ export type GenesisSortKey =
   | "spd"
   | "combatTotal"
   | "fLv"
-  | "sta"
+  | "workSpeed"
 
 export interface GenesisExplorerI18n {
   lang: YakkaLang
@@ -55,6 +62,7 @@ export interface GenesisExplorerI18n {
   badEggReason: string
   viewOnRonin: string
   clickInspect: string
+  farmSpeedTooltip: string
 }
 
 export interface GenesisExplorerPayload {
@@ -91,6 +99,9 @@ interface ExplorerRow {
   atkRate: number | null
   fLv: number | null
   sta: number | null
+  workSpeed: number | null
+  workSpeedLv10: number | null
+  workSpeedPerLv: number | null
   cs: string[]
   csl: string[]
   fs: string[]
@@ -193,6 +204,14 @@ function buildRowsFromBatch(data: GenesisJsonFile): ExplorerRow[] {
       .join(" ")
       .toLowerCase()
 
+    const fLv = rec.fLv ?? null
+    const isFarmRole = fLv !== null || rec.sta !== undefined || role.toLowerCase() !== "fighter"
+    const workSpeed = isFarmRole ? calcFarmerWorkSpeedBonusPct(rarity, tier, fLv ?? 1) : null
+    const workSpeedLv10 = isFarmRole
+      ? calcFarmerWorkSpeedBonusPct(rarity, tier, FARM_MAX_LEVEL)
+      : null
+    const workSpeedPerLv = isFarmRole ? calcFarmerWorkSpeedPerLevel(rarity, tier) : null
+
     out[i] = {
       id: rec.id,
       genesisTier: tierKey,
@@ -211,8 +230,11 @@ function buildRowsFromBatch(data: GenesisJsonFile): ExplorerRow[] {
       spd,
       combatTotal,
       atkRate: spd !== null ? calcActionsPerSec(spd) : null,
-      fLv: rec.fLv ?? null,
-      sta: rec.sta ?? null,
+      fLv,
+      sta: isFarmRole ? FIXED_FARMER_STAMINA : null,
+      workSpeed,
+      workSpeedLv10,
+      workSpeedPerLv,
       cs,
       csl,
       fs,
@@ -357,13 +379,87 @@ export function initGenesisExplorer(): void {
     const initialParsed = parseMonster(initialMeta, row.id, lang)
     await modalCtrl.open(initialParsed, nav)
 
-    // Enriquecimiento silencioso con la descripción oficial completa (no bloquea el render instantáneo)
+    // Enriquecimiento silencioso en vivo desde api.yakkamon.com/metadata/{id}
+    // Actualiza tanto el modal abierto como la fila en tabla para esa sesión
     fetch(`/api/yakka/metadata/${row.id}`)
       .then((res) => (res.ok ? (res.json() as Promise<YakkaMetadataResponse>) : null))
       .then((raw) => {
         if (!raw) return
         const enriched = parseMonster(raw, row.id, lang)
         liveMetaCache.set(cacheKey, enriched)
+
+        // Sincronizar fila en memoria con los niveles/stats reales más recientes
+        const parseNum = (s: string | null): number | null => {
+          if (!s) return null
+          const n = Number.parseInt(s, 10)
+          return Number.isFinite(n) ? n : null
+        }
+        const liveCLv = parseNum(enriched.combatLevel)
+        const liveHp = parseNum(enriched.hp)
+        const liveAtk = parseNum(enriched.attack)
+        const liveDef = parseNum(enriched.defence)
+        const liveSpd = parseNum(enriched.speed)
+        const liveFLv = parseNum(enriched.farmLevel)
+
+        let rowChanged = false
+        if (liveCLv !== null && liveCLv !== row.cLv) {
+          row.cLv = liveCLv
+          row.rawRec.cLv = liveCLv
+          rowChanged = true
+        }
+        if (liveHp !== null && liveHp !== row.hp) {
+          row.hp = liveHp
+          row.rawRec.hp = liveHp
+          rowChanged = true
+        }
+        if (liveAtk !== null && liveAtk !== row.atk) {
+          row.atk = liveAtk
+          row.rawRec.atk = liveAtk
+          rowChanged = true
+        }
+        if (liveDef !== null && liveDef !== row.def) {
+          row.def = liveDef
+          row.rawRec.def = liveDef
+          rowChanged = true
+        }
+        if (liveSpd !== null && liveSpd !== row.spd) {
+          row.spd = liveSpd
+          row.rawRec.spd = liveSpd
+          row.atkRate = calcActionsPerSec(liveSpd)
+          rowChanged = true
+        }
+        if (row.hp !== null && row.atk !== null && row.def !== null && row.spd !== null) {
+          row.combatTotal = row.hp + row.atk + row.def + row.spd
+        }
+        if (liveFLv !== null && liveFLv !== row.fLv) {
+          row.fLv = liveFLv
+          row.rawRec.fLv = liveFLv
+          row.workSpeed = calcFarmerWorkSpeedBonusPct(row.rarity, row.tier, liveFLv)
+          row.sta = FIXED_FARMER_STAMINA
+          row.rawRec.sta = FIXED_FARMER_STAMINA
+          rowChanged = true
+        }
+        if (enriched.combatSkills.length > 0) {
+          row.cs = enriched.combatSkills
+          row.rawRec.cs = enriched.combatSkills
+        }
+        if (enriched.combatSkillsToLearn.length >= 0 && row.cLv !== null) {
+          row.csl = enriched.combatSkillsToLearn
+          row.rawRec.csl = enriched.combatSkillsToLearn
+        }
+        if (enriched.farmSkills.length > 0) {
+          row.fs = enriched.farmSkills
+          row.rawRec.fs = enriched.farmSkills
+        }
+        if (enriched.farmSkillsToLearn.length >= 0 && row.fLv !== null) {
+          row.fsl = enriched.farmSkillsToLearn
+          row.rawRec.fsl = enriched.farmSkillsToLearn
+        }
+
+        if (rowChanged) {
+          row.searchLocalized = null
+          renderTablePage()
+        }
         if (modalCtrl.isOpen() && modalCtrl.getCurrentTokenId() === row.id) {
           modalCtrl.update(enriched, nav)
         }
@@ -577,7 +673,7 @@ export function initGenesisExplorer(): void {
         const tpPill = el(
           "span",
           `inline-flex items-center h-[16px] px-1.5 rounded-full border text-[9px] font-mono font-semibold leading-none ${elemDef.badge}`,
-          row.type,
+          localizeElementType(row.type, lang),
         )
         line1.appendChild(tpPill)
       }
@@ -711,7 +807,7 @@ export function initGenesisExplorer(): void {
       }
       tr.appendChild(spdTd)
 
-      // 9. Total Combate / STA Granja
+      // 9. Total Combate / Velocidad de Trabajo Granja
       const totTd = el("td", "whitespace-nowrap !text-right font-mono tabular-nums")
       if (row.combatTotal !== null) {
         totTd.appendChild(
@@ -722,18 +818,34 @@ export function initGenesisExplorer(): void {
           ),
         )
       }
-      if (row.sta !== null) {
-        totTd.appendChild(
-          el(
-            "div",
-            row.combatTotal !== null
-              ? "text-[10px] text-cyan-300 mt-1 font-semibold"
-              : "inline-block px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-400/25 font-bold text-cyan-200",
-            `⚡ ${row.sta.toLocaleString()}`,
-          ),
+      if (row.workSpeed !== null) {
+        const spdTip = explorerI18n.farmSpeedTooltip
+          .replace("{perLv}", String(row.workSpeedPerLv ?? 0))
+          .replace("{lv10}", String(row.workSpeedLv10 ?? 0))
+        const spdNode = el(
+          "div",
+          row.combatTotal !== null
+            ? "text-[10px] text-cyan-300 mt-1 font-semibold"
+            : "inline-block px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-400/25 font-bold text-cyan-200",
+          `⚡ +${row.workSpeed}%`,
         )
+        spdNode.title = spdTip
+        totTd.appendChild(spdNode)
+        if (
+          row.combatTotal === null &&
+          row.workSpeedLv10 !== null &&
+          (row.fLv ?? 1) < FARM_MAX_LEVEL
+        ) {
+          const maxHint = el(
+            "div",
+            "text-[10px] text-white/45 mt-0.5",
+            `${lvPrefix}10: +${row.workSpeedLv10}%`,
+          )
+          maxHint.title = spdTip
+          totTd.appendChild(maxHint)
+        }
       }
-      if (row.combatTotal === null && row.sta === null) {
+      if (row.combatTotal === null && row.workSpeed === null) {
         totTd.appendChild(el("span", "text-white/30", "—"))
       }
       tr.appendChild(totTd)
@@ -833,9 +945,11 @@ export function initGenesisExplorer(): void {
       if (sortKey === "cLv") {
         const totDiff = (b.combatTotal ?? -1) - (a.combatTotal ?? -1)
         if (totDiff !== 0) return totDiff
-      } else if (sortKey === "fLv") {
-        const staDiff = (b.sta ?? -1) - (a.sta ?? -1)
-        if (staDiff !== 0) return staDiff
+      } else if (sortKey === "fLv" || sortKey === "workSpeed") {
+        const wsDiff = (b.workSpeed ?? -1) - (a.workSpeed ?? -1)
+        if (wsDiff !== 0) return wsDiff
+        const lv10Diff = (b.workSpeedLv10 ?? -1) - (a.workSpeedLv10 ?? -1)
+        if (lv10Diff !== 0) return lv10Diff
       }
       return a.id - b.id
     })

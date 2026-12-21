@@ -6,8 +6,11 @@
 import {
   FARM_MAX_LEVEL,
   FIGHTER_MAX_LEVEL,
+  FIXED_FARMER_STAMINA,
   GROWTH_TIERS,
   calcActionsPerSec,
+  calcFarmerWorkSpeedBonusPct,
+  calcFarmerWorkSpeedPerLevel,
   getCombatMilestonePct,
   getFarmPerks,
   getMonsterHunts,
@@ -69,6 +72,10 @@ export interface ViewerI18n {
   modalGrowth: string
   modalFarmLevel: string
   modalStamina: string
+  modalWorkSpeed: string
+  modalWorkSpeedLv10: string
+  modalWorkSpeedPerLv: string
+  modalFixedBarNote: string
   modalCombatSkills: string
   modalCombatSkillsLearn: string
   modalFarmSkills: string
@@ -83,6 +90,7 @@ export interface ViewerI18n {
   statDef: string
   statSpd: string
   statSta: string
+  statWorkSpd: string
   statBuild: string
   statFarmLv: string
   statSkill: string
@@ -110,7 +118,6 @@ export interface ViewerI18n {
   modalFarmPerks: string
   modalPerkUnlocked: string
   modalPerkLvUnlock: string
-  modalPerkSpeedLv5: string
   modalJobHaul: string
   modalJobCook: string
   modalJobRegen: string
@@ -455,8 +462,8 @@ export function compactToMetadata(
   if (rec.fLv !== undefined) {
     attrs.push({ trait_type: "Farm Level", value: rec.fLv, display_type: "number" })
   }
-  if (rec.sta !== undefined) {
-    attrs.push({ trait_type: "Stamina", value: rec.sta, display_type: "number" })
+  if (rec.sta !== undefined || rec.fLv !== undefined) {
+    attrs.push({ trait_type: "Stamina", value: FIXED_FARMER_STAMINA, display_type: "number" })
   }
   for (const s of rec.cs || []) {
     attrs.push({ trait_type: "Combat Skill", value: s, display_type: "string" })
@@ -559,9 +566,9 @@ function renderSegmentedSegments(container: HTMLElement, stamina: number) {
   const slots = Math.max(1, info.chunks)
 
   for (let i = 0; i < slots; i++) {
-    const slot = el("div", "relative min-w-0 flex-1 h-full bg-[#3a2a2a]")
+    const slot = el("div", "relative min-w-0 flex-1 h-full bg-[#1b2b1e]")
     if (i < info.chunks) {
-      slot.appendChild(el("div", "absolute inset-0 bg-[#f35959]"))
+      slot.appendChild(el("div", "absolute inset-0 bg-[#4cc25e]"))
     }
     container.appendChild(slot)
   }
@@ -764,12 +771,23 @@ function createDottedIdentityRow(
   return wrap
 }
 
-function createStaminaBarCard(baseStaminaNum: number, i18n: ViewerI18n): HTMLElement {
-  const info = getStaminaBreakdown(baseStaminaNum)
+function createStaminaBarCard(
+  monster: ParsedGenesisMonster,
+  farmLv: number,
+  i18n: ViewerI18n,
+): HTMLElement {
+  const info = getStaminaBreakdown(FIXED_FARMER_STAMINA)
+  const workSpdNow = calcFarmerWorkSpeedBonusPct(monster.rarity, monster.growthTier, farmLv)
+  const workSpdLv10 = calcFarmerWorkSpeedBonusPct(
+    monster.rarity,
+    monster.growthTier,
+    FARM_MAX_LEVEL,
+  )
+  const workSpdPerLv = calcFarmerWorkSpeedPerLevel(monster.rarity, monster.growthTier)
 
   const card = el(
     "div",
-    "bg-black/45 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-2",
+    "bg-black/45 border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-2.5",
   )
 
   const top = el("div", "flex items-center justify-between gap-2 flex-wrap")
@@ -793,30 +811,60 @@ function createStaminaBarCard(baseStaminaNum: number, i18n: ViewerI18n): HTMLEle
   right.appendChild(
     el(
       "span",
-      "px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-200 border border-rose-400/30 font-semibold",
+      "px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 font-semibold",
       i18n.modalStaminaChunks.replace("{chunks}", String(info.chunks)),
     ),
   )
-  if (info.remainder > 0) {
-    right.appendChild(
-      el(
-        "span",
-        "px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/30",
-        i18n.modalStaminaRem.replace("{rem}", String(info.remainder)),
-      ),
-    )
-  }
 
   top.append(left, right)
   card.appendChild(top)
 
-  const trackGapClass = info.chunks > 20 ? "gap-px" : "gap-0.5"
   const track = el(
     "div",
-    `relative flex h-3.5 ${trackGapClass} overflow-hidden rounded-full border-2 border-black bg-black shadow-[0_2px_0_rgba(0,0,0,0.35)]`,
+    "relative flex h-3.5 gap-0.5 overflow-hidden rounded-full border-2 border-black bg-black shadow-[0_2px_0_rgba(0,0,0,0.35)]",
   )
   renderSegmentedSegments(track, info.total)
   card.appendChild(track)
+
+  const speedGrid = el(
+    "div",
+    "grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-white/[0.06]",
+  )
+
+  const nowTile = el("div", "rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5")
+  nowTile.appendChild(
+    el("div", "text-[9px] font-mono uppercase text-terminal-muted", i18n.modalWorkSpeed),
+  )
+  const nowValRow = el("div", "flex items-baseline justify-between gap-1.5 mt-0.5 font-mono")
+  nowValRow.appendChild(
+    el("span", "text-xs font-black text-cyan-300 tabular-nums", `+${workSpdNow}%`),
+  )
+  nowValRow.appendChild(
+    el(
+      "span",
+      "text-[10px] text-white/55 tabular-nums",
+      i18n.modalWorkSpeedPerLv.replace("{pct}", String(workSpdPerLv)),
+    ),
+  )
+  nowTile.appendChild(nowValRow)
+
+  const lv10Tile = el(
+    "div",
+    "rounded-lg bg-cyan-500/[0.06] border border-cyan-400/20 px-2.5 py-1.5",
+  )
+  lv10Tile.appendChild(
+    el("div", "text-[9px] font-mono uppercase text-cyan-200/80", i18n.modalWorkSpeedLv10),
+  )
+  lv10Tile.appendChild(
+    el("div", "text-xs font-black font-mono text-cyan-200 tabular-nums mt-0.5", `+${workSpdLv10}%`),
+  )
+
+  speedGrid.append(nowTile, lv10Tile)
+  card.appendChild(speedGrid)
+
+  card.appendChild(
+    el("div", "text-[10px] font-mono text-white/45 leading-tight", i18n.modalFixedBarNote),
+  )
 
   return card
 }
@@ -835,8 +883,6 @@ function resolvePerkLabel(perkId: FarmPerkItem["id"], i18n: ViewerI18n): string 
       return i18n.modalNodeRock
     case "nodeWater":
       return i18n.modalNodeWater
-    case "perkSpeedLv5":
-      return i18n.modalPerkSpeedLv5
   }
 }
 
@@ -1263,11 +1309,7 @@ export function mountGenesisModalController(opts: {
         )
       }
 
-      if (monster.stamina) {
-        const baseStamNum = Number.parseFloat(monster.stamina)
-        const safeBaseStam = Number.isFinite(baseStamNum) && baseStamNum >= 0 ? baseStamNum : 0
-        farmTopRight.appendChild(createStaminaBarCard(safeBaseStam, i18n))
-      }
+      farmTopRight.appendChild(createStaminaBarCard(monster, baseFarmLv, i18n))
       farmTop.appendChild(farmTopRight)
       farmBlock.appendChild(farmTop)
 
@@ -1571,12 +1613,11 @@ export function initGenesisViewer(): void {
     }
 
     if (compactStaminaBar) {
-      const stamNum = Number.parseFloat(monster.stamina || "")
-      if (Number.isFinite(stamNum) && stamNum > 0) {
-        const info = getStaminaBreakdown(stamNum)
+      if (isFarm) {
+        const info = getStaminaBreakdown(FIXED_FARMER_STAMINA)
         compactStaminaBar.classList.remove("hidden")
         compactStaminaBar.classList.add("flex")
-        compactStaminaBar.title = `⚡ ${info.total} · ${i18n.modalStaminaChunks.replace("{chunks}", String(info.chunks))}${info.remainder > 0 ? " " + i18n.modalStaminaRem.replace("{rem}", String(info.remainder)) : ""}`
+        compactStaminaBar.title = `⚡ ${info.total} · ${i18n.modalStaminaChunks.replace("{chunks}", String(info.chunks))}`
         renderSegmentedSegments(compactStaminaBar, info.total)
       } else {
         compactStaminaBar.classList.add("hidden")
@@ -1616,9 +1657,29 @@ export function initGenesisViewer(): void {
       })
     }
 
-    const compactStats: Array<[string, string]> = showFarmInCompact
+    const parsedFarmLv = Math.min(
+      FARM_MAX_LEVEL,
+      Math.max(1, Number.parseInt(monster.farmLevel || "1", 10) || 1),
+    )
+    const compactWorkSpd = calcFarmerWorkSpeedBonusPct(
+      monster.rarity,
+      monster.growthTier,
+      parsedFarmLv,
+    )
+    const compactWorkSpdLv10 = calcFarmerWorkSpeedBonusPct(
+      monster.rarity,
+      monster.growthTier,
+      FARM_MAX_LEVEL,
+    )
+    const compactWorkSpdPerLv = calcFarmerWorkSpeedPerLevel(monster.rarity, monster.growthTier)
+
+    const compactStats: Array<[string, string, string?]> = showFarmInCompact
       ? [
-          [i18n.statSta, monster.stamina || "—"],
+          [
+            i18n.statWorkSpd,
+            `+${compactWorkSpd}%`,
+            `${i18n.modalWorkSpeed}: +${compactWorkSpd}% (${i18n.modalWorkSpeedPerLv.replace("{pct}", String(compactWorkSpdPerLv))} · ${i18n.modalWorkSpeedLv10}: +${compactWorkSpdLv10}%) · ⚡ ${FIXED_FARMER_STAMINA}`,
+          ],
           [i18n.statFarmLv, monster.farmLevel ? `${i18n.levelPrefix}${monster.farmLevel}` : "—"],
           [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
           [i18n.statSkill, compactFarmSkill],
@@ -1637,13 +1698,13 @@ export function initGenesisViewer(): void {
             [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
           ]
 
-    compactStats.forEach(([label, val], idx) => {
+    compactStats.forEach(([label, val, tip], idx) => {
       const slot = statSlots[idx]
       if (!slot) return
       if (slot.label) slot.label.textContent = label
       if (slot.value) {
         slot.value.textContent = val
-        slot.value.title = val
+        slot.value.title = tip || val
       }
     })
 

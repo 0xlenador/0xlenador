@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": 1,
+    "version": 2,
     "source": "yakkamon.com",
     "activeSpeciesCount": 39,
     "totalDexSlots": 60,
@@ -21,9 +21,20 @@
             "statPercent": 10
           }
         ],
-        "farmerLv5WorkSpeedPercent": 10,
-        "farmerLv5RestBonusSlots": 1,
-        "staminaPerChunk": 25
+        "fixedFarmerChunks": 5,
+        "fixedFarmerStamina": 125,
+        "staminaPerChunk": 25,
+        "hungryWorkSpeedMultiplier": 0.25,
+        "wellFedWorkSpeedPercent": 5,
+        "freeStaminaNodes": [
+          "bush"
+        ],
+        "farmerWorkSpeed": {
+          "pinRung": 6,
+          "pinPercentPerLevel": 2,
+          "topRung": 14,
+          "topTimes": 3.25
+        }
       },
       "archetypeModifiers": {
         "balanced": {
@@ -5329,7 +5340,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "normal",
-          "power": "25 × 2"
+          "power": "25 × 2",
+          "description": "Deal low damage twice.",
+          "classes": [
+            "attack"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -5349,7 +5369,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low damage twice."
         },
         {
           "id": "chase-me",
@@ -5366,7 +5387,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Taunt target enemy for this battle."
         },
         {
           "id": "wiggle-nose",
@@ -5383,7 +5405,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce target enemy's ATK by 50 for 12s."
         },
         {
           "id": "berry-blast",
@@ -5401,7 +5424,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium damage to target enemy. Heal for 50 HP."
         },
         {
           "id": "dexterous",
@@ -5418,7 +5442,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 30%."
         }
       ],
       "learnSchedule": {
@@ -5807,7 +5832,17 @@
           "usage": "battle",
           "rarity": "common",
           "type": "grass",
-          "power": 25
+          "power": 25,
+          "description": "Deal low Grass damage to target enemy. KO: Heal all allies for 20 HP.",
+          "classes": [
+            "attack",
+            "buff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -5828,7 +5863,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Grass damage to target enemy. KO: Heal all allies for 20 HP."
         },
         {
           "id": "healing-ray",
@@ -5846,7 +5882,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Heal all allies for 10% of their max HP. Exhaust yourself for 12s."
         },
         {
           "id": "bramble-snare",
@@ -5864,7 +5901,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, enemies take low Grass damage whenever they change slots."
         },
         {
           "id": "invigorate",
@@ -5881,7 +5919,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose 50% current HP. Increase Skill Gauge gain rate by 50% for this battle."
         },
         {
           "id": "helpful-farmer",
@@ -5898,7 +5937,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase other farming Yakkamon's work speed by 15%.",
+          "condition": "Farming"
         },
         {
           "id": "natural-seed",
@@ -5915,7 +5956,9 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "25% chance to gain +1 Grass per harvest.",
+          "condition": "Farming Grass"
         }
       ],
       "learnSchedule": {
@@ -6264,7 +6307,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "water",
-          "power": null
+          "power": null,
+          "description": "Target enemy gains +50 DEF and loses 50 ATK for 12s.",
+          "classes": [
+            "buff",
+            "debuff"
+          ],
+          "levelBand": [
+            20,
+            35
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -6285,7 +6338,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Target enemy gains +50 DEF and loses 50 ATK for 12s."
         },
         {
           "id": "pincer-pierce",
@@ -6302,7 +6356,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high damage to target enemy. Ignore its DEF."
         },
         {
           "id": "crab-walk",
@@ -6320,7 +6375,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Shift forward or back 1. Gain +30 DEF."
         },
         {
           "id": "molting",
@@ -6337,7 +6393,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Remove all your buffs and debuffs."
         },
         {
           "id": "delve",
@@ -6354,7 +6411,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "25% chance to regain 1 stamina chunk.",
+          "condition": "Gathering Water"
         },
         {
           "id": "wood-chopper",
@@ -6371,7 +6430,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +1 Wood for every 3 Wood gathered.",
+          "condition": "Gathering Wood"
         },
         {
           "id": "crabby-farmer",
@@ -6388,7 +6449,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 40%.",
+          "condition": "Irrigating"
         }
       ],
       "learnSchedule": {
@@ -6923,7 +6986,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "fire",
-          "power": 140
+          "power": 140,
+          "description": "Deal massive Fire damage to target enemy. Sacrifice yourself.",
+          "classes": [
+            "attack"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -6943,7 +7015,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal massive Fire damage to target enemy. Sacrifice yourself."
         },
         {
           "id": "horn-attack",
@@ -6961,7 +7034,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Fire damage twice. Each hit targets a random enemy."
         },
         {
           "id": "bull-rush",
@@ -6978,7 +7052,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Fire damage. Shift to the front slot."
         },
         {
           "id": "aggressive",
@@ -6995,7 +7070,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +30% ATK for 24s. You cannot Shift or be Shifted during this time."
         },
         {
           "id": "blazing-fur",
@@ -7013,7 +7089,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, the next 4 enemy attacks that hit you apply 1 Burn stack to the attacker."
         },
         {
           "id": "grazing",
@@ -7030,7 +7107,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gains +2 stamina chunks from eating Plant Feed."
         }
       ],
       "learnSchedule": {
@@ -7636,7 +7714,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "rock",
-          "power": null
+          "power": null,
+          "description": "Gain +120 DEF for 12s. This bonus decays by 12 every second.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -7656,7 +7743,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +120 DEF for 12s. This bonus decays by 12 every second."
         },
         {
           "id": "smash",
@@ -7674,7 +7762,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Rock damage to all enemies every 5s for 12s."
         },
         {
           "id": "aggravate",
@@ -7692,7 +7781,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Taunt all enemies for 10s."
         },
         {
           "id": "shell-smash",
@@ -7710,7 +7800,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal current DEF as Rock damage. Then lose 30 DEF."
         }
       ],
       "learnSchedule": {
@@ -8239,7 +8330,17 @@
           "usage": "battle",
           "rarity": "common",
           "type": "wind",
-          "power": 25
+          "power": 25,
+          "description": "Deal low Wind damage. Gain +50% Skill Gauge.",
+          "classes": [
+            "attack",
+            "buff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -8259,7 +8360,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Wind damage. Shift to the back slot."
         },
         {
           "id": "peck",
@@ -8277,7 +8379,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Wind damage. Gain +50% Skill Gauge."
         },
         {
           "id": "feather-rain",
@@ -8294,7 +8397,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal very low Wind damage to target enemy 1–5 times."
         },
         {
           "id": "nester",
@@ -8311,7 +8415,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Find 1 Wood, Grass or Berry.",
+          "condition": "After resting"
         },
         {
           "id": "bird-berries",
@@ -8328,7 +8434,9 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +1 Berry every 3 pickings.",
+          "condition": "Gathering Berries"
         },
         {
           "id": "social-bird",
@@ -8345,7 +8453,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Can socialise as a job."
         }
       ],
       "learnSchedule": {
@@ -8659,7 +8768,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "normal",
-          "power": "60 + Strain"
+          "power": "60 + Strain",
+          "description": "Deal high damage to target enemy. Strain it until you faint or retreat.",
+          "classes": [
+            "attack",
+            "debuff"
+          ],
+          "levelBand": [
+            20,
+            35
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -8680,7 +8799,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high damage to target enemy. Strain it until you faint or retreat."
         },
         {
           "id": "furry-swipes",
@@ -8698,7 +8818,8 @@
             1,
             1
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal very low damage. Consecutive hits grant +1 ATK."
         },
         {
           "id": "tunnel",
@@ -8715,7 +8836,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Dig for 6s."
         },
         {
           "id": "bruinous",
@@ -8732,7 +8854,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +100 DEF and +100 SPD for 6s. Then Exhaust yourself for 6s."
         },
         {
           "id": "playful",
@@ -8749,7 +8872,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Fully restore stamina.",
+          "condition": "After socialising"
         },
         {
           "id": "strong-sniffer",
@@ -8766,7 +8891,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Berry Bushes you harvest recharge twice as fast.",
+          "condition": "Gathering Berries"
         }
       ],
       "learnSchedule": {
@@ -9289,7 +9416,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "normal",
-          "power": "20 × 3"
+          "power": "20 × 3",
+          "description": "Deal low damage to target enemy 3 times.",
+          "classes": [
+            "attack"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -9309,7 +9445,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low damage to target enemy 3 times."
         },
         {
           "id": "snore",
@@ -9327,7 +9464,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Exhaust all Yakkamon for 12s."
         },
         {
           "id": "hold-tight",
@@ -9344,7 +9482,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce target enemy's SPD by 30 until you faint or retreat."
         },
         {
           "id": "grassy-takeover",
@@ -9362,7 +9501,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, all allies' damaging skills deal Grass damage."
         },
         {
           "id": "bask",
@@ -9379,7 +9519,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Become immune to Fire damage for 8s."
         },
         {
           "id": "sap-strength",
@@ -9397,7 +9538,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Remove all buffs from target Yakkamon. Heal for 5% max HP for each buff removed."
         },
         {
           "id": "sleepy",
@@ -9414,7 +9556,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "After resting, gain +2 stamina chunks for 1h.",
+          "condition": "Night-time"
         }
       ],
       "learnSchedule": {
@@ -10118,7 +10262,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "water",
-          "power": null
+          "power": null,
+          "description": "Increase the Power of all Water skills by 30 for this battle.",
+          "classes": [
+            "aoe",
+            "buff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -10139,7 +10293,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase the Power of all Water skills by 30 for this battle."
         },
         {
           "id": "loyal",
@@ -10157,7 +10312,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Swap with target ally. Both gain +20 ATK."
         },
         {
           "id": "regenerative",
@@ -10174,7 +10330,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Regenerate 10 HP every second for 5s."
         },
         {
           "id": "drench",
@@ -10191,7 +10348,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Add Water to target Yakkamon's types for this battle."
         },
         {
           "id": "whirlpool",
@@ -10209,7 +10367,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Water damage to the back enemy. Pull it to the front slot."
         },
         {
           "id": "absorbent",
@@ -10226,7 +10385,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +1 Water for every 3 Water gathered.",
+          "condition": "Gathering Water"
         }
       ],
       "learnSchedule": {
@@ -10635,7 +10796,18 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "dark",
-          "power": 40
+          "power": 40,
+          "description": "Deal medium Dark damage. Steal 20 ATK.",
+          "classes": [
+            "attack",
+            "buff",
+            "debuff"
+          ],
+          "levelBand": [
+            20,
+            35
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -10656,7 +10828,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, the next 4 enemy attacks that hit you apply 1 Burn stack to the attacker."
         },
         {
           "id": "snatch",
@@ -10675,7 +10848,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Dark damage. Steal 20 ATK."
         },
         {
           "id": "kleptomania",
@@ -10693,7 +10867,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, your autoattacks Steal 5 ATK per hit."
         },
         {
           "id": "obfuscate",
@@ -10711,7 +10886,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "All allies gain a 50% chance to dodge incoming autoattacks for 12s."
         },
         {
           "id": "blazing-pounce",
@@ -10728,7 +10904,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Fire damage. Shift to the front slot."
         },
         {
           "id": "machiavellic",
@@ -10745,7 +10922,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Can socialise as a job. Socialising: Regain 2 stamina chunks; the partner loses 1."
         }
       ],
       "learnSchedule": {
@@ -11265,7 +11443,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "water",
-          "power": "40 Water + 40 Rock"
+          "power": "40 Water + 40 Rock",
+          "description": "Deal medium Water damage and medium Rock damage to target enemy.",
+          "classes": [
+            "attack"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -11285,7 +11472,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose 50% SPD and gain +50% DEF for 12s."
         },
         {
           "id": "gooey",
@@ -11302,7 +11490,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, whenever you are hit, reduce the attacker's ATK by 10% for 3s."
         },
         {
           "id": "goo-spit",
@@ -11319,7 +11508,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Water damage and medium Rock damage to target enemy."
         },
         {
           "id": "erosion",
@@ -11336,7 +11526,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Water damage to target enemy. Hit 5 times instead if it is Rock type."
         },
         {
           "id": "smush",
@@ -11354,7 +11545,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Rock damage to target enemy. Shove it 1."
         },
         {
           "id": "earthy-friend",
@@ -11371,7 +11563,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase all Rock Yakkamon's work speed by 10%."
         }
       ],
       "learnSchedule": {
@@ -11883,7 +12076,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "normal",
-          "power": 40
+          "power": 40,
+          "description": "If already in front, deal medium damage and Shove target 1. Otherwise, Shift forward 1.",
+          "classes": [
+            "attack",
+            "reposition"
+          ],
+          "levelBand": [
+            35,
+            50
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -11903,7 +12106,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Electric damage. Lose 30 DEF."
         },
         {
           "id": "signal-beam",
@@ -11921,7 +12125,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Electric damage to all enemies."
         },
         {
           "id": "metal-hide",
@@ -11939,7 +12144,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +30 DEF and Taunt all Electric enemies for this battle."
         },
         {
           "id": "pig-prowess",
@@ -11957,7 +12163,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "If already in front, deal medium damage and Shove target 1. Otherwise, Shift forward 1."
         },
         {
           "id": "zap-charge",
@@ -11975,7 +12182,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Electric damage. Shift forward 1."
         },
         {
           "id": "signal-sense",
@@ -11992,7 +12200,8 @@
             20,
             35
           ],
-          "pending": true
+          "pending": true,
+          "description": "Increase training speed by 50%."
         },
         {
           "id": "glutton",
@@ -12009,7 +12218,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 200%.",
+          "condition": "Above 75% stamina"
         }
       ],
       "learnSchedule": {
@@ -12269,7 +12480,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "bug",
-          "power": null
+          "power": null,
+          "description": "Gain +120 DEF. This bonus decays by 5 every second.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -12289,7 +12509,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +120 DEF. This bonus decays by 5 every second."
         },
         {
           "id": "venomous-jaws",
@@ -12307,7 +12528,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 6s, damaging attacks apply Poison."
         },
         {
           "id": "scuttler",
@@ -12325,7 +12547,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Shift forward or back 1. Gain +50% Skill Gauge."
         },
         {
           "id": "flower-field",
@@ -12343,7 +12566,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Heal all Bug or Grass allies for 50 HP."
         },
         {
           "id": "flourish",
@@ -12360,7 +12584,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Target ally gains +100% Skill Gauge. Exhaust yourself for 12s."
         },
         {
           "id": "gardener",
@@ -12377,7 +12602,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Regain 1 stamina chunk after every 5 work cycles.",
+          "condition": "Farming"
         },
         {
           "id": "termiteish",
@@ -12394,7 +12621,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Can be fed Wood."
         }
       ],
       "learnSchedule": {
@@ -12758,7 +12986,16 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "normal",
-          "power": null
+          "power": null,
+          "description": "Remove all your debuffs. Gain +10 ATK for each debuff removed.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -12778,7 +13015,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Remove all your debuffs. Gain +10 ATK for each debuff removed."
         },
         {
           "id": "pounce",
@@ -12797,7 +13035,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "If in front, gain +40 ATK. Otherwise, Shift forward 1 and deal low damage."
         },
         {
           "id": "static-fur",
@@ -12815,7 +13054,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, deal low Electric damage to Yakkamon that autoattack you."
         },
         {
           "id": "sugar-rush",
@@ -12832,7 +13072,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +50 SPD for 12s. Then Exhaust yourself for 6s."
         },
         {
           "id": "lazy-cat",
@@ -12849,7 +13090,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +3 maximum stamina chunks for 4h. Does not stack.",
+          "condition": "After resting"
         }
       ],
       "learnSchedule": {
@@ -13420,7 +13663,17 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "bug",
-          "power": "40 × 2 if already in front"
+          "power": "40 × 2 if already in front",
+          "description": "Shift forward 1. If already in front, deal medium Bug damage to the front enemy twice.",
+          "classes": [
+            "attack",
+            "reposition"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -13441,7 +13694,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, deal low Bug damage to Yakkamon that attack you."
         },
         {
           "id": "circle-up",
@@ -13458,7 +13712,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +100 DEF for 12s. You cannot autoattack during this time."
         },
         {
           "id": "tactical-roll",
@@ -13476,7 +13731,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Shift forward 1. If already in front, deal medium Bug damage to the front enemy twice."
         },
         {
           "id": "scute-missile",
@@ -13494,7 +13750,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal current DEF as Bug damage to all enemies. Then lose all DEF."
         },
         {
           "id": "shredder",
@@ -13511,7 +13768,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Nodes you harvest recharge twice as fast.",
+          "condition": "Gathering Wood"
         },
         {
           "id": "weed-eater",
@@ -13528,7 +13787,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "5% chance to fully restore stamina.",
+          "condition": "Farming"
         }
       ],
       "learnSchedule": {
@@ -13865,7 +14126,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "water",
-          "power": null
+          "power": null,
+          "description": "Gain +20 SPD for each Water ally.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -13886,7 +14156,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Dark damage. Reduce target enemy's SPD by 50 for 12s."
         },
         {
           "id": "entangle",
@@ -13904,7 +14175,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, target enemy takes very low Normal damage whenever it takes Water damage."
         },
         {
           "id": "buoyant",
@@ -13921,7 +14193,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +20 SPD for each Water ally."
         },
         {
           "id": "propulsion-jet",
@@ -13939,7 +14212,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Water damage to target enemy. Pull it 1."
         },
         {
           "id": "glare",
@@ -13956,7 +14230,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Target Yakkamon cannot gain HP for this battle."
         },
         {
           "id": "divers-dance",
@@ -13974,7 +14249,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Fill all Water allies' Skill Gauges, then Exhaust them for 12s after they use a skill."
         }
       ],
       "learnSchedule": {
@@ -14437,7 +14713,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "fire",
-          "power": null
+          "power": null,
+          "description": "Gain +25% ATK and Exhaust yourself for this battle.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            20,
+            35
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -14457,7 +14742,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +20% ATK for 12s. Taking damage adds +5% ATK until expiry."
         },
         {
           "id": "fire-spit",
@@ -14474,7 +14760,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Fire damage to target enemy."
         },
         {
           "id": "scorch",
@@ -14492,7 +14779,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Fire damage. For 6s, target gains 1 Burn stack whenever it takes damage."
         },
         {
           "id": "reckless-charge",
@@ -14509,7 +14797,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal massive Fire damage. Shift to the front slot. Lose 30% DEF for 12s."
         },
         {
           "id": "reckless-abandon",
@@ -14526,7 +14815,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Fire damage. Shift to the back slot. Lose 30% DEF for 12s."
         },
         {
           "id": "connoisseur",
@@ -14543,7 +14833,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Can stack Well Fed up to 3 times."
         },
         {
           "id": "fruity-friend",
@@ -14560,7 +14851,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 20%.",
+          "condition": "Farming Fire Fruits"
         }
       ],
       "learnSchedule": {
@@ -15115,7 +15408,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "rock",
-          "power": 40
+          "power": 40,
+          "description": "Deal medium Rock damage. Then KO target if below 25% max HP.",
+          "classes": [
+            "attack"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -15135,7 +15437,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Rock damage. Then KO target if below 25% max HP."
         },
         {
           "id": "sand-dive",
@@ -15153,7 +15456,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Rock damage to target enemy. Shift forward 2."
         },
         {
           "id": "mud-slide",
@@ -15171,7 +15475,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce all enemies' SPD by 30 for 12s."
         },
         {
           "id": "chomp",
@@ -15189,7 +15494,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Rock damage to the front enemy. Taunt it for 12s."
         },
         {
           "id": "dig-in",
@@ -15206,7 +15512,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Dig for 8s."
         },
         {
           "id": "stalker",
@@ -15223,7 +15530,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase other working Yakkamon's work speed by 5%.",
+          "condition": "Idling"
         }
       ],
       "learnSchedule": {
@@ -15717,7 +16026,17 @@
           "usage": "battle",
           "rarity": "common",
           "type": "bug",
-          "power": 25
+          "power": 25,
+          "description": "Deal low damage to target enemy. Shove it 1.",
+          "classes": [
+            "attack",
+            "debuff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -15737,7 +16056,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal very low damage to a random enemy 6 times."
         },
         {
           "id": "crown-charge",
@@ -15755,7 +16075,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low damage to target enemy. Shove it 1."
         },
         {
           "id": "nibble",
@@ -15773,7 +16094,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal 1% of target's max HP as damage. +1% for each use this battle."
         },
         {
           "id": "critter-union",
@@ -15790,7 +16112,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 6s, gain +20% Skill Gauge whenever target Bug ally uses a skill."
         },
         {
           "id": "natural-sawblade",
@@ -15807,7 +16130,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "50% chance to regain 1 stamina chunk.",
+          "condition": "Gathering Wood"
         },
         {
           "id": "night-crawler",
@@ -15824,7 +16149,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 20%.",
+          "condition": "Night-time"
         }
       ],
       "learnSchedule": {
@@ -16359,7 +16686,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "dark",
-          "power": null
+          "power": null,
+          "description": "Reduce target enemy's DEF by 50% for 12s.",
+          "classes": [
+            "debuff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -16379,7 +16715,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose 50% current HP. Increase Skill Gauge gain rate by 50% for this battle."
         },
         {
           "id": "flower-field",
@@ -16397,7 +16734,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Heal all Bug or Grass allies for 50 HP."
         },
         {
           "id": "snarky",
@@ -16414,7 +16752,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce target enemy's DEF by 50% for 12s."
         },
         {
           "id": "scraps",
@@ -16431,7 +16770,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose 20% of max HP. Heal target ally for twice the HP lost."
         },
         {
           "id": "belly-flop",
@@ -16449,7 +16789,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal massive damage to target enemy. Lose 30 DEF for 12s."
         },
         {
           "id": "heroic-entry",
@@ -16467,7 +16808,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Swap with target ally. That ally gains +100 DEF for 12s."
         },
         {
           "id": "super-strike",
@@ -16484,7 +16826,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high damage to target enemy, or massive damage if it has no debuffs."
         }
       ],
       "learnSchedule": {
@@ -16747,7 +17090,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "dark",
-          "power": null
+          "power": null,
+          "description": "Steal target enemy's potion. Fails if you already carry one.",
+          "classes": [
+            "buff",
+            "debuff"
+          ],
+          "levelBand": [
+            20,
+            35
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -16768,7 +17121,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Steal target enemy's potion. Fails if you already carry one."
         },
         {
           "id": "dumpster-dive",
@@ -16785,7 +17139,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Generate a random potion for target ally until battle end."
         },
         {
           "id": "body-thief",
@@ -16804,7 +17159,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Steal 20 DEF from target enemy. Then deal low damage."
         }
       ],
       "learnSchedule": {
@@ -17305,7 +17661,18 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "water",
-          "power": 25
+          "power": 25,
+          "description": "Deal low Water damage to all enemies. Reduce their SPD by 20 for 6s.",
+          "classes": [
+            "aoe",
+            "attack",
+            "debuff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -17325,7 +17692,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "You and target ally gain +20% ATK for 12s."
         },
         {
           "id": "flabby-armour",
@@ -17342,7 +17710,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain DEF equal to half current HP."
         },
         {
           "id": "slippy-slide",
@@ -17360,7 +17729,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Water damage. KO: Gain +50% SPD."
         },
         {
           "id": "bog-slog",
@@ -17379,7 +17749,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Water damage to all enemies. Reduce their SPD by 20 for 6s."
         },
         {
           "id": "hangry",
@@ -17396,7 +17767,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain ATK equal to missing HP."
         },
         {
           "id": "lurk",
@@ -17413,7 +17785,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Double the Power of your next damaging skill."
         },
         {
           "id": "natural-fisherman",
@@ -17430,7 +17803,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 30%.",
+          "condition": "Gathering Water"
         },
         {
           "id": "spa-day",
@@ -17447,7 +17822,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +2 stamina chunks for 1h.",
+          "condition": "After resting"
         }
       ],
       "learnSchedule": {
@@ -17825,7 +18202,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "rock",
-          "power": null
+          "power": null,
+          "description": "Dig for 12s. Ends after your next skill.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -17845,7 +18231,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Dig for 12s. Ends after your next skill."
         },
         {
           "id": "shatter",
@@ -17862,7 +18249,8 @@
             45,
             60
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal massive Rock damage to target enemy. Exhaust yourself for this battle."
         },
         {
           "id": "tunnel-trap",
@@ -17880,7 +18268,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Pull target enemy to the front slot. Deal low Rock damage to it."
         },
         {
           "id": "mine-master",
@@ -17897,7 +18286,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "All miners gain +10% work speed."
         },
         {
           "id": "insomniac",
@@ -17914,7 +18304,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +4 stamina chunks for 30m.",
+          "condition": "After resting"
         }
       ],
       "learnSchedule": {
@@ -18308,7 +18700,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "bug",
-          "power": 25
+          "power": 25,
+          "description": "Deal low damage. Shove it to the back slot.",
+          "classes": [
+            "attack",
+            "reposition"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -18329,7 +18731,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low damage. Shove it to the back slot."
         },
         {
           "id": "venomous-bite",
@@ -18347,7 +18750,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Bug damage to target enemy. Poison it."
         },
         {
           "id": "silky-swing",
@@ -18364,7 +18768,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Shift target ally to the middle slot."
         },
         {
           "id": "naturally-handy",
@@ -18381,7 +18786,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 30%."
         },
         {
           "id": "silk-show",
@@ -18398,7 +18804,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase other working Yakkamon's work speed by 5%. Does not speed up digging."
         }
       ],
       "learnSchedule": {
@@ -18642,7 +19049,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "normal",
-          "power": "20 × 3; +10 per repeat"
+          "power": "20 × 3; +10 per repeat",
+          "description": "Deal low damage 3 times to random enemies. Consecutive hits gain +10 Power.",
+          "classes": [
+            "attack"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -18662,7 +19078,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low damage 3 times to random enemies. Consecutive hits gain +10 Power."
         },
         {
           "id": "peace-keeper",
@@ -18680,7 +19097,8 @@
             45,
             60
           ],
-          "pending": false
+          "pending": false,
+          "description": "Heal all Yakkamon for 30% current HP. Exhaust yourself for this battle."
         },
         {
           "id": "wobble",
@@ -18697,7 +19115,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce target enemy's ATK and DEF by 30."
         },
         {
           "id": "hopalong",
@@ -18714,7 +19133,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +30 SPD and a 50% chance to dodge incoming autoattacks for 12s."
         },
         {
           "id": "chillax",
@@ -18731,7 +19151,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +1 stamina chunk for 1h.",
+          "condition": "After resting"
         },
         {
           "id": "storage-pouch",
@@ -18748,7 +19170,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +1 Berry for every 3 Berries gathered.",
+          "condition": "Gathering Berries"
         },
         {
           "id": "stockpile",
@@ -18765,7 +19189,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Fully restore stamina at 0 if not fed since that rest.",
+          "condition": "Once per completed rest"
         }
       ],
       "learnSchedule": {
@@ -19008,7 +19434,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "fire",
-          "power": null
+          "power": null,
+          "description": "Lose 50% of current HP. Summon a copy of Brazito into an empty allied slot.",
+          "classes": [
+            "other"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -19028,7 +19463,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose 50% of current HP. Summon a copy of Brazito into an empty allied slot."
         },
         {
           "id": "vicious-bite",
@@ -19045,7 +19481,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Fire damage to target enemy."
         },
         {
           "id": "legion",
@@ -19062,7 +19499,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +20% ATK for each allied Brazito."
         },
         {
           "id": "humid-breath",
@@ -19080,7 +19518,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Exhaust all Yakkamon for 6s."
         },
         {
           "id": "smelter",
@@ -19097,7 +19536,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Produce +1 Chargrass.",
+          "condition": "Farming Chargrass"
         },
         {
           "id": "exothermic",
@@ -19114,7 +19555,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Other Yakkamon gain +1 stamina chunk for 1h after resting."
         }
       ],
       "learnSchedule": {
@@ -19380,7 +19822,17 @@
           "usage": "battle",
           "rarity": "common",
           "type": "dark",
-          "power": null
+          "power": null,
+          "description": "Steal up to 20 SPD from target enemy for 12s.",
+          "classes": [
+            "buff",
+            "debuff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -19402,7 +19854,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Grass damage. If in front, gain +30 ATK; otherwise, Shift forward 1."
         },
         {
           "id": "sky-dive",
@@ -19420,7 +19873,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Wind damage. Shift back 1. Shove target enemy 1."
         },
         {
           "id": "bandit",
@@ -19438,7 +19892,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Steal up to 20 SPD from target enemy for 12s."
         },
         {
           "id": "gust",
@@ -19456,7 +19911,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce target enemy's SPD by 100, decaying to zero over 6s. Shove it 1."
         },
         {
           "id": "gang-up",
@@ -19474,7 +19930,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, all allies' autoattacks also hit target enemy."
         },
         {
           "id": "cheerleader",
@@ -19492,7 +19949,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, all allies heal 5% of their max HP after using a skill."
         }
       ],
       "learnSchedule": {
@@ -19753,7 +20211,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "normal",
-          "power": null
+          "power": null,
+          "description": "For 6s, damage taken grants equal ATK. Remove this ATK after your next skill.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -19773,7 +20240,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 6s, damage taken grants equal ATK. Remove this ATK after your next skill."
         },
         {
           "id": "baiting",
@@ -19791,7 +20259,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Taunt all enemies for 6s."
         },
         {
           "id": "shell-shattering",
@@ -19808,7 +20277,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose 50% DEF and gain +50% ATK for 6s."
         },
         {
           "id": "rock-fruit-enthusiast",
@@ -19825,7 +20295,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 30%.",
+          "condition": "Farming Rock Fruit"
         }
       ],
       "learnSchedule": {
@@ -20110,7 +20582,17 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "bug",
-          "power": "Poison"
+          "power": "Poison",
+          "description": "Poison target enemy. When it leaves combat, Poison all enemies.",
+          "classes": [
+            "aoe",
+            "debuff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -20131,7 +20613,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Poison target enemy. When it leaves combat, Poison all enemies."
         },
         {
           "id": "illuminate",
@@ -20149,7 +20632,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase the Power of all Electric skills by 30 for 12s."
         },
         {
           "id": "frazzle",
@@ -20166,7 +20650,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Exhaust target Yakkamon for 2s. Any damage it takes refreshes this duration."
         },
         {
           "id": "toxic-blood",
@@ -20184,7 +20669,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Poison target enemy. Take very low damage every second for 10s."
         },
         {
           "id": "starlight",
@@ -20201,7 +20687,9 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase other working Yakkamon's work speed by 5%.",
+          "condition": "Night-time"
         },
         {
           "id": "lightshow",
@@ -20218,7 +20706,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Every Yakkamon regains 1 stamina chunk.",
+          "condition": "Every 10 minutes"
         }
       ],
       "learnSchedule": {
@@ -20462,7 +20952,16 @@
           "usage": "battle",
           "rarity": "common",
           "type": "psychic",
-          "power": null
+          "power": null,
+          "description": "If you leave combat, Stun target enemy for 12s.",
+          "classes": [
+            "debuff"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -20482,7 +20981,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "If you leave combat, Stun target enemy for 12s."
         },
         {
           "id": "ponder",
@@ -20499,7 +20999,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain Shield equal to current DEF."
         },
         {
           "id": "dream-dust",
@@ -20517,7 +21018,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, all allies deal additional very low Spirit damage with their autoattacks."
         },
         {
           "id": "gambit",
@@ -20534,7 +21036,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Attempt to exchange current HP with target Yakkamon."
         },
         {
           "id": "light-seeker",
@@ -20551,7 +21054,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 20%.",
+          "condition": "Night-time"
         },
         {
           "id": "psycrop-maker",
@@ -20568,7 +21073,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +1 Psycrop for every 4 Psycrops grown.",
+          "condition": "Farming Psycrops"
         }
       ],
       "learnSchedule": {
@@ -20819,7 +21326,16 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "psychic",
-          "power": null
+          "power": null,
+          "description": "Stun target enemy for 2s for each buff it has.",
+          "classes": [
+            "debuff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -20839,7 +21355,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Stun target enemy for 2s for each buff it has."
         },
         {
           "id": "psychic-claws",
@@ -20857,7 +21374,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low damage to 2 random targets. Swap their slots."
         },
         {
           "id": "teleport",
@@ -20875,7 +21393,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Swap with target ally. Both gain +20% Skill Gauge."
         },
         {
           "id": "regal",
@@ -20893,7 +21412,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Yakkamon lose 5 ATK for this battle each time they attack you."
         },
         {
           "id": "feline-grace",
@@ -20910,7 +21430,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Reduce stamina consumption by 25%.",
+          "condition": "Working"
         },
         {
           "id": "monomania",
@@ -20927,7 +21449,8 @@
             42,
             65
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain +10% work speed per hour worked, up to +100%. Working another job resets progress."
         }
       ],
       "learnSchedule": {
@@ -21178,7 +21701,17 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "spirit",
-          "power": "1% current HP per second for 15 seconds"
+          "power": "1% current HP per second for 15 seconds",
+          "description": "For 15s, target enemy takes 1% of its current HP as Spirit damage every second.",
+          "classes": [
+            "attack",
+            "debuff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -21199,7 +21732,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 15s, target enemy takes 1% of its current HP as Spirit damage every second."
         },
         {
           "id": "reform",
@@ -21217,7 +21751,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain Shield equal to missing HP. Exhaust yourself for this battle."
         },
         {
           "id": "phase-through",
@@ -21235,7 +21770,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, your autoattacks hit all enemies."
         },
         {
           "id": "spell-tag",
@@ -21252,7 +21788,9 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Every worker has a 10% chance to not use stamina.",
+          "condition": "Working"
         },
         {
           "id": "between-two-worlds",
@@ -21269,7 +21807,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Jobs consume twice as much stamina and produce twice as many resources."
         }
       ],
       "learnSchedule": {
@@ -21505,7 +22044,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "dark",
-          "power": null
+          "power": null,
+          "description": "Disable your autoattacks. Gain +60 ATK for this battle.",
+          "classes": [
+            "buff",
+            "debuff"
+          ],
+          "levelBand": [
+            20,
+            35
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -21526,7 +22075,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Dark damage to target enemy. Echo."
         },
         {
           "id": "prowl",
@@ -21544,7 +22094,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Disable your autoattacks. Gain +60 ATK for this battle."
         },
         {
           "id": "ambush",
@@ -21561,7 +22112,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal medium Dark damage, hitting 3 times if target has used no skills this battle."
         },
         {
           "id": "night-owl",
@@ -21578,7 +22130,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Every 60s, 50% chance to regain 1 stamina chunk.",
+          "condition": "Night-time"
         }
       ],
       "learnSchedule": {
@@ -21816,7 +22370,16 @@
           "usage": "battle",
           "rarity": "legendary",
           "type": "psychic",
-          "power": null
+          "power": null,
+          "description": "For this battle, heal for 10% current HP whenever target enemy uses a skill.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            45,
+            60
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": null,
@@ -21836,7 +22399,8 @@
             45,
             60
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, heal for 10% current HP whenever target enemy uses a skill."
         },
         {
           "id": "harmonize",
@@ -21854,7 +22418,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, set all allies' ATK, DEF and SPD to the highest allied value for each stat."
         },
         {
           "id": "mind-shuffle",
@@ -21871,7 +22436,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Confuse target enemy for 12s."
         },
         {
           "id": "queens-slap",
@@ -21889,7 +22455,8 @@
             1,
             1
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Psychic damage. Gain +2% Skill Gauge."
         },
         {
           "id": "narcissism",
@@ -21907,7 +22474,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Psychic damage to all enemies. +10 Power per non-Psychic Yakkamon in combat."
         },
         {
           "id": "solitary",
@@ -21924,7 +22492,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 50%.",
+          "condition": "Only one on this kind of job"
         },
         {
           "id": "quick-study",
@@ -21941,7 +22511,9 @@
             10,
             20
           ],
-          "pending": true
+          "pending": true,
+          "description": "Gain +100% XP.",
+          "condition": "Training"
         }
       ],
       "learnSchedule": {
@@ -22175,7 +22747,16 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "dragon",
-          "power": null
+          "power": null,
+          "description": "Gain 20 Shield for every full 100 max HP.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            35,
+            50
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": {
@@ -22201,7 +22782,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Gain 20 Shield for every full 100 max HP."
         },
         {
           "id": "forced-link",
@@ -22219,7 +22801,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Link all enemies this battle. Each deals 20% of damage taken as Spirit damage to the others."
         },
         {
           "id": "presence",
@@ -22237,7 +22820,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Taunt all enemies for 24s."
         },
         {
           "id": "dragon-mark",
@@ -22254,7 +22838,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Target enemy takes 50% more Dragon damage for 12s."
         },
         {
           "id": "unsleeping",
@@ -22271,7 +22856,8 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Never uses stamina. Aura: other Yakkamon have a 50% chance to not use stamina."
         }
       ],
       "learnSchedule": {
@@ -22494,7 +23080,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "water",
-          "power": 90
+          "power": 90,
+          "description": "Deal massive Water damage to all enemies. Exhaust yourself for this battle.",
+          "classes": [
+            "aoe",
+            "attack"
+          ],
+          "levelBand": [
+            35,
+            50
+          ],
+          "pending": false
         },
         {
           "id": "tidal-cataclysm",
@@ -22503,7 +23099,17 @@
           "usage": "battle",
           "rarity": "legendary",
           "type": "water",
-          "power": 100
+          "power": 100,
+          "description": "Deal massive Water damage. Surviving target loses 30 ATK, DEF and SPD for this battle.",
+          "classes": [
+            "attack",
+            "debuff"
+          ],
+          "levelBand": [
+            45,
+            70
+          ],
+          "pending": false
         },
         {
           "id": "typhoon",
@@ -22512,7 +23118,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "water",
-          "power": 150
+          "power": 150,
+          "description": "Deal high Water damage, split between all enemies.",
+          "classes": [
+            "aoe",
+            "attack"
+          ],
+          "levelBand": [
+            35,
+            50
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": {
@@ -22538,7 +23154,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, target enemy gains +30 ATK and you Taunt each other."
         },
         {
           "id": "tidal-maw",
@@ -22556,7 +23173,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Water damage to target enemy. Pull it 1."
         },
         {
           "id": "maelstrom",
@@ -22574,7 +23192,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal massive Water damage to all enemies. Exhaust yourself for this battle."
         },
         {
           "id": "tidal-cataclysm",
@@ -22592,7 +23211,8 @@
             45,
             70
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal massive Water damage. Surviving target loses 30 ATK, DEF and SPD for this battle."
         },
         {
           "id": "reef-stream",
@@ -22611,7 +23231,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, Water or Dragon Yakkamon gain +20% DEF/SPD. All others lose 20% DEF/SPD."
         },
         {
           "id": "tidecaller",
@@ -22628,7 +23249,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 100%.",
+          "condition": "Irrigating or Gathering Water"
         },
         {
           "id": "resonance",
@@ -22645,7 +23268,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Produce twice as many resources. Aura: other Yakkamon have a 25% chance to do the same."
         }
       ],
       "learnSchedule": {
@@ -22868,7 +23492,17 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "electric",
-          "power": 60
+          "power": 60,
+          "description": "Deal high Electric damage to target enemy. Exhaust it for 6s.",
+          "classes": [
+            "attack",
+            "debuff"
+          ],
+          "levelBand": [
+            35,
+            50
+          ],
+          "pending": false
         },
         {
           "id": "railgun",
@@ -22877,14 +23511,24 @@
           "usage": "battle",
           "rarity": "legendary",
           "type": "electric",
-          "power": 90
+          "power": 90,
+          "description": "Deal massive Electric damage to all enemies. Exhaust yourself for this battle.",
+          "classes": [
+            "aoe",
+            "attack"
+          ],
+          "levelBand": [
+            1,
+            10
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": {
         "id": "storm-charged",
         "dexId": "#491",
         "name": "Storm Charged",
-        "description": "Aura: all Yakkamon work and recover stamina twice as fast. Nodes regrow twice as fast.",
+        "description": "Aura: all Yakkamon work twice as fast and gain +2 stamina chunks for 1h after resting. Nodes regrow twice as fast.",
         "inGameConfigured": true
       },
       "speciesSkills": [
@@ -22904,7 +23548,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal high Electric damage to target enemy. Exhaust it for 6s."
         },
         {
           "id": "static-cloud",
@@ -22922,7 +23567,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "All allies gain Static Fur for 12s."
         },
         {
           "id": "storm-conduit",
@@ -22940,7 +23586,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "For 12s, all allies' autoattacks deal additional low Electric and Wind damage."
         },
         {
           "id": "storm-blast",
@@ -22958,7 +23605,8 @@
             45,
             60
           ],
-          "pending": false
+          "pending": false,
+          "description": "Retreat target enemy, replacing it with a random Reserve. Exhaust the replacement for 6s."
         },
         {
           "id": "overcharged-core",
@@ -22975,7 +23623,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "For this battle, gain +10% Skill Gauge whenever any Yakkamon uses an Electric skill."
         },
         {
           "id": "static-charge",
@@ -22992,7 +23641,8 @@
             1,
             10
           ],
-          "pending": true
+          "pending": true,
+          "description": "All training Yakkamon gain +50% training speed."
         },
         {
           "id": "thunderous-pace",
@@ -23009,7 +23659,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 200%. Increase stamina consumption by 20%."
         },
         {
           "id": "storm-charged",
@@ -23026,7 +23677,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Aura: all Yakkamon work twice as fast and gain +2 stamina chunks for 1h after resting. Nodes regrow twice as fast."
         }
       ],
       "learnSchedule": {
@@ -23249,7 +23901,16 @@
           "usage": "battle",
           "rarity": "uncommon",
           "type": "grass",
-          "power": null
+          "power": null,
+          "description": "Regenerate 5% of current HP every 3s for this battle.",
+          "classes": [
+            "buff"
+          ],
+          "levelBand": [
+            10,
+            20
+          ],
+          "pending": false
         },
         {
           "id": "solar-flare",
@@ -23258,14 +23919,24 @@
           "usage": "battle",
           "rarity": "legendary",
           "type": "fire",
-          "power": 100
+          "power": 100,
+          "description": "Deal massive Fire damage to all Yakkamon. Exhaust yourself for this battle.",
+          "classes": [
+            "attack",
+            "aoe"
+          ],
+          "levelBand": [
+            35,
+            50
+          ],
+          "pending": false
         }
       ],
       "legendaryAura": {
         "id": "dragon-regeneration",
         "dexId": null,
         "name": "Dragon Regeneration",
-        "description": "Passive dragon farm regeneration aura (always-on).",
+        "description": "Regains 5% of max HP each turn",
         "inGameConfigured": false
       },
       "speciesSkills": [
@@ -23284,7 +23955,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Regenerate 5% of current HP every 3s for this battle."
         },
         {
           "id": "thorned-crown",
@@ -23301,7 +23973,8 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal current DEF as Dragon damage to target enemy."
         },
         {
           "id": "final-blossom",
@@ -23319,7 +23992,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Lose all DEF and gain the amount lost as ATK."
         },
         {
           "id": "sanctuary",
@@ -23337,7 +24011,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "All allies gain 60 Shield."
         },
         {
           "id": "growth-surge",
@@ -23355,7 +24030,8 @@
             35,
             50
           ],
-          "pending": false
+          "pending": false,
+          "description": "Duplicate all buff and debuff instances on target Yakkamon."
         },
         {
           "id": "pollen-storm",
@@ -23374,7 +24050,8 @@
             20,
             35
           ],
-          "pending": false
+          "pending": false,
+          "description": "Deal low Grass damage to all enemies. Gain the total damage dealt as Shield."
         },
         {
           "id": "verdant-touch",
@@ -23391,7 +24068,9 @@
             1,
             10
           ],
-          "pending": false
+          "pending": false,
+          "description": "Increase work speed by 100%.",
+          "condition": "Farming"
         },
         {
           "id": "bountiful-bloom",
@@ -23408,7 +24087,9 @@
             10,
             20
           ],
-          "pending": false
+          "pending": false,
+          "description": "Produce +1 crop per harvest.",
+          "condition": "Farming"
         }
       ],
       "learnSchedule": {
