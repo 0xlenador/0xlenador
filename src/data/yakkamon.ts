@@ -64,6 +64,7 @@ export interface YakkaBuildSnapshot {
     wave1StartedAt: string
     wave1Limit: number
     wave2Limit: number
+    wave3Limit?: number
     wave2Start: string
     wave2End: string
     totalRanked: number
@@ -153,18 +154,19 @@ export function getYakkaBuildSnapshot(): YakkaBuildSnapshot {
       metadataBaseUrl: "https://api.yakkamon.com/metadata/",
     },
     earlyAccess: {
-      status: "wave-2-live",
+      status: "wave-3-live",
       wave1StartedAt: "2026-11-30T00:00:00Z",
       wave1Limit: 1000,
       wave2Limit: 5000,
+      wave3Limit: 20000,
       wave2Start: "2026-12-07T00:00:00Z",
       wave2End: "2026-12-21T00:00:00Z",
-      totalRanked: 125964,
-      admittedCount: 4788,
+      totalRanked: 126222,
+      admittedCount: 9772,
     },
     signups: {
-      claimed: 174755,
-      remaining: 325245,
+      claimed: 175087,
+      remaining: 324913,
       total: 500000,
       tier: "BASIC",
     },

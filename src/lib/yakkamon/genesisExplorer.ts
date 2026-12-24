@@ -439,21 +439,28 @@ export function initGenesisExplorer(): void {
           row.rawRec.sta = FIXED_FARMER_STAMINA
           rowChanged = true
         }
-        if (enriched.combatSkills.length > 0) {
+        const skillsChanged = (prev: string[], next: string[]) =>
+          prev.length !== next.length || prev.some((v, idx) => v !== next[idx])
+
+        if (enriched.combatSkills.length > 0 && skillsChanged(row.cs, enriched.combatSkills)) {
           row.cs = enriched.combatSkills
           row.rawRec.cs = enriched.combatSkills
+          rowChanged = true
         }
-        if (enriched.combatSkillsToLearn.length >= 0 && row.cLv !== null) {
+        if (row.cLv !== null && skillsChanged(row.csl, enriched.combatSkillsToLearn)) {
           row.csl = enriched.combatSkillsToLearn
           row.rawRec.csl = enriched.combatSkillsToLearn
+          rowChanged = true
         }
-        if (enriched.farmSkills.length > 0) {
+        if (enriched.farmSkills.length > 0 && skillsChanged(row.fs, enriched.farmSkills)) {
           row.fs = enriched.farmSkills
           row.rawRec.fs = enriched.farmSkills
+          rowChanged = true
         }
-        if (enriched.farmSkillsToLearn.length >= 0 && row.fLv !== null) {
+        if (row.fLv !== null && skillsChanged(row.fsl, enriched.farmSkillsToLearn)) {
           row.fsl = enriched.farmSkillsToLearn
           row.rawRec.fsl = enriched.farmSkillsToLearn
+          rowChanged = true
         }
 
         if (rowChanged) {

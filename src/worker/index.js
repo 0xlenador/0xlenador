@@ -598,27 +598,31 @@ async function refreshYakkaData(env, { force = false } = {}) {
     } catch (_) {}
   }
 
-  if (!force && kvParsed?.lastUpdated) {
-    const lastTs = Date.parse(kvParsed.lastUpdated)
-    if (Number.isFinite(lastTs) && Date.now() - lastTs < YAKKA_REFRESH_INTERVAL_MS) {
-      results.yakka_data = "skipped (<24h)"
-      return results
-    }
-  }
-
-  let baseYakka = null
+  let assetYakka = null
   try {
     const assetRes = await env.ASSETS.fetch(
       new Request("https://0xlenador.xyz/api/yakka/yakka_data.json"),
     )
     if (assetRes.ok) {
-      baseYakka = await assetRes.json()
+      assetYakka = await assetRes.json()
     }
   } catch (_) {}
 
-  if (!baseYakka) {
-    baseYakka = kvParsed
+  if (!force && kvParsed?.lastUpdated) {
+    const lastTs = Date.parse(kvParsed.lastUpdated)
+    const assetTs = assetYakka?.lastUpdated ? Date.parse(assetYakka.lastUpdated) : Number.NaN
+    const assetIsNewer = Number.isFinite(assetTs) && Number.isFinite(lastTs) && assetTs > lastTs
+    if (
+      !assetIsNewer &&
+      Number.isFinite(lastTs) &&
+      Date.now() - lastTs < YAKKA_REFRESH_INTERVAL_MS
+    ) {
+      results.yakka_data = "skipped (<24h)"
+      return results
+    }
   }
+
+  let baseYakka = assetYakka ? structuredClone(assetYakka) : kvParsed
 
   if (!baseYakka) {
     baseYakka = {
@@ -672,12 +676,25 @@ async function refreshYakkaData(env, { force = false } = {}) {
   if (lbRes.status === "fulfilled" && lbRes.value.ok) {
     const lb = await lbRes.value.json().catch(() => null)
     if (lb && typeof lb.total === "number") {
+      const wave1Limit = lb.firstWave ?? baseYakka.earlyAccess?.wave1Limit ?? 1000
+      const wave2Limit = lb.secondWave ?? baseYakka.earlyAccess?.wave2Limit ?? 5000
+      const wave3Limit = lb.thirdWave ?? baseYakka.earlyAccess?.wave3Limit ?? 20000
+      const admittedCount = lb.admitted ?? baseYakka.earlyAccess?.admittedCount ?? 1028
+      const status =
+        admittedCount > wave2Limit
+          ? "wave-3-live"
+          : admittedCount > wave1Limit
+            ? "wave-2-live"
+            : baseYakka.earlyAccess?.status || "wave-1-live"
+
       baseYakka.earlyAccess = {
         ...baseYakka.earlyAccess,
-        wave1Limit: lb.firstWave ?? baseYakka.earlyAccess?.wave1Limit ?? 1000,
-        wave2Limit: lb.secondWave ?? baseYakka.earlyAccess?.wave2Limit ?? 5000,
+        status,
+        wave1Limit,
+        wave2Limit,
+        wave3Limit,
         totalRanked: lb.total,
-        admittedCount: lb.admitted ?? baseYakka.earlyAccess?.admittedCount ?? 1028,
+        admittedCount,
       }
       updatedParts += 1
     }
