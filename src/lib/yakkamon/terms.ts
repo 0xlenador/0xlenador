@@ -128,14 +128,10 @@ const SKILL_CONDITION_TERMS: Record<string, BilingualTerm> = {
   working: { es: "Trabajando", en: "Working" },
 }
 
-const BASIC_ATTACK_TERMS: Record<string, BilingualTerm> = {
-  tackle: { es: "Placaje", en: "Tackle" },
-  ember: { es: "Ascuas", en: "Ember" },
-  "water jet": { es: "Chorro de Agua", en: "Water Jet" },
-  "razor leaf": { es: "Hoja Afilada", en: "Razor Leaf" },
-  gust: { es: "Ráfaga", en: "Gust" },
-  spark: { es: "Chispa", en: "Spark" },
-  sting: { es: "Aguijón", en: "Sting" },
+const WORK_PACE_TERMS: Record<string, BilingualTerm> = {
+  lazy: { es: "Perezoso", en: "Lazy" },
+  steady: { es: "Constante", en: "Steady" },
+  speedy: { es: "Veloz", en: "Speedy" },
 }
 
 function lookupTerm(
@@ -199,7 +195,7 @@ export function localizeSkillCondition(raw: string | null | undefined, lang: Yak
   return lookupTerm(SKILL_CONDITION_TERMS, raw, lang)
 }
 
-/** Traduce el nombre de un ataque básico ("Ember" → "Brasas"). */
-export function localizeBasicAttackName(raw: string | null | undefined, lang: YakkaLang): string {
-  return lookupTerm(BASIC_ATTACK_TERMS, raw, lang)
+/** Traduce el ritmo de trabajo oficial de un Granjero ("steady" → "Constante"). */
+export function localizeWorkPace(raw: string | null | undefined, lang: YakkaLang): string {
+  return lookupTerm(WORK_PACE_TERMS, raw, lang)
 }

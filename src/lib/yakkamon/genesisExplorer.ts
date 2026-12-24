@@ -22,9 +22,10 @@ import {
 import {
   FARM_MAX_LEVEL,
   FIXED_FARMER_STAMINA,
-  calcActionsPerSec,
   calcFarmerWorkSpeedBonusPct,
   calcFarmerWorkSpeedPerLevel,
+  getFarmerWorkPace,
+  type FarmerWorkPace,
 } from "./mechanics"
 import {
   localizeBuild,
@@ -32,6 +33,7 @@ import {
   localizeOrigin,
   localizeRarity,
   localizeRole,
+  localizeWorkPace,
   type YakkaLang,
 } from "./terms"
 
@@ -96,9 +98,9 @@ interface ExplorerRow {
   def: number | null
   spd: number | null
   combatTotal: number | null
-  atkRate: number | null
   fLv: number | null
   sta: number | null
+  workPace: FarmerWorkPace | null
   workSpeed: number | null
   workSpeedLv10: number | null
   workSpeedPerLv: number | null
@@ -144,6 +146,12 @@ const TIER_PILL_STYLES: Record<string, string> = {
   F: "bg-zinc-500/20 text-zinc-300 border-zinc-400/30",
 }
 
+const PACE_PILL_STYLES: Record<FarmerWorkPace, string> = {
+  speedy: "bg-[#f2b227]/20 text-[#fcd36d] border-[#f2b227]/45",
+  steady: "bg-[#46bb48]/15 text-[#7ee080] border-[#46bb48]/35",
+  lazy: "bg-[#8f8578]/20 text-[#c9bfb2] border-[#8f8578]/40",
+}
+
 const BATCH_URLS: Record<"legendary" | "rare" | "uncommon", string> = {
   legendary: "/api/yakka/genesis/legendary.json",
   rare: "/api/yakka/genesis/rare.json",
@@ -187,6 +195,15 @@ function buildRowsFromBatch(data: GenesisJsonFile): ExplorerRow[] {
     const fs = rec.fs || []
     const fsl = rec.fsl || []
 
+    const fLv = rec.fLv ?? null
+    const isFarmRole = fLv !== null || rec.sta !== undefined || role.toLowerCase() !== "fighter"
+    const workPace = isFarmRole ? getFarmerWorkPace(tier) : null
+    const workSpeed = isFarmRole ? calcFarmerWorkSpeedBonusPct(rarity, tier, fLv ?? 1) : null
+    const workSpeedLv10 = isFarmRole
+      ? calcFarmerWorkSpeedBonusPct(rarity, tier, FARM_MAX_LEVEL)
+      : null
+    const workSpeedPerLv = isFarmRole ? calcFarmerWorkSpeedPerLevel(rarity, tier) : null
+
     const searchBase = [
       `#${rec.id}`,
       String(rec.id),
@@ -195,6 +212,8 @@ function buildRowsFromBatch(data: GenesisJsonFile): ExplorerRow[] {
       role,
       build,
       tier,
+      workPace || "",
+      workPace ? localizeWorkPace(workPace, "es") : "",
       sig,
       ...cs,
       ...csl,
@@ -203,14 +222,6 @@ function buildRowsFromBatch(data: GenesisJsonFile): ExplorerRow[] {
     ]
       .join(" ")
       .toLowerCase()
-
-    const fLv = rec.fLv ?? null
-    const isFarmRole = fLv !== null || rec.sta !== undefined || role.toLowerCase() !== "fighter"
-    const workSpeed = isFarmRole ? calcFarmerWorkSpeedBonusPct(rarity, tier, fLv ?? 1) : null
-    const workSpeedLv10 = isFarmRole
-      ? calcFarmerWorkSpeedBonusPct(rarity, tier, FARM_MAX_LEVEL)
-      : null
-    const workSpeedPerLv = isFarmRole ? calcFarmerWorkSpeedPerLevel(rarity, tier) : null
 
     out[i] = {
       id: rec.id,
@@ -229,9 +240,9 @@ function buildRowsFromBatch(data: GenesisJsonFile): ExplorerRow[] {
       def,
       spd,
       combatTotal,
-      atkRate: spd !== null ? calcActionsPerSec(spd) : null,
       fLv,
       sta: isFarmRole ? FIXED_FARMER_STAMINA : null,
+      workPace,
       workSpeed,
       workSpeedLv10,
       workSpeedPerLv,
@@ -425,7 +436,6 @@ export function initGenesisExplorer(): void {
         if (liveSpd !== null && liveSpd !== row.spd) {
           row.spd = liveSpd
           row.rawRec.spd = liveSpd
-          row.atkRate = calcActionsPerSec(liveSpd)
           rowChanged = true
         }
         if (row.hp !== null && row.atk !== null && row.def !== null && row.spd !== null) {
@@ -700,10 +710,11 @@ export function initGenesisExplorer(): void {
       spTd.appendChild(spWrap)
       tr.appendChild(spTd)
 
-      // 3. Rol, Build y Growth Tier
+      // 3. Rol, Arquetipo (Combate) y Ritmo de trabajo (Granja)
       const rbTd = el("td", "min-w-[170px]")
       const rbTop = el("div", "flex items-center gap-1.5 flex-wrap")
       const rKey = row.role.toLowerCase()
+      const isPureFarmer = rKey === "farmer"
       const roleBadgeCls =
         rKey === "hybrid"
           ? "bg-purple-500/15 text-purple-200 border-purple-400/35"
@@ -723,7 +734,7 @@ export function initGenesisExplorer(): void {
       roleSpan.appendChild(document.createTextNode(localizeRole(row.role, lang)))
       rbTop.appendChild(roleSpan)
 
-      if (row.tier) {
+      if (!isPureFarmer && row.tier) {
         const tCls = TIER_PILL_STYLES[row.tier] || TIER_PILL_STYLES.B
         rbTop.appendChild(
           el(
@@ -734,16 +745,36 @@ export function initGenesisExplorer(): void {
         )
       }
 
-      const rbBot = el("div", "flex items-center gap-1.5 mt-1 text-[10px] font-mono text-white/75")
-      const bKey = row.build.replace(/\s+/g, "").toLowerCase()
-      if (BUILD_ICONS[bKey]) {
-        const bImg = el("img", "w-3.5 h-3.5 object-contain shrink-0")
-        bImg.src = BUILD_ICONS[bKey]
-        bImg.alt = ""
-        rbBot.appendChild(bImg)
+      if (row.workPace) {
+        const pCls = PACE_PILL_STYLES[row.workPace]
+        rbTop.appendChild(
+          el(
+            "span",
+            `inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold ${pCls}`,
+            localizeWorkPace(row.workPace, lang),
+          ),
+        )
       }
-      rbBot.appendChild(document.createTextNode(localizeBuild(row.build, lang) || row.build))
-      rbTd.append(rbTop, rbBot)
+
+      if (isPureFarmer) {
+        const rbBot = el("div", "text-[10px] font-mono text-white/55 mt-1")
+        rbBot.textContent = `⚡ ${FIXED_FARMER_STAMINA} · ${viewerI18n.modalWorkPace}`
+        rbTd.append(rbTop, rbBot)
+      } else {
+        const rbBot = el(
+          "div",
+          "flex items-center gap-1.5 mt-1 text-[10px] font-mono text-white/75",
+        )
+        const bKey = row.build.replace(/\s+/g, "").toLowerCase()
+        if (BUILD_ICONS[bKey]) {
+          const bImg = el("img", "w-3.5 h-3.5 object-contain shrink-0")
+          bImg.src = BUILD_ICONS[bKey]
+          bImg.alt = ""
+          rbBot.appendChild(bImg)
+        }
+        rbBot.appendChild(document.createTextNode(localizeBuild(row.build, lang) || row.build))
+        rbTd.append(rbTop, rbBot)
+      }
       tr.appendChild(rbTd)
 
       // 4. Niveles (Combate / Granja)
@@ -798,7 +829,7 @@ export function initGenesisExplorer(): void {
       )
       tr.appendChild(defTd)
 
-      // 8. VEL + atk/s
+      // 8. VEL
       const spdTd = el("td", "whitespace-nowrap !text-right font-mono tabular-nums")
       spdTd.appendChild(
         el(
@@ -807,11 +838,6 @@ export function initGenesisExplorer(): void {
           row.spd !== null ? row.spd.toLocaleString() : "—",
         ),
       )
-      if (row.atkRate !== null) {
-        spdTd.appendChild(
-          el("div", "text-[10px] text-amber-200/70", `${row.atkRate.toFixed(2)} atk/s`),
-        )
-      }
       tr.appendChild(spdTd)
 
       // 9. Total Combate / Velocidad de Trabajo Granja

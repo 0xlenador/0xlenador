@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": 2,
+    "version": 3,
     "source": "yakkamon.com",
     "activeSpeciesCount": 39,
     "totalDexSlots": 60,
@@ -34,6 +34,22 @@
           "pinPercentPerLevel": 2,
           "topRung": 14,
           "topTimes": 3.25
+        },
+        "earlyAccessMaxCombatLevel": 30,
+        "farmerWorkPace": {
+          "lazy": [
+            "F",
+            "E"
+          ],
+          "steady": [
+            "D",
+            "C",
+            "B"
+          ],
+          "speedy": [
+            "A",
+            "S"
+          ]
         }
       },
       "archetypeModifiers": {
@@ -126,11 +142,6 @@
           "rare",
           "legendary"
         ]
-      },
-      "basicAttackSpeed": {
-        "formula": "3 - 2 * exp(-spd / 200)",
-        "minAtkPerSec": 1,
-        "maxAtkPerSec": 3
       }
     }
   },
@@ -5429,7 +5440,7 @@
             20
           ],
           "pending": false,
-          "description": "Deal medium damage to target enemy. Heal for 50 HP."
+          "description": "Deal medium Grass damage to target enemy. Heal for 50 HP."
         },
         {
           "id": "dexterous",
@@ -6360,7 +6371,7 @@
             35
           ],
           "pending": false,
-          "description": "Deal high damage to target enemy. Ignore its DEF."
+          "description": "Deal high Water damage to target enemy. Ignore its DEF."
         },
         {
           "id": "crab-walk",
@@ -7718,7 +7729,7 @@
           "rarity": "common",
           "type": "rock",
           "power": null,
-          "description": "Gain +120 DEF for 12s. This bonus decays by 12 every second.",
+          "description": "Gain +120 DEF for 12s. This bonus decays by 10 every second.",
           "classes": [
             "buff"
           ],
@@ -7747,7 +7758,7 @@
             10
           ],
           "pending": false,
-          "description": "Gain +120 DEF for 12s. This bonus decays by 12 every second."
+          "description": "Gain +120 DEF for 12s. This bonus decays by 10 every second."
         },
         {
           "id": "smash",
@@ -16033,7 +16044,7 @@
           "rarity": "common",
           "type": "bug",
           "power": 25,
-          "description": "Deal low damage to target enemy. Shove it 1.",
+          "description": "Deal low Bug damage to target enemy. Shove it 1.",
           "classes": [
             "attack",
             "debuff"
@@ -16063,7 +16074,7 @@
             10
           ],
           "pending": false,
-          "description": "Deal very low damage to a random enemy 6 times."
+          "description": "Deal very low Bug damage to a random enemy 6 times."
         },
         {
           "id": "crown-charge",
@@ -16082,7 +16093,7 @@
             10
           ],
           "pending": false,
-          "description": "Deal low damage to target enemy. Shove it 1."
+          "description": "Deal low Bug damage to target enemy. Shove it 1."
         },
         {
           "id": "nibble",
@@ -16101,7 +16112,7 @@
             20
           ],
           "pending": false,
-          "description": "Deal 1% of target's max HP as damage. +1% for each use this battle."
+          "description": "Deal 1% of target's max HP as Bug damage. +1% for each use this battle."
         },
         {
           "id": "critter-union",
@@ -18708,7 +18719,7 @@
           "rarity": "rare",
           "type": "bug",
           "power": 25,
-          "description": "Deal low damage. Shove it to the back slot.",
+          "description": "Deal low Bug damage. Shove it to the back slot.",
           "classes": [
             "attack",
             "reposition"
@@ -18739,7 +18750,7 @@
             20
           ],
           "pending": false,
-          "description": "Deal low damage. Shove it to the back slot."
+          "description": "Deal low Bug damage. Shove it to the back slot."
         },
         {
           "id": "venomous-bite",
@@ -21336,8 +21347,8 @@
           "usage": "battle",
           "rarity": "rare",
           "type": "psychic",
-          "power": null,
-          "description": "Stun target enemy for 2s for each buff it has.",
+          "power": 40,
+          "description": "Deal medium Psychic damage to target enemy. Stun it for 2s for each buff it has.",
           "classes": [
             "debuff"
           ],
@@ -21360,13 +21371,13 @@
           "classes": [
             "debuff"
           ],
-          "power": null,
+          "power": 40,
           "levelBand": [
             10,
             20
           ],
           "pending": false,
-          "description": "Stun target enemy for 2s for each buff it has."
+          "description": "Deal medium Psychic damage to target enemy. Stun it for 2s for each buff it has."
         },
         {
           "id": "psychic-claws",
@@ -21379,13 +21390,13 @@
             "aoe",
             "attack"
           ],
-          "power": 25,
+          "power": 40,
           "levelBand": [
             10,
             20
           ],
           "pending": false,
-          "description": "Deal low damage to 2 random targets. Swap their slots."
+          "description": "Deal medium Psychic damage to 2 random targets. Swap their slots."
         },
         {
           "id": "teleport",
@@ -21404,7 +21415,7 @@
             20
           ],
           "pending": false,
-          "description": "Swap with target ally. Both gain +20% Skill Gauge."
+          "description": "Swap with target ally. Both gain +40% Skill Gauge."
         },
         {
           "id": "regal",
@@ -21423,7 +21434,7 @@
             20
           ],
           "pending": false,
-          "description": "Yakkamon lose 5 ATK for this battle each time they attack you."
+          "description": "For 24s, Yakkamon lose 5 ATK and 5 DEF each time they attack you."
         },
         {
           "id": "feline-grace",
@@ -22773,7 +22784,7 @@
         "id": "unsleeping",
         "dexId": "#485",
         "name": "Unsleeping",
-        "description": "Never uses stamina. Aura: other Yakkamon have a 50% chance to not use stamina.",
+        "description": "Never uses stamina. Aura: other Yakkamon have a 75% chance to not use stamina. Yakkamon doing the same job never use stamina.",
         "inGameConfigured": true
       },
       "speciesSkills": [
@@ -22867,7 +22878,7 @@
             10
           ],
           "pending": false,
-          "description": "Never uses stamina. Aura: other Yakkamon have a 50% chance to not use stamina."
+          "description": "Never uses stamina. Aura: other Yakkamon have a 75% chance to not use stamina. Yakkamon doing the same job never use stamina."
         }
       ],
       "learnSchedule": {

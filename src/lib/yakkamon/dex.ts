@@ -320,6 +320,7 @@ export interface YakkaSpeciesCatalogData {
       roleSplit: {
         fighterChance: number
         farmerChance: number
+        earlyAccessMaxCombatLevel?: number
         maxCombatLevel: number
         maxFarmLevel: number
         milestones: Array<{ level: number; statPercent: number }>
@@ -329,6 +330,7 @@ export interface YakkaSpeciesCatalogData {
         hungryWorkSpeedMultiplier: number
         wellFedWorkSpeedPercent: number
         freeStaminaNodes: string[]
+        farmerWorkPace?: Record<string, string>
         farmerWorkSpeed: {
           pinRung: number
           pinPercentPerLevel: number
@@ -344,11 +346,6 @@ export interface YakkaSpeciesCatalogData {
         expBase: number
         rarityRanks: Record<string, number>
         scalingRarities: string[]
-      }
-      basicAttackSpeed: {
-        formula: string
-        minAtkPerSec: number
-        maxAtkPerSec: number
       }
     }
   }

@@ -17,12 +17,7 @@ import {
   type YakkaSpeciesCatalogData,
 } from "../../lib/yakkamon/dex"
 import { ELEMENT_DEFS, getOfficialTypeIcon } from "../../lib/yakkamon/elements"
-import { calcActionsPerSec } from "../../lib/yakkamon/mechanics"
-import {
-  localizeBasicAttackName,
-  localizeElementType,
-  type YakkaLang,
-} from "../../lib/yakkamon/terms"
+import { localizeElementType, type YakkaLang } from "../../lib/yakkamon/terms"
 
 interface Props {
   lang: YakkaLang
@@ -40,7 +35,6 @@ const jobFilterOrder = ["haul", "regen", "cook", "dig", "irrigate"]
 const clientI18n = {
   lang,
   showing: t("yakkamon.dex.filter.showing"),
-  atkPerSec: t("yakkamon.viewer.modal.atkPerSec"),
   powerShort: t("yakkamon.viewer.modal.power"),
   sigTag: t("yakkamon.viewer.modal.signatureTag"),
   pendingTag: t("yakkamon.viewer.modal.pendingTag"),
@@ -56,10 +50,6 @@ const clientI18n = {
   primaryStatLabel: t("yakkamon.dex.modal.primaryStatLabel"),
   roleSplitTitle: t("yakkamon.dex.modal.roleSplitTitle"),
   roleSplitDefault: t("yakkamon.dex.modal.roleSplitDefault"),
-  basicAttackTitle: t("yakkamon.dex.modal.basicAttackTitle"),
-  shapeSingle: t("yakkamon.dex.modal.shapeSingle"),
-  shapeLine: t("yakkamon.dex.modal.shapeLine"),
-  shapeCircle: t("yakkamon.dex.modal.shapeCircle"),
   matchupsTitle: t("yakkamon.dex.modal.matchupsTitle"),
   huntsTitle: t("yakkamon.dex.modal.huntsTitle"),
   resistedBy: t("yakkamon.dex.modal.resistedBy"),
@@ -73,11 +63,6 @@ const clientI18n = {
   auraTitle: t("yakkamon.dex.modal.auraTitle"),
   signatureTitle: t("yakkamon.dex.modal.signatureTitle"),
   speciesSkillsTitle: t("yakkamon.dex.modal.speciesSkillsTitle"),
-  learnScheduleTitle: t("yakkamon.dex.modal.learnScheduleTitle"),
-  startingSlotsTitle: t("yakkamon.dex.modal.startingSlotsTitle"),
-  poolEligibilityTitle: t("yakkamon.dex.modal.poolEligibilityTitle"),
-  poolSummaryTpl: t("yakkamon.dex.modal.poolSummaryTpl"),
-  defaultScheduleNote: t("yakkamon.dex.modal.defaultScheduleNote"),
   dietTitle: t("yakkamon.dex.modal.dietTitle"),
   feedGroupLabel: t("yakkamon.dex.modal.feedGroupLabel"),
   primaryFeedLabel: t("yakkamon.dex.modal.primaryFeedLabel"),
@@ -117,15 +102,7 @@ const clientI18n = {
   rarityRare: t("yakkamon.viewer.modal.rarityRare"),
   rarityLegendary: t("yakkamon.viewer.modal.rarityLegendary"),
   rarityGuaranteed: t("yakkamon.viewer.modal.rarityGuaranteed"),
-  weightLabel: t("yakkamon.dex.modal.weightLabel"),
   expansionLabel: t("yakkamon.dex.modal.expansionLabel"),
-  termSpecies: t("yakkamon.dex.modal.termSpecies"),
-  termType: t("yakkamon.dex.modal.termType"),
-  termGeneric: t("yakkamon.dex.modal.termGeneric"),
-  termCombat: t("yakkamon.dex.modal.termCombat"),
-  termWork: t("yakkamon.dex.modal.termWork"),
-  termDay: t("yakkamon.dex.modal.termDay"),
-  termNight: t("yakkamon.dex.modal.termNight"),
   termGate: t("yakkamon.dex.modal.termGate"),
   termRookie: t("yakkamon.dex.modal.termRookie"),
   termVeteran: t("yakkamon.dex.modal.termVeteran"),
@@ -490,7 +467,6 @@ const channelTagStyle: Record<string, string> = {
                   channelTagStyle[sp.safari.unlockChannel] ?? channelTagStyle.unreleased
                 const jobsKeyList = sp.farming.typeJobs.map((j) => j.job)
                 if (sp.farming.canIrrigate) jobsKeyList.push("irrigate")
-                const baseRate = calcActionsPerSec(sp.baseStats.spd)
                 const favSnackObj = catalog.snacks.find((sn) => sn.id === sp.diet.favoriteSnack)
                 const searchBlob = [
                   sp.name,
@@ -584,19 +560,12 @@ const channelTagStyle: Record<string, string> = {
                           <img src={sp.typeIcon} alt="" class="w-3.5 h-3.5 object-contain" />
                           <span>{localizeElementType(sp.type, lang)}</span>
                         </span>
-                        <span class="text-[10px] font-mono text-white/55">
-                          {localizeBasicAttackName(sp.basicAttack.name, lang)} (
-                          {sp.basicAttack.power})
-                        </span>
                       </div>
                       <div class="flex items-center gap-1.5 flex-wrap">
                         {sp.archetypes.map((arch) => (
                           <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.07] text-[10px] font-mono text-white/75">
                             <img src={arch.icon} alt="" class="w-3 h-3 object-contain shrink-0" />
-                            <span class="tabular-nums font-bold text-white">{arch.pct}%</span>
-                            <span class="hidden 2xl:inline">
-                              {localizeArchetype(arch.id, lang)}
-                            </span>
+                            <span>{localizeArchetype(arch.id, lang)}</span>
                           </span>
                         ))}
                       </div>
@@ -616,7 +585,6 @@ const channelTagStyle: Record<string, string> = {
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
                       <div class="font-bold text-amber-300">{sp.baseStats.spd}</div>
-                      <div class="text-[10px] text-amber-200/70">{baseRate.toFixed(2)} atk/s</div>
                     </td>
 
                     <td class="whitespace-nowrap !text-right font-mono tabular-nums">
@@ -781,7 +749,6 @@ const channelTagStyle: Record<string, string> = {
             <thead>
               <tr>
                 <th scope="col">{t("yakkamon.skills.table.colType")}</th>
-                <th scope="col">{t("yakkamon.dex.ref.basicCol")}</th>
                 <th scope="col">{t("yakkamon.dex.ref.strongCol")}</th>
                 <th scope="col">{t("yakkamon.dex.ref.weakCol")}</th>
                 <th scope="col">{t("yakkamon.dex.ref.resistsCol")}</th>
@@ -803,10 +770,6 @@ const channelTagStyle: Record<string, string> = {
                           <span>{localizeElementType(tp.id, lang)}</span>
                           <span class="opacity-65">({tp.speciesCount})</span>
                         </span>
-                      </td>
-                      <td class="whitespace-nowrap font-mono text-xs text-white">
-                        {localizeBasicAttackName(tp.basicAttack.name, lang)} ·{" "}
-                        {t("yakkamon.viewer.modal.power")} {tp.basicAttack.power}
                       </td>
                       <td>
                         <div class="flex flex-wrap gap-1">
@@ -1041,18 +1004,19 @@ const channelTagStyle: Record<string, string> = {
                     <div class="text-right font-mono text-[10px] shrink-0">
                       <div class="flex items-center justify-end gap-1 text-white/75">
                         {sw.timeOfDay === "day" && (
-                          <img src="/img/yakkamon/icons/day.png" alt="day" class="w-3 h-3" />
+                          <img src="/img/yakkamon/icons/day.png" alt="day" class="w-3.5 h-3.5" />
                         )}
                         {sw.timeOfDay === "night" && (
-                          <img src="/img/yakkamon/icons/night.png" alt="night" class="w-3 h-3" />
+                          <img
+                            src="/img/yakkamon/icons/night.png"
+                            alt="night"
+                            class="w-3.5 h-3.5"
+                          />
                         )}
-                        <span>w={sw.share}</span>
+                        {sw.timeOfDay === "any" && (
+                          <span class="text-white/50">{t("yakkamon.dex.modal.allDay")}</span>
+                        )}
                       </div>
-                      {sw.schedule && (
-                        <div class="text-amber-300">
-                          {sw.schedule.phase}/{sw.schedule.every}
-                        </div>
-                      )}
                     </div>
                   </button>
                 ))}
@@ -1157,6 +1121,7 @@ const channelTagStyle: Record<string, string> = {
 <!-- Modal de Ficha Oficial Completa (estilo gemelo a Mi Yakkamon) -->
 <div
   id="yakkadex-modal"
+  data-pagefind-ignore="all"
   role="dialog"
   aria-modal="true"
   aria-labelledby="dex-modal-title"
@@ -1280,17 +1245,12 @@ const channelTagStyle: Record<string, string> = {
   import { createElementPill, createMatchupDiagramSection } from "../../lib/yakkamon/elements"
   import {
     FREE_STAMINA_NODES,
-    getArchetypeWeights,
     getSpeciesWorkSpeedRangeLv10,
     getTypeMatchups,
   } from "../../lib/yakkamon/mechanics"
   import { renderDexSkillCard, type SkillSectionI18n } from "../../lib/yakkamon/skillsUi"
   import type { YakkaSkillCatalogEntry } from "../../lib/yakkamon/skillsUi"
-  import {
-    localizeBasicAttackName,
-    localizeElementType,
-    type YakkaLang,
-  } from "../../lib/yakkamon/terms"
+  import type { YakkaLang } from "../../lib/yakkamon/terms"
 
   interface DexPayload {
     catalog: YakkaSpeciesCatalogData
@@ -1313,14 +1273,6 @@ const channelTagStyle: Record<string, string> = {
 
     const locTerm = (key: string): string => {
       const tbl: Record<string, string> = {
-        species: i18n.termSpecies,
-        type: i18n.termType,
-        generic: i18n.termGeneric,
-        combat: i18n.termCombat,
-        battle: i18n.termCombat,
-        work: i18n.termWork,
-        day: i18n.termDay,
-        night: i18n.termNight,
         gate: i18n.termGate,
         rookie: i18n.termRookie,
         veteran: i18n.termVeteran,
@@ -1570,27 +1522,6 @@ const channelTagStyle: Record<string, string> = {
       }
       statsCard.appendChild(baseRow)
 
-      const basicBox = mk("div", "rounded-lg border border-white/10 bg-black/40 p-2.5 space-y-1")
-      basicBox.appendChild(
-        mk("div", "text-[10px] font-mono uppercase text-terminal-muted", i18n.basicAttackTitle),
-      )
-      const shapeDesc =
-        sp.basicAttack.shape.kind === "line"
-          ? i18n.shapeLine
-              .replace("{l}", String(sp.basicAttack.shape.length ?? 5))
-              .replace("{w}", String(sp.basicAttack.shape.width ?? 2))
-          : sp.basicAttack.shape.kind === "circle"
-            ? i18n.shapeCircle.replace("{r}", String(sp.basicAttack.shape.radius ?? 2.5))
-            : i18n.shapeSingle
-      basicBox.appendChild(
-        mk(
-          "div",
-          "text-xs font-mono font-bold text-amber-200",
-          `${localizeBasicAttackName(sp.basicAttack.name, i18n.lang)} · ${i18n.powerShort} ${sp.basicAttack.power} · ${shapeDesc} · ${localizeElementType(sp.basicAttack.element, i18n.lang)}`,
-        ),
-      )
-      statsCard.appendChild(basicBox)
-
       const splitBox = mk("div", "text-[11px] font-mono text-terminal-secondary pt-0.5")
       splitBox.textContent = sp.genesis
         ? `${i18n.roleSplitTitle}: ${sp.genesis.roleDistribution}`
@@ -1604,35 +1535,18 @@ const channelTagStyle: Record<string, string> = {
       )
       const archList = mk("div", "space-y-2")
       for (const arch of sp.archetypes) {
-        const item = mk(
-          "div",
-          "rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 space-y-1",
-        )
+        const item = mk("div", "rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-2")
         const row = mk("div", "flex items-center justify-between gap-2 text-xs font-mono")
         const left = mk("div", "flex items-center gap-2")
         left.appendChild(mkImg(arch.icon, "w-4 h-4 object-contain"))
         left.appendChild(mk("span", "font-bold text-white", localizeArchetype(arch.id, i18n.lang)))
-        left.appendChild(
-          mk(
-            "span",
-            "text-[10px] text-terminal-muted",
-            `(${i18n.primaryStatLabel} ${arch.primaryStat.toUpperCase()})`,
-          ),
+        const right = mk(
+          "span",
+          "text-[10px] text-emerald-300",
+          `${i18n.primaryStatLabel} ${arch.primaryStat.toUpperCase()}`,
         )
-        const right = mk("span", "font-bold text-emerald-300 tabular-nums", `${arch.pct}%`)
         row.append(left, right)
         item.appendChild(row)
-
-        const weights = getArchetypeWeights(arch.id)
-        if (weights) {
-          item.appendChild(
-            mk(
-              "div",
-              "text-[10px] font-mono text-terminal-muted tabular-nums",
-              `HP ${weights.hp}× · ATK ${weights.atk}× · DEF ${weights.def}× · SPD ${weights.spd}×`,
-            ),
-          )
-        }
         archList.appendChild(item)
       }
       archCard.appendChild(archList)
@@ -1751,71 +1665,6 @@ const channelTagStyle: Record<string, string> = {
         skillsCard.appendChild(poolGrid)
       }
 
-      const schedGrid = mk("div", "grid grid-cols-1 md:grid-cols-2 gap-3 pt-1")
-      const schedBox = mk("div", "rounded-lg border border-white/10 bg-black/35 p-3 space-y-2")
-      schedBox.appendChild(
-        mk(
-          "div",
-          "text-[10px] font-mono uppercase text-cyan-300 font-bold",
-          i18n.learnScheduleTitle,
-        ),
-      )
-      sp.learnSchedule.shown.forEach((step) => {
-        const poolsStr = Object.entries(step.pick.pools)
-          .map(([k, v]) => `${locTerm(k)} ${v}%`)
-          .join(" / ")
-        const usageStr = step.pick.usage ? ` [${locTerm(step.pick.usage)}]` : ""
-        schedBox.appendChild(
-          mk(
-            "div",
-            "text-[11px] font-mono text-terminal-secondary",
-            `${lvPrefix}${step.level}: ${poolsStr}${usageStr}`,
-          ),
-        )
-      })
-      if (sp.learnSchedule.usesDefaultSchedule) {
-        schedBox.appendChild(
-          mk("div", "text-[10px] font-mono text-terminal-muted", i18n.defaultScheduleNote),
-        )
-      }
-
-      const poolBox = mk("div", "rounded-lg border border-white/10 bg-black/35 p-3 space-y-2")
-      poolBox.appendChild(
-        mk(
-          "div",
-          "text-[10px] font-mono uppercase text-terminal-muted font-bold",
-          i18n.poolEligibilityTitle,
-        ),
-      )
-      poolBox.appendChild(
-        mk(
-          "div",
-          "text-[11px] font-mono text-terminal-secondary",
-          i18n.poolSummaryTpl
-            .replace("{sp}", String(sp.poolSummary.speciesCount))
-            .replace("{bt}", String(sp.poolSummary.battleSpeciesCount))
-            .replace("{wk}", String(sp.poolSummary.workSpeciesCount))
-            .replace("{tp}", String(sp.poolSummary.typeCount))
-            .replace("{gn}", String(sp.poolSummary.genericCount)),
-        ),
-      )
-      poolBox.appendChild(
-        mk(
-          "div",
-          "text-[10px] font-mono uppercase text-terminal-muted font-bold pt-1",
-          i18n.startingSlotsTitle,
-        ),
-      )
-      Object.entries(sp.learnSchedule.starting).forEach(([slotName, slotCfg]) => {
-        const pDesc = Object.entries(slotCfg.pools || {})
-          .map(([k, v]) => `${locTerm(k)} ${v}%`)
-          .join(" / ")
-        poolBox.appendChild(
-          mk("div", "text-[10px] font-mono text-terminal-muted", `${locTerm(slotName)}: ${pDesc}`),
-        )
-      })
-      schedGrid.append(schedBox, poolBox)
-      skillsCard.appendChild(schedGrid)
       modalBody.appendChild(skillsCard)
 
       // Section 4: Diet + Compatible Snacks & Section 5: Farm Profile
@@ -2044,8 +1893,7 @@ const channelTagStyle: Record<string, string> = {
               : sw.timeOfDay === "night"
                 ? i18n.nightOnly
                 : i18n.allDay
-          const schLbl = sw.schedule ? ` · ${locTerm(sw.schedule.phase)}/${sw.schedule.every}` : ""
-          item.textContent = `${sw.zoneName} (${localizeSafariSection(sw.section, i18n.lang)}) · ${timeLbl} · ${i18n.weightLabel}=${sw.share}${schLbl}`
+          item.textContent = `${sw.zoneName} (${localizeSafariSection(sw.section, i18n.lang)}) · ${timeLbl}`
           spGrid.appendChild(item)
         })
         obtainCard.appendChild(spGrid)

@@ -8,15 +8,15 @@ import {
   FIGHTER_MAX_LEVEL,
   FIXED_FARMER_STAMINA,
   GROWTH_TIERS,
-  calcActionsPerSec,
   calcFarmerWorkSpeedBonusPct,
   calcFarmerWorkSpeedPerLevel,
-  getCombatMilestonePct,
   getFarmPerks,
+  getFarmerWorkPace,
   getMonsterHunts,
   getStaminaBreakdown,
   getTypeMatchups,
   type FarmPerkItem,
+  type FarmerWorkPace,
 } from "./mechanics"
 import { createElementPill, createMatchupDiagramSection } from "./elements"
 import {
@@ -26,13 +26,13 @@ import {
   type YakkaSkillTranslationOverlay,
 } from "./skillsUi"
 import {
-  localizeBasicAttackName,
   localizeBuild,
   localizeElementType,
   localizeOrigin,
   localizeRarity,
   localizeRole,
   localizeStatus,
+  localizeWorkPace,
   type YakkaLang,
 } from "./terms"
 
@@ -75,6 +75,7 @@ export interface ViewerI18n {
   modalWorkSpeed: string
   modalWorkSpeedLv10: string
   modalWorkSpeedPerLv: string
+  modalWorkPace: string
   modalFixedBarNote: string
   modalCombatSkills: string
   modalCombatSkillsLearn: string
@@ -91,6 +92,7 @@ export interface ViewerI18n {
   statSpd: string
   statSta: string
   statWorkSpd: string
+  statWorkPace: string
   statBuild: string
   statFarmLv: string
   statSkill: string
@@ -101,8 +103,6 @@ export interface ViewerI18n {
   hybridBadge: string
   modalPower: string
   modalSignatureTag: string
-  modalAtkPerSec: string
-  modalBasicAtk: string
   modalMatchupTitle: string
   modalMatchupStrong: string
   modalMatchupWeak: string
@@ -125,7 +125,6 @@ export interface ViewerI18n {
   modalNodeRock: string
   modalNodeWater: string
   modalHunts: string
-  modalMilestoneBonus: string
   modalAtkStat: string
   modalDefStat: string
   modalSpdStat: string
@@ -291,6 +290,76 @@ const GROWTH_TIER_COLORS: Record<string, string> = {
   D: "bg-[#9a7fd1] shadow-[0_2px_0_rgba(0,0,0,0.4)]",
   E: "bg-[#b3a289] shadow-[0_2px_0_rgba(0,0,0,0.4)]",
   F: "bg-[#8f8578] shadow-[0_2px_0_rgba(0,0,0,0.4)]",
+}
+
+const WORK_PACE_STYLES: Record<FarmerWorkPace, { badge: string; dot: string }> = {
+  speedy: {
+    badge: "bg-[#f2b227]/20 text-[#fcd36d] border-[#f2b227]/45",
+    dot: "bg-[#f2b227]",
+  },
+  steady: {
+    badge: "bg-[#46bb48]/15 text-[#7ee080] border-[#46bb48]/35",
+    dot: "bg-[#46bb48]",
+  },
+  lazy: {
+    badge: "bg-[#8f8578]/20 text-[#c9bfb2] border-[#8f8578]/40",
+    dot: "bg-[#8f8578]",
+  },
+}
+
+const DRAGON_AURA_BY_SPECIES: Record<string, { skillKey?: string; es: string; en: string }> = {
+  kova: {
+    skillKey: "unsleeping",
+    es: "Insomne — Nunca usa energía. Aura: los demás Yakkamon tienen un 75% de probabilidad de no usar energía. Los Yakkamon que hacen el mismo trabajo nunca usan energía.",
+    en: "Unsleeping — Never uses stamina. Aura: other Yakkamon have a 75% chance to not use stamina. Yakkamon doing the same job never use stamina.",
+  },
+  raigo: {
+    skillKey: "storm charged",
+    es: "Carga de tormenta — Aura: todos los Yakkamon trabajan el doble de rápido y obtienen +2 segmentos de energía durante 1 h tras descansar. Los nodos reaparecen el doble de rápido.",
+    en: "Storm Charged — Aura: all Yakkamon work twice as fast and gain +2 stamina chunks for 1h after resting. Nodes regrow twice as fast.",
+  },
+  ondi: {
+    skillKey: "resonance",
+    es: "Resonancia — Produce el doble de recursos. Aura: los demás Yakkamon tienen un 25% de probabilidad de hacer lo mismo.",
+    en: "Resonance — Produce twice as many resources. Aura: other Yakkamon have a 25% chance to do the same.",
+  },
+  salu: {
+    es: "Regeneración dracónica — Recupera un 5% de los HP máx. en cada turno de combate.",
+    en: "Dragon Regeneration — Regains 5% of max HP each combat turn.",
+  },
+}
+
+function resolveDragonAbilityText(
+  monster: ParsedGenesisMonster,
+  skillsMap: Map<string, YakkaSkillCatalogEntry> | null,
+  lang: YakkaLang,
+): string | null {
+  const speciesKey = monster.species.trim().toLowerCase()
+  const dragonAura = DRAGON_AURA_BY_SPECIES[speciesKey]
+  if (dragonAura) {
+    if (dragonAura.skillKey && skillsMap) {
+      const entry = skillsMap.get(dragonAura.skillKey)
+      if (entry?.name && entry?.description) {
+        return `${entry.name} — ${entry.description}`
+      }
+    }
+    return dragonAura[lang]
+  }
+  return monster.ability
+}
+
+function createWorkPacePill(growthTier: string | null | undefined, lang: YakkaLang): HTMLElement {
+  const pace = getFarmerWorkPace(growthTier)
+  const style = WORK_PACE_STYLES[pace]
+  const pill = el(
+    "span",
+    `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-mono font-bold leading-tight ${style.badge}`,
+  )
+  pill.append(
+    el("span", `w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`),
+    document.createTextNode(localizeWorkPace(pace, lang)),
+  )
+  return pill
 }
 
 export function getRarityStyle(rarity: string) {
@@ -699,6 +768,7 @@ function createDottedIdentityRow(
   monster: ParsedGenesisMonster,
   i18n: ViewerI18n,
   skillsMap: Map<string, YakkaSkillCatalogEntry> | null,
+  mode: "combat" | "farm" = "combat",
 ): HTMLElement {
   const lang: YakkaLang = i18n.lang || "en"
   const wrap = el(
@@ -706,52 +776,61 @@ function createDottedIdentityRow(
     "flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-y border-dashed border-white/15 py-2.5",
   )
 
-  const buildCell = el("div", "flex items-center gap-2 min-w-0")
-  buildCell.appendChild(
-    el("span", "text-[11px] font-mono text-terminal-muted shrink-0", i18n.modalBuild),
-  )
-  buildCell.appendChild(
-    el(
-      "span",
-      "text-xs font-mono font-bold text-white truncate",
-      localizeBuild(monster.build, lang) || "—",
-    ),
-  )
-  wrap.appendChild(buildCell)
-
-  const tierCell = el("div", "flex items-center gap-2.5 flex-wrap")
-  tierCell.appendChild(
-    el("span", "text-[11px] font-mono text-terminal-muted shrink-0", i18n.modalGrowth),
-  )
-
-  const activeTier = (monster.growthTier || "").trim().toUpperCase()
-  const scale = el("div", "grid grid-cols-7 gap-1 px-0.5 items-center shrink-0")
-  for (const t of GROWTH_TIER_SCALE) {
-    const isCurrent = t.key === activeTier
-    const rangeLabel = `${i18n.tierPrefix} ${t.key} (${Math.round(t.min * 100)}–${Math.round(t.max * 100)}%)`
-    if (isCurrent) {
-      const activeCls = GROWTH_TIER_COLORS[t.key] || GROWTH_TIER_COLORS.F
-      const box = el(
+  if (mode === "farm") {
+    const paceCell = el("div", "flex items-center gap-2 min-w-0")
+    paceCell.appendChild(
+      el("span", "text-[11px] font-mono text-terminal-muted shrink-0", i18n.modalWorkPace),
+    )
+    paceCell.appendChild(createWorkPacePill(monster.growthTier, lang))
+    wrap.appendChild(paceCell)
+  } else {
+    const buildCell = el("div", "flex items-center gap-2 min-w-0")
+    buildCell.appendChild(
+      el("span", "text-[11px] font-mono text-terminal-muted shrink-0", i18n.modalBuild),
+    )
+    buildCell.appendChild(
+      el(
         "span",
-        `relative z-10 scale-125 inline-flex w-5 h-5 sm:w-6 sm:h-6 items-center justify-center rounded-sm text-xs font-mono font-black text-white select-none ${activeCls}`,
-        t.key,
-      )
-      box.style.textShadow = "0 1.5px 0 rgba(0, 0, 0, 0.35)"
-      box.title = rangeLabel
-      box.setAttribute("aria-current", "true")
-      scale.appendChild(box)
-    } else {
-      const box = el(
-        "span",
-        "inline-flex w-5 h-5 sm:w-6 sm:h-6 items-center justify-center rounded-sm bg-white/[0.08] text-[11px] font-mono font-black text-white/30 select-none",
-        t.key,
-      )
-      box.title = rangeLabel
-      scale.appendChild(box)
+        "text-xs font-mono font-bold text-white truncate",
+        localizeBuild(monster.build, lang) || "—",
+      ),
+    )
+    wrap.appendChild(buildCell)
+
+    const tierCell = el("div", "flex items-center gap-2.5 flex-wrap")
+    tierCell.appendChild(
+      el("span", "text-[11px] font-mono text-terminal-muted shrink-0", i18n.modalGrowth),
+    )
+
+    const activeTier = (monster.growthTier || "").trim().toUpperCase()
+    const scale = el("div", "grid grid-cols-7 gap-1 px-0.5 items-center shrink-0")
+    for (const t of GROWTH_TIER_SCALE) {
+      const isCurrent = t.key === activeTier
+      const tierLabel = `${i18n.tierPrefix} ${t.key}`
+      if (isCurrent) {
+        const activeCls = GROWTH_TIER_COLORS[t.key] || GROWTH_TIER_COLORS.F
+        const box = el(
+          "span",
+          `relative z-10 scale-125 inline-flex w-5 h-5 sm:w-6 sm:h-6 items-center justify-center rounded-sm text-xs font-mono font-black text-white select-none ${activeCls}`,
+          t.key,
+        )
+        box.style.textShadow = "0 1.5px 0 rgba(0, 0, 0, 0.35)"
+        box.title = tierLabel
+        box.setAttribute("aria-current", "true")
+        scale.appendChild(box)
+      } else {
+        const box = el(
+          "span",
+          "inline-flex w-5 h-5 sm:w-6 sm:h-6 items-center justify-center rounded-sm bg-white/[0.08] text-[11px] font-mono font-black text-white/30 select-none",
+          t.key,
+        )
+        box.title = tierLabel
+        scale.appendChild(box)
+      }
     }
+    tierCell.appendChild(scale)
+    wrap.appendChild(tierCell)
   }
-  tierCell.appendChild(scale)
-  wrap.appendChild(tierCell)
 
   if (monster.signatureSkill) {
     const sigCell = el("div", "flex items-center gap-2 min-w-0")
@@ -807,7 +886,9 @@ function createStaminaBarCard(
     ),
   )
 
-  const right = el("div", "flex items-center gap-1.5 font-mono text-[10px]")
+  const lang: YakkaLang = i18n.lang || "en"
+  const right = el("div", "flex items-center gap-1.5 flex-wrap font-mono text-[10px]")
+  right.appendChild(createWorkPacePill(monster.growthTier, lang))
   right.appendChild(
     el(
       "span",
@@ -1183,7 +1264,6 @@ export function mountGenesisModalController(opts: {
     const baseDef = parseStatInt(monster.defence, 0)
     const baseSpd = parseStatInt(monster.speed, 0)
     const statBarScaleMax = Math.max(1, baseAtk, baseDef, baseSpd)
-    const milestoneBonusPct = isCombat ? getCombatMilestonePct(baseCombatLv) : 0
 
     if (modalAuraEl) {
       modalAuraEl.className = `pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b ${style.aura}`
@@ -1194,11 +1274,15 @@ export function mountGenesisModalController(opts: {
     if (modalTitleEl) modalTitleEl.textContent = `${monster.species} #${monster.tokenId}`
     if (modalSubtitleEl) {
       const roleLabel = isHybrid ? i18n.hybridBadge : localizeRole(monster.role, viewerLang)
+      const traitSummary =
+        !isCombat && isFarm
+          ? localizeWorkPace(getFarmerWorkPace(monster.growthTier), viewerLang)
+          : localizeBuild(monster.build, viewerLang)
       const subParts = [
         localizeRarity(monster.rarity, viewerLang),
         localizeElementType(monster.type, viewerLang),
         roleLabel,
-        localizeBuild(monster.build, viewerLang),
+        traitSummary,
       ].filter(Boolean)
       modalSubtitleEl.textContent = subParts.join(" · ")
     }
@@ -1225,28 +1309,18 @@ export function mountGenesisModalController(opts: {
     if (isCombat) {
       const combatBlock = el("div", "space-y-3")
 
-      // Cabecera Combate: Hexágono de Nivel real + Píldoras + HP Barra Verde + Hito oficial activo
+      // Cabecera Combate: Hexágono de Nivel real + Píldoras + HP Barra Verde
       const topStrip = el("div", "flex items-start gap-3")
       topStrip.appendChild(createLevelHexagon(baseCombatLv, "emerald"))
 
       const topRight = el("div", "flex-1 min-w-0 space-y-2")
-      const pillsRow = createIdentityPills(monster, isHybrid, i18n)
-      if (milestoneBonusPct > 0) {
-        pillsRow.appendChild(
-          el(
-            "span",
-            "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30",
-            i18n.modalMilestoneBonus.replace("{pct}", String(milestoneBonusPct)),
-          ),
-        )
-      }
-      topRight.appendChild(pillsRow)
+      topRight.appendChild(createIdentityPills(monster, isHybrid, i18n))
       topRight.appendChild(createHpBar(baseHp))
       topStrip.appendChild(topRight)
       combatBlock.appendChild(topStrip)
 
       // Fila punteada: Build + Growth Tier + Signature
-      combatBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap))
+      combatBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap, "combat"))
 
       // 3 Barras Horizontales Proporcionales (Attack, Defence, Speed oficiales actuales)
       const barsWrap = el("div", "space-y-2")
@@ -1255,30 +1329,9 @@ export function mountGenesisModalController(opts: {
       barsWrap.appendChild(createProportionalStatRow(i18n.modalSpdStat, baseSpd, statBarScaleMax))
       combatBlock.appendChild(barsWrap)
 
-      // Hunts (tipos que caza) + Cadencia + Ataque básico
+      // Hunts (tipos que caza) + Efectividad Elemental (160% / 63%)
       const huntsRow = createHuntsRow(monster.type, i18n)
       if (huntsRow) combatBlock.appendChild(huntsRow)
-
-      const matchups = getTypeMatchups(monster.type)
-      const perfRow = el("div", "flex flex-wrap items-center gap-2 text-[11px] font-mono pt-0.5")
-      const rate = calcActionsPerSec(baseSpd).toFixed(2)
-      perfRow.appendChild(
-        el(
-          "span",
-          "px-2.5 py-1 rounded-lg bg-black/45 border border-white/[0.08] text-amber-300",
-          `⚡ ${i18n.modalAtkPerSec.replace("{rate}", rate)}`,
-        ),
-      )
-      if (matchups) {
-        perfRow.appendChild(
-          el(
-            "span",
-            "px-2.5 py-1 rounded-lg bg-black/45 border border-white/[0.08] text-orange-200",
-            `${i18n.modalBasicAtk}: ${localizeBasicAttackName(matchups.basicAttack.name, viewerLang)} (${i18n.modalPower} ${matchups.basicAttack.power})`,
-          ),
-        )
-      }
-      combatBlock.appendChild(perfRow)
 
       const matchupStrip = createTypeMatchupStrip(monster.type, i18n)
       if (matchupStrip) combatBlock.appendChild(matchupStrip)
@@ -1314,7 +1367,7 @@ export function mountGenesisModalController(opts: {
       farmBlock.appendChild(farmTop)
 
       if (!isCombat) {
-        farmBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap))
+        farmBlock.appendChild(createDottedIdentityRow(monster, i18n, skillsMap, "farm"))
         const huntsRow = createHuntsRow(monster.type, i18n)
         if (huntsRow) farmBlock.appendChild(huntsRow)
       }
@@ -1333,9 +1386,10 @@ export function mountGenesisModalController(opts: {
 
     rightCol.appendChild(createOrbitalStage(monster, style.aura, i18n))
 
-    // Aura especial + Descripción oficial abajo
+    // Aura especial (resuelta al texto vigente del juego) + Descripción oficial abajo
     const loreCol = el("div", "space-y-3")
-    if (monster.ability) {
+    const resolvedAbility = resolveDragonAbilityText(monster, skillsMap, viewerLang)
+    if (resolvedAbility) {
       const abilityCard = el(
         "div",
         "rounded-xl bg-purple-500/10 border border-purple-400/25 px-3.5 py-2.5",
@@ -1348,7 +1402,7 @@ export function mountGenesisModalController(opts: {
         ),
       )
       abilityCard.appendChild(
-        el("p", "font-sans text-xs sm:text-sm text-white/90 font-medium", monster.ability),
+        el("p", "font-sans text-xs sm:text-sm text-white/90 font-medium", resolvedAbility),
       )
       loreCol.appendChild(abilityCard)
     }
@@ -1628,6 +1682,7 @@ export function initGenesisViewer(): void {
     }
 
     const showFarmInCompact = !isCombat ? isFarm : isHybrid && compactHybridView === "farm"
+    const compactWorkPaceLabel = localizeWorkPace(getFarmerWorkPace(monster.growthTier), viewerLang)
 
     if (metaLineEl) {
       const levelPart = showFarmInCompact
@@ -1637,10 +1692,15 @@ export function initGenesisViewer(): void {
         : monster.combatLevel
           ? `${i18n.levelPrefix}${monster.combatLevel}`
           : localizeOrigin(monster.origin, viewerLang)
+      const tierOrPacePart = showFarmInCompact
+        ? compactWorkPaceLabel
+        : monster.growthTier
+          ? `${i18n.tierPrefix} ${monster.growthTier}`
+          : null
       const metaParts = [
         localizeElementType(monster.type, viewerLang),
         localizeRole(monster.role, viewerLang),
-        monster.growthTier ? `${i18n.tierPrefix} ${monster.growthTier}` : null,
+        tierOrPacePart,
         levelPart,
       ].filter(Boolean)
       metaLineEl.textContent = metaParts.join(" · ")
@@ -1681,7 +1741,7 @@ export function initGenesisViewer(): void {
             `${i18n.modalWorkSpeed}: +${compactWorkSpd}% (${i18n.modalWorkSpeedPerLv.replace("{pct}", String(compactWorkSpdPerLv))} · ${i18n.modalWorkSpeedLv10}: +${compactWorkSpdLv10}%) · ⚡ ${FIXED_FARMER_STAMINA}`,
           ],
           [i18n.statFarmLv, monster.farmLevel ? `${i18n.levelPrefix}${monster.farmLevel}` : "—"],
-          [i18n.statBuild, localizeBuild(monster.build, viewerLang) || "—"],
+          [i18n.statWorkPace, compactWorkPaceLabel],
           [i18n.statSkill, compactFarmSkill],
         ]
       : isCombat

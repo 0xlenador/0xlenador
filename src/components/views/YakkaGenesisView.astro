@@ -184,23 +184,28 @@ const explorerPayload: GenesisExplorerPayload = {
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <span
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/10 text-[11px] font-mono text-terminal-secondary"
-        >
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-          <span>{t("yakkamon.genesisPage.hero.snapshotLabel")}</span>
-          <strong class="text-white">{updatedDateFormatted}</strong>
-        </span>
-        <a
-          href={`https://app.roninchain.com/token/${summary.contract}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-mono font-semibold text-emerald-300 transition-colors"
-        >
-          <span>{t("yakkamon.genesisPage.hero.contractBtn")}</span>
-          <span aria-hidden="true">↗</span>
-        </a>
+      <div class="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/10 text-[11px] font-mono text-terminal-secondary"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>{t("yakkamon.genesisPage.hero.snapshotLabel")}</span>
+            <strong class="text-white">{updatedDateFormatted}</strong>
+          </span>
+          <a
+            href={`https://app.roninchain.com/token/${summary.contract}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-mono font-semibold text-emerald-300 transition-colors"
+          >
+            <span>{t("yakkamon.genesisPage.hero.contractBtn")}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <p class="text-[11px] font-mono text-white/50 lg:text-right max-w-md">
+          {t("yakkamon.genesisPage.hero.liveRefreshNote")}
+        </p>
       </div>
     </div>
 

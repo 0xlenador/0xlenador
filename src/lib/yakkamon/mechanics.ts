@@ -10,7 +10,28 @@ export const HUNGRY_WORK_SPEED_MULT = 0.25
 export const WELL_FED_WORK_SPEED_PCT = 5
 export const FREE_STAMINA_NODES = new Set(["bush"])
 export const FARM_MAX_LEVEL = 10
+export const FIGHTER_EARLY_ACCESS_MAX_LEVEL = 30
 export const FIGHTER_MAX_LEVEL = 60
+
+export const TYPE_EFFECTIVENESS_SUPER_PCT = 160
+export const TYPE_EFFECTIVENESS_RESIST_PCT = 63
+
+export type FarmerWorkPace = "lazy" | "steady" | "speedy"
+
+const FARMER_WORK_PACE_MAP: Record<string, FarmerWorkPace> = {
+  S: "speedy",
+  A: "speedy",
+  B: "steady",
+  C: "steady",
+  D: "steady",
+  E: "lazy",
+  F: "lazy",
+}
+
+export function getFarmerWorkPace(growthTier: string | null | undefined): FarmerWorkPace {
+  const key = (growthTier || "B").trim().toUpperCase()
+  return FARMER_WORK_PACE_MAP[key] || "steady"
+}
 
 export const FARM_WORK_SPEED_PIN_RUNG = 6
 export const FARM_WORK_SPEED_PIN_PCT_PER_LV = 2
@@ -51,37 +72,12 @@ export interface TypeMatchupSummary {
   strongVs: string[]
   resists: string[]
   weakTo: string[]
-  basicAttack: { name: string; power: number; element: string }
 }
 
 export interface FarmPerkItem {
   id: "jobHaul" | "jobCook" | "jobRegen" | "jobDig" | "nodeRock" | "nodeWater"
   unlockLv: number
   unlocked: boolean
-}
-
-export interface ArchetypeWeights {
-  hp: number
-  atk: number
-  def: number
-  spd: number
-}
-
-export const ARCHETYPE_MAP: Record<string, ArchetypeWeights> = {
-  balanced: { hp: 0.5, atk: 0.5, def: 0.5, spd: 0.5 },
-  bruiser: { hp: 0.6, atk: 0.7, def: 0.45, spd: 0.4 },
-  tank: { hp: 0.75, atk: 0.35, def: 0.75, spd: 0.35 },
-  swift: { hp: 0.35, atk: 0.75, def: 0.35, spd: 0.85 },
-  glasscannon: { hp: 0.35, atk: 0.85, def: 0.3, spd: 0.7 },
-  support: { hp: 0.5, atk: 0.3, def: 0.4, spd: 0.6 },
-}
-
-export function getArchetypeWeights(
-  archetypeId: string | null | undefined,
-): ArchetypeWeights | null {
-  if (!archetypeId) return null
-  const key = archetypeId.replace(/\s+/g, "").toLowerCase()
-  return ARCHETYPE_MAP[key] || null
 }
 
 export const GROWTH_TIERS: Array<{ key: string; min: number; max: number }> = [
@@ -133,32 +129,6 @@ const HUNTS_BY_TYPE: Record<string, string[]> = {
   psychic: ["psychic", "dark", "spirit"],
   spirit: ["spirit", "psychic", "dark"],
   dragon: ["dragon", "fire", "wind"],
-}
-
-const BASIC_ATTACK_MAP: Record<string, { name: string; power: number; element: string }> = {
-  normal: { name: "Tackle", power: 36, element: "normal" },
-  fire: { name: "Ember", power: 36, element: "fire" },
-  water: { name: "Water Jet", power: 24, element: "water" },
-  grass: { name: "Razor Leaf", power: 36, element: "grass" },
-  flying: { name: "Gust", power: 36, element: "wind" },
-  electric: { name: "Spark", power: 26, element: "electric" },
-  bug: { name: "Sting", power: 36, element: "bug" },
-}
-
-const BASIC_ELEMENT_BY_TYPE: Record<string, string> = {
-  normal: "normal",
-  grass: "grass",
-  water: "water",
-  fire: "fire",
-  rock: "normal",
-  wind: "flying",
-  electric: "electric",
-  bug: "bug",
-  ice: "water",
-  dark: "normal",
-  psychic: "normal",
-  spirit: "normal",
-  dragon: "fire",
 }
 
 const FARM_JOBS_BY_TYPE: Record<
@@ -242,19 +212,6 @@ export function getSpeciesWorkSpeedRangeLv10(rarity: string | null | undefined):
   }
 }
 
-export function getCombatMilestonePct(lv: number): number {
-  let pct = 0
-  if (lv >= 10) pct += 10
-  if (lv >= 20) pct += 10
-  return pct
-}
-
-/** Fórmula oficial `f3e(speed)` del motor de combate: cap 3 atk/s con smoothing 200 */
-export function calcActionsPerSec(speed: number): number {
-  const spd = Math.max(0, speed)
-  return 3 - 2 * Math.exp(-spd / 200)
-}
-
 export function getTypeMatchups(rawType: string | null): TypeMatchupSummary | null {
   if (!rawType) return null
   const t = rawType.trim().toLowerCase()
@@ -264,14 +221,11 @@ export function getTypeMatchups(rawType: string | null): TypeMatchupSummary | nu
   const weakTo = Object.keys(TYPE_CHART).filter((other) =>
     TYPE_CHART[other].strongAgainst.includes(t),
   )
-  const basicSlot = BASIC_ELEMENT_BY_TYPE[t] || "normal"
-  const basicAttack = BASIC_ATTACK_MAP[basicSlot] || BASIC_ATTACK_MAP.normal
 
   return {
     strongVs: entry.strongAgainst,
     resists: entry.resists,
     weakTo,
-    basicAttack,
   }
 }
 

@@ -334,7 +334,7 @@ export function createMatchupDiagramSection(
     {
       title: i18n.matchupStrong,
       multDetail: i18n.matchupMultStrong,
-      multShort: "125%",
+      multShort: "160%",
       types: summary.strongVs,
       direction: "out",
       titleClass: "text-emerald-300",
@@ -345,7 +345,7 @@ export function createMatchupDiagramSection(
     {
       title: i18n.matchupResists,
       multDetail: i18n.matchupMultResists,
-      multShort: "75%",
+      multShort: "63%",
       types: summary.resists,
       direction: "in",
       titleClass: "text-sky-300",
@@ -356,7 +356,7 @@ export function createMatchupDiagramSection(
     {
       title: i18n.matchupWeak,
       multDetail: i18n.matchupMultWeak,
-      multShort: "125%",
+      multShort: "160%",
       types: summary.weakTo,
       direction: "in",
       titleClass: "text-rose-300",
