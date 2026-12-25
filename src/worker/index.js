@@ -462,17 +462,24 @@ async function refreshSflData(env) {
       const reports = liveJson?.data?.reports
       const flowerPrice = liveJson?.data?.flowerPrice
 
-      if (reports) {
-        const reportKeys = Object.keys(reports)
-        if (reportKeys.length > 0) {
-          const report = reports[reportKeys[0]]
-          const liveItems = report.items
-          const totals = report.totals
+      if (reports && typeof reports === "object") {
+        const allReportKeys = Object.keys(reports)
+        if (allReportKeys.length > 0) {
+          // Priorizar claves YYYY-MM-DD ordenadas cronológicamente para tomar siempre
+          // el corte UTC más reciente si la API devuelve dos días en transición de medianoche.
+          const isoDateKeys = allReportKeys.filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort()
+          const latestKey =
+            isoDateKeys.length > 0
+              ? isoDateKeys[isoDateKeys.length - 1]
+              : allReportKeys.sort()[allReportKeys.length - 1]
+          const report = reports[latestKey]
+          const liveItems = report?.items
+          const totals = report?.totals
 
           // 1. Actualizar sfl_data.json en KV
-          // Siempre cargar primero el archivo base desde ASSETS (dist/api/sfl_data.json)
-          // Esto garantiza que cualquier ítem nuevo (recursos, coleccionables, wearables)
-          // añadido al repositorio se integre automáticamente a la KV.
+          // Siempre cargar primero el archivo base desde ASSETS (dist/api/sfl/sfl_data.json).
+          // Esto conserva las métricas móviles limpias (volume24h, trades24h, 7d) del snapshot diario
+          // e integra automáticamente cualquier ítem nuevo añadido al repositorio.
           let baseData = null
           try {
             const assetRes = await env.ASSETS.fetch(
@@ -483,29 +490,20 @@ async function refreshSflData(env) {
             }
           } catch (_) {}
 
-          // Fallback a KV si ASSETS no responde
+          // Fallback a KV únicamente si ASSETS falla, saneando métricas 24h contaminadas
           if (!baseData) {
             const cachedData = await env.SFL_KV.get("sfl_data")
             if (cachedData) {
               try {
                 baseData = JSON.parse(cachedData)
-              } catch (_) {}
-            }
-          } else {
-            // Si ASSETS cargó correctamente pero KV ya tenía cotizaciones previas,
-            // conservar las métricas más recientes de KV para los ítems existentes
-            const cachedData = await env.SFL_KV.get("sfl_data")
-            if (cachedData) {
-              try {
-                const kvJson = JSON.parse(cachedData)
-                if (kvJson?.items) {
-                  for (const [key, kvItem] of Object.entries(kvJson.items)) {
-                    if (baseData.items[key] && kvItem.currentPrice) {
-                      baseData.items[key].currentPrice = kvItem.currentPrice
-                      if (kvItem.volume24h !== undefined)
-                        baseData.items[key].volume24h = kvItem.volume24h
-                      if (kvItem.trades24h !== undefined)
-                        baseData.items[key].trades24h = kvItem.trades24h
+                if (baseData?.items && typeof baseData.items === "object") {
+                  for (const it of Object.values(baseData.items)) {
+                    if (!it || typeof it !== "object") continue
+                    if (it.volume > 0 && it.volume24h >= it.volume) {
+                      it.volume24h = 0
+                    }
+                    if (it.trades > 0 && it.trades24h >= it.trades) {
+                      it.trades24h = 0
                     }
                   }
                 }
@@ -515,20 +513,61 @@ async function refreshSflData(env) {
 
           if (baseData && baseData.items) {
             baseData.lastUpdated = new Date().toISOString()
-            if (flowerPrice) baseData.flowerPrice = flowerPrice
+            if (
+              typeof flowerPrice === "number" &&
+              Number.isFinite(flowerPrice) &&
+              flowerPrice > 0
+            ) {
+              baseData.flowerPrice = flowerPrice
+            }
 
-            if (liveItems) {
+            if (liveItems && typeof liveItems === "object") {
               for (const [key, item] of Object.entries(liveItems)) {
-                if (baseData.items[key]) {
-                  if (item.latestSale !== undefined && item.latestSale !== null) {
-                    baseData.items[key].currentPrice = item.latestSale
-                  }
-                  if (item.volume !== undefined) {
-                    baseData.items[key].volume24h = item.volume
-                  }
-                  if (item.trades !== undefined) {
-                    baseData.items[key].trades24h = item.trades
-                  }
+                const target = baseData.items[key]
+                if (!target || !item || typeof item !== "object") continue
+
+                const curVolume =
+                  typeof target.volume === "number" && Number.isFinite(target.volume)
+                    ? target.volume
+                    : 0
+                const curTrades =
+                  typeof target.trades === "number" && Number.isFinite(target.trades)
+                    ? target.trades
+                    : 0
+
+                // Si el reporte trae menos trades o volumen acumulado que el snapshot actual,
+                // proviene de un corte anterior: omitir también latestSale para no regresar precio.
+                const isStaleItem =
+                  (typeof item.trades === "number" &&
+                    Number.isFinite(item.trades) &&
+                    item.trades < curTrades) ||
+                  (typeof item.volume === "number" &&
+                    Number.isFinite(item.volume) &&
+                    item.volume < curVolume)
+                if (isStaleItem) continue
+
+                if (
+                  typeof item.latestSale === "number" &&
+                  Number.isFinite(item.latestSale) &&
+                  item.latestSale > 0
+                ) {
+                  target.currentPrice = item.latestSale
+                }
+
+                if (
+                  typeof item.volume === "number" &&
+                  Number.isFinite(item.volume) &&
+                  item.volume >= curVolume
+                ) {
+                  target.volume = item.volume
+                }
+
+                if (
+                  typeof item.trades === "number" &&
+                  Number.isFinite(item.trades) &&
+                  item.trades >= curTrades
+                ) {
+                  target.trades = item.trades
                 }
               }
             }
@@ -539,31 +578,71 @@ async function refreshSflData(env) {
             results.sfl_data = "error: no se encontró baseData para fusionar"
           }
 
-          // 2. Actualizar sfl_dashboard.json en KV (volumen y trades oficiales)
-          let baseDashboard = null
+          // 2. Actualizar sfl_dashboard.json en KV (volumen y trades oficiales acumulados)
+          // Cargar tanto ASSETS (3.3 KB, estructura/topTrades/owners del build) como KV (3.3 KB,
+          // último acumulado vivo) para garantizar piso monotónico real y actualización atómica.
+          let assetDashboard = null
           try {
             const assetDashRes = await env.ASSETS.fetch(
               new Request("https://0xlenador.xyz/api/sfl/sfl_dashboard.json"),
             )
             if (assetDashRes.ok) {
-              baseDashboard = await assetDashRes.json()
+              assetDashboard = await assetDashRes.json()
             }
           } catch (_) {}
 
-          if (!baseDashboard) {
-            const cachedDash = await env.SFL_KV.get("sfl_dashboard")
-            if (cachedDash) {
-              try {
-                baseDashboard = JSON.parse(cachedDash)
-              } catch (_) {}
+          let cachedDashRaw = null
+          let kvDashboard = null
+          try {
+            cachedDashRaw = await env.SFL_KV.get("sfl_dashboard")
+            if (cachedDashRaw) {
+              kvDashboard = JSON.parse(cachedDashRaw)
             }
-          }
+          } catch (_) {}
+
+          const baseDashboard =
+            assetDashboard && typeof assetDashboard === "object"
+              ? assetDashboard
+              : kvDashboard && typeof kvDashboard === "object"
+                ? kvDashboard
+                : null
 
           if (baseDashboard) {
-            if (totals?.volume) baseDashboard.volume = totals.volume
-            if (totals?.trades) baseDashboard.trades = totals.trades
-            await env.SFL_KV.put("sfl_dashboard", JSON.stringify(baseDashboard))
-            results.dashboard = "success (community-totals)"
+            const toFiniteNonNeg = (v) =>
+              typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0
+
+            const curDashVolume = Math.max(
+              toFiniteNonNeg(assetDashboard?.volume),
+              toFiniteNonNeg(kvDashboard?.volume),
+            )
+            const curDashTrades = Math.max(
+              toFiniteNonNeg(assetDashboard?.trades),
+              toFiniteNonNeg(kvDashboard?.trades),
+            )
+
+            const nextVolume = totals?.volume
+            const nextTrades = totals?.trades
+            const hasValidTotals =
+              typeof nextVolume === "number" &&
+              Number.isFinite(nextVolume) &&
+              nextVolume > 0 &&
+              nextVolume >= curDashVolume &&
+              typeof nextTrades === "number" &&
+              Number.isFinite(nextTrades) &&
+              nextTrades > 0 &&
+              nextTrades >= curDashTrades
+
+            if (hasValidTotals) {
+              baseDashboard.volume = nextVolume
+              baseDashboard.trades = nextTrades
+              const nextDashRaw = JSON.stringify(baseDashboard)
+              if (nextDashRaw !== cachedDashRaw) {
+                await env.SFL_KV.put("sfl_dashboard", nextDashRaw)
+              }
+              results.dashboard = "success (community-totals)"
+            } else {
+              results.dashboard = "skipped: totales incompletos o menores al acumulado actual"
+            }
           } else {
             results.dashboard = "skipped: base dashboard no disponible"
           }
