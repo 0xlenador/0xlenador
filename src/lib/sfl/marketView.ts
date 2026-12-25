@@ -86,6 +86,7 @@ interface RawApiMarketItem {
   currentPrice: number
   supply?: number
   trades?: number
+  trades24h?: number
   trades7d?: number
   volume?: number
   volume7d?: number

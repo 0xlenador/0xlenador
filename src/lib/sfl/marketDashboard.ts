@@ -14,6 +14,7 @@ import { escapeHtml, type ChangeResult, type MarketItemRecord } from "./marketCh
 
 export interface DashboardMarketItem extends MarketItemRecord {
   volume24h?: number
+  trades24h?: number
 }
 
 export interface TopTradeRecord {
@@ -1108,59 +1109,113 @@ function renderBox4Whales(
   box4.classList.remove("items-center", "justify-center")
 }
 
-function renderBox6FearAndGreed(
-  marketData: DashboardMarketItem[],
-  dashboardData: MarketDashboardData | null,
-  sflUsdPrice: number,
-  labels: DashboardLabels,
-): void {
+function renderBox6FearAndGreed(marketData: DashboardMarketItem[], labels: DashboardLabels): void {
   const box6 = document.getElementById("dashBox6")
-  if (!box6 || !dashboardData || !marketData) return
+  if (!box6 || !marketData || marketData.length === 0) return
 
-  // 1. Volume 24h vs 7d avg (34% weight)
+  // Recolectar señales sobre ítems base (excluye "buds" bajo demanda para mantener puntaje estable)
   let vol24 = 0
   let vol7d = 0
-  marketData.forEach((item) => {
-    vol24 += item.volume24h || 0
-    vol7d += item.volume7d || 0
-  })
-  const avgVol24 = vol7d / 7
-  const volRatio = avgVol24 > 0 ? vol24 / avgVol24 : 1
-  const volScore = Math.min(Math.max(volRatio * 50, 0), 100)
-
-  // 2. SFL Price Change (33% weight)
-  const sflScore = sflUsdPrice > 0.08 ? 65 : 45
-
-  // 3. NFT Price Change Weighted (33% weight)
+  let trades24 = 0
+  let trades7d = 0
   let weightedChange = 0
   let totalWeight = 0
-  marketData.forEach((item) => {
-    const past1d = item.history?.["1d"]
-    if (past1d && item.currentPrice) {
-      const change = (item.currentPrice - past1d) / past1d
-      const weight = item.volume24h || 1
-      weightedChange += change * weight
-      totalWeight += weight
-    }
-  })
-  const avgChange = totalWeight > 0 ? weightedChange / totalWeight : 0
-  const changeScore = Math.min(Math.max(50 + avgChange * 500, 0), 100)
+  let activeUp = 0
+  let activeDown = 0
 
-  // Final Score
-  const fngScore = Math.round(volScore * 0.34 + sflScore * 0.33 + changeScore * 0.33)
+  for (const item of marketData) {
+    if (item.category === "buds") continue
+
+    const v24 =
+      typeof item.volume24h === "number" && Number.isFinite(item.volume24h) && item.volume24h > 0
+        ? item.volume24h
+        : 0
+    const t24 =
+      typeof item.trades24h === "number" && Number.isFinite(item.trades24h) && item.trades24h > 0
+        ? item.trades24h
+        : 0
+
+    vol24 += v24
+    vol7d +=
+      typeof item.volume7d === "number" && Number.isFinite(item.volume7d) && item.volume7d > 0
+        ? item.volume7d
+        : 0
+    trades24 += t24
+    trades7d +=
+      typeof item.trades7d === "number" && Number.isFinite(item.trades7d) && item.trades7d > 0
+        ? item.trades7d
+        : 0
+
+    const past1d = item.history?.["1d"]
+    if (past1d && past1d > 0 && item.currentPrice > 0 && v24 > 0) {
+      const rawChange = (item.currentPrice - past1d) / past1d
+      const clampedChange = Math.max(-0.5, Math.min(0.5, rawChange))
+      const weight = Math.sqrt(v24)
+      weightedChange += clampedChange * weight
+      totalWeight += weight
+
+      if (rawChange > 0.005) activeUp += 1
+      else if (rawChange < -0.005) activeDown += 1
+    }
+  }
+
+  // 1. Actividad 24h vs promedio diario 7d: volumen (65%) + transacciones (35%) — 30% del total
+  const avgVol24 = vol7d / 7
+  const avgTrades24 = trades7d / 7
+  const volRatio = avgVol24 > 0 ? vol24 / avgVol24 : 1
+  const hasTrades24 = trades24 > 0 && avgTrades24 > 0
+  const activityRatio = hasTrades24 ? 0.65 * volRatio + 0.35 * (trades24 / avgTrades24) : volRatio
+  let actScore = Math.min(100, Math.max(0, 50 + (activityRatio - 1) * 45))
+
+  // 2. Tendencia real de FLOWER (CoinGecko 24h + tendencia semanal) — 30% del total
+  const cgFlower = window.__CoinGeckoEngine?.["flower-2"]
+  const ch24 =
+    typeof cgFlower?.change24h === "number" && Number.isFinite(cgFlower.change24h)
+      ? cgFlower.change24h
+      : null
+  const ch7d =
+    typeof cgFlower?.change7d === "number" && Number.isFinite(cgFlower.change7d)
+      ? cgFlower.change7d
+      : null
+
+  let flowerScore = 50
+  if (ch24 !== null && ch7d !== null) {
+    const flowerTrend = 0.65 * ch24 + 0.35 * (ch7d / 3)
+    flowerScore = Math.min(100, Math.max(0, 50 + flowerTrend * 3.5))
+  } else if (ch24 !== null) {
+    flowerScore = Math.min(100, Math.max(0, 50 + ch24 * 3.5))
+  }
+
+  // 3. Precios ponderados sin outliers (25%) + amplitud de mercado (15%) — 40% del total
+  const avgChange = totalWeight > 0 ? weightedChange / totalWeight : 0
+  const priceScore = Math.min(100, Math.max(0, 50 + avgChange * 400))
+  const activeMovers = activeUp + activeDown
+  const breadthScore = activeMovers > 0 ? (activeUp / activeMovers) * 100 : 50
+  const itemsScore = priceScore * 0.625 + breadthScore * 0.375
+
+  // Regla de capitulación: si FLOWER e ítems caen a la vez, un pico de volumen es liquidación, no codicia
+  if (itemsScore < 42 && flowerScore < 45 && actScore > 50) {
+    actScore = Math.max(25, 100 - actScore)
+  }
+
+  // Puntaje final (0–100) y tramos alineados con los 5 arcos de 20 pts del SVG
+  const fngScore = Math.min(
+    100,
+    Math.max(0, Math.round(actScore * 0.3 + flowerScore * 0.3 + itemsScore * 0.4)),
+  )
 
   let fngText = labels.dashFgNeutral
   let fngColor = "#eab308"
-  if (fngScore <= 24) {
+  if (fngScore <= 20) {
     fngText = labels.dashFgExtremeFear
     fngColor = "#ef4444"
-  } else if (fngScore <= 49) {
+  } else if (fngScore <= 40) {
     fngText = labels.dashFgFear
     fngColor = "#f97316"
-  } else if (fngScore === 50) {
+  } else if (fngScore <= 59) {
     fngText = labels.dashFgNeutral
     fngColor = "#eab308"
-  } else if (fngScore <= 74) {
+  } else if (fngScore <= 79) {
     fngText = labels.dashFgGreed
     fngColor = "#4ade80"
   } else {
@@ -1661,7 +1716,7 @@ export function renderSflDashboard(): void {
   renderBox2SeasonAndConverter(labels)
   renderBox3TopMovers(marketData, getItemImageSrc, labels)
   renderBox4Whales(dashboardData, marketData, sflUsdPrice, getItemImageSrc, formatNumber, labels)
-  renderBox6FearAndGreed(marketData, dashboardData, sflUsdPrice, labels)
+  renderBox6FearAndGreed(marketData, labels)
   renderBox61CryptoPrices()
   renderBox7Overview(dashboardData, labels)
   renderLegacyCarousels(marketData, getItemImageSrc, formatNumber, calculateChange, labels)
