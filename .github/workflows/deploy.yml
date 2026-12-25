@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy to Cloudflare
 
 on:
   push:
@@ -14,11 +14,9 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: "cloudflare-deploy"
   cancel-in-progress: true
 
 jobs:
@@ -69,19 +67,3 @@ jobs:
           curl -s "https://0xlenador.xyz/api/sfl/sfl_data.json?purge=1" || true
           curl -s "https://0xlenador.xyz/api/sfl/sfl_dashboard.json?purge=1" || true
           curl -s "https://0xlenador.xyz/api/yakka/yakka_data.json?purge=1" || true
-
-      - name: Subir artefacto compilado
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Desplegar en GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4

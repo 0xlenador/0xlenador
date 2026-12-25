@@ -334,10 +334,24 @@ const REDIRECTS_301 = {
     "/blog/que-es-defi-invierte-gana-rendimientos-y-recibe-airdrops/",
   "/que-es-solana-y-por-que-esta-revolucionando-el-mundo-cripto":
     "/blog/que-es-solana-y-por-que-esta-revolucionando-el-mundo-cripto/",
+  "/que-es-un-airdrop-de-criptomonedas": "/blog/que-es-un-airdrop-de-criptomonedas/",
+  "/que-es-depin": "/blog/que-es-depin/",
+  "/que-son-los-futuros-perpetuos": "/blog/que-son-los-futuros-perpetuos/",
+  "/que-es-un-amm-automated-market-maker": "/blog/que-es-un-amm-automated-market-maker/",
+  "/tesis": "/blog/tesis-de-inversion/",
+  "/simulador": "/riskfolio/",
+  "/tweets": "/contenido-social/",
+  "/en/tweets": "/en/social-content/",
+  "/bitcoin": "/activos/bitcoin/",
+  "/ethereum": "/activos/ethereum/",
+  "/hyperliquid": "/activos/hyperliquid/",
+  "/runestone": "/activos/runestone/",
   "/faucets.html": "/faucets/",
   "/fishing": "/sfl-fishing/",
   "/en/fishing": "/en/sfl-fishing/",
   "/en/blog/ganarle-a-la-inflacion": "/en/blog/beating-inflation/",
+  "/en/blog/que-es-fomo": "/en/blog/what-is-fomo/",
+  "/blog/what-is-fomo": "/blog/que-es-fomo/",
 }
 
 export default {

@@ -11,7 +11,7 @@ Responde siempre en español.
 - **Mentalidad:** Arquitecto Senior / Tech Lead a largo plazo (mantenibilidad y escalabilidad sobre velocidad). Plataforma de densidad de datos, herramientas y educación (no landing comercial ni blog genérico).
 - **Stack:** Astro SSG + Tailwind v4 + TypeScript strict y Vanilla JS en cliente (`pnpm` obligatorio; prohibido instalar frameworks UI o dependencias sin autorización). **Revisar siempre `astro.config.mjs` y `package.json`** para ver integraciones y herramientas activas.
 - **3 Capas (Data vs. UI):** `src/pages/` (wrappers finos SEO/JSON-LD + `<Layout>`) → `src/components/views/*View.astro` (UI única compartida) → `src/content/`, `src/data/` y `src/lib/` (datos y lógica).
-- **Infraestructura:** repo en **GitHub** (GitHub Actions con bots/crons y CI/CD) publicado en **Cloudflare Workers** (`src/worker/index.js`, Static Assets, KV y cron en `wrangler.jsonc`, más espejo en GitHub Pages).
+- **Infraestructura:** repo en **GitHub** (GitHub Actions con bots/crons y CI/CD) publicado exclusivamente en **Cloudflare Workers** (`src/worker/index.js`, Static Assets, KV y cron en `wrangler.jsonc`, con `workers_dev: false`).
 
 ## Datos, APIs y Design System
 

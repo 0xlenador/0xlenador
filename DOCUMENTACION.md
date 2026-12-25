@@ -131,7 +131,7 @@ Definidos en `src/styles/main.css`:
 
 ## 8. Deploy, Worker y Automatizaciones
 
-- **Producción (`0xlenador.xyz`):** Push a `main` (o finalización exitosa de `SFL Mercado Updater` / `Add Tweet to Feed`) dispara `.github/workflows/deploy.yml`, que compila Astro con Node 22 + `pnpm`, despliega a **Cloudflare Workers**, purga caché KV (`?purge=1` en `sfl_data`, `sfl_dashboard` y `yakka_data`) y publica un espejo en **GitHub Pages**.
+- **Producción (`0xlenador.xyz`):** Push a `main` (o finalización exitosa de `SFL Mercado Updater` / `Add Tweet to Feed`) dispara `.github/workflows/deploy.yml`, que compila Astro con Node 22 + `pnpm`, despliega exclusivamente a **Cloudflare Workers** (`workers_dev: false`) y purga caché KV (`?purge=1` en `sfl_data`, `sfl_dashboard` y `yakka_data`).
 - **Cloudflare Worker (`src/worker/index.js`):** sirve redirecciones `REDIRECTS_301`, gestiona caché KV (`SFL_KV`) con cron cada 15 minutos, proxea `/api/yakka/metadata/:id` con caché edge (replicado en desarrollo por `vite.server.proxy`) y delega el resto a `ASSETS`.
 
 ---

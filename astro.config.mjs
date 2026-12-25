@@ -6,12 +6,17 @@ import icon from "astro-icon"
 import pagefind from "astro-pagefind"
 import rehypeExternalLinks from "rehype-external-links"
 import { getAlternateUrl } from "./src/i18n/utils.ts"
-import { buildBlogSlugMap, buildGuiasSlugMap } from "./src/lib/sitemapHelpers.mjs"
+import {
+  buildBlogSlugMap,
+  buildGuiasSlugMap,
+  buildSitemapLastmodMap,
+} from "./src/lib/sitemapHelpers.mjs"
 
-// ─── Mapas de slugs traducidos (cargados en build-time, costo cero en runtime) ─
+// ─── Mapas de slugs traducidos y lastmod real (cargados en build-time, costo cero en runtime) ─
 // Estructura: { "es/ganarle-a-la-inflacion": "en/beating-inflation", ... }
 const blogSlugMap = buildBlogSlugMap()
 const guiasSlugMap = buildGuiasSlugMap()
+const sitemapLastmodMap = buildSitemapLastmodMap()
 
 // Garantiza trailing slash en cualquier URL (Astro genera /ruta/ siempre)
 const ts = (path) => (path === "/" || path.endsWith("/") ? path : path + "/")
@@ -256,6 +261,12 @@ export default defineConfig({
           { lang: "en", url: new URL(ts(enPath), urlObj.origin).href },
           { lang: "x-default", url: new URL(ts(esPath), urlObj.origin).href },
         ]
+
+        // Inyectar <lastmod> solo cuando existe una fecha editorial verificable
+        const canonicalPath = ts(pathname)
+        if (sitemapLastmodMap[canonicalPath]) {
+          item.lastmod = sitemapLastmodMap[canonicalPath]
+        }
 
         return item
       },
