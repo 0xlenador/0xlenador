@@ -4,10 +4,34 @@
 // View puro para la página 404
 // ==========================================
 
-import { getLangFromUrl, useTranslations } from "../../i18n/utils"
+import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n"
 
 const lang = getLangFromUrl(Astro.url)
 const t = useTranslations(lang)
+
+const homeUrl = getLocalizedPath("/", lang)
+const shortcuts = [
+  {
+    href: getLocalizedPath(`/blog/${t("404.shortcut.thesis.slug")}`, lang),
+    label: t("404.shortcut.thesis.label"),
+    pathDisplay: t("404.shortcut.thesis.path"),
+  },
+  {
+    href: getLocalizedPath("/blog", lang),
+    label: t("404.shortcut.blog.label"),
+    pathDisplay: t("404.shortcut.blog.path"),
+  },
+  {
+    href: getLocalizedPath("/faucets", lang),
+    label: t("404.shortcut.faucets.label"),
+    pathDisplay: t("404.shortcut.faucets.path"),
+  },
+  {
+    href: getLocalizedPath("/intrinseco", lang),
+    label: t("404.shortcut.intrinsic.label"),
+    pathDisplay: t("404.shortcut.intrinsic.path"),
+  },
+]
 ---
 
 <main class="flex-1 flex items-center justify-center px-6 py-20 md:py-32 relative overflow-hidden">
@@ -81,14 +105,15 @@ const t = useTranslations(lang)
       <p class="text-emerald-400/70 log-line" style="--delay: 1.0s">
         <span class="text-terminal-subtle">[FIX]</span>
         {t("404.terminal.fix")}
-        <span class="text-white">/</span><span class="terminal-cursor">▊</span>
+        <span class="text-white">{homeUrl}</span><span class="terminal-cursor">▊</span>
       </p>
     </div>
 
     <!-- Acciones -->
     <div class="flex flex-col sm:flex-row gap-3 justify-center mb-12">
       <a
-        href="/"
+        href={homeUrl}
+        data-astro-prefetch
         class="px-8 py-4 bg-gradient-to-r from-emerald-500 to-cyan-500 text-terminal-bg font-black uppercase tracking-widest text-xs rounded-xl hover:shadow-lg hover:shadow-emerald-500/20 transition-all inline-flex items-center justify-center gap-2 italic"
       >
         <svg
@@ -108,6 +133,7 @@ const t = useTranslations(lang)
       <button
         id="back-button"
         type="button"
+        data-home-url={homeUrl}
         class="px-8 py-4 border border-terminal-border-subtle text-white font-black uppercase tracking-widest text-xs rounded-xl hover:bg-terminal-surface hover:border-terminal-subtle transition-all cursor-pointer"
       >
         {t("404.btn.back")}
@@ -120,46 +146,22 @@ const t = useTranslations(lang)
         {t("404.shortcuts.title")}
       </p>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-lg mx-auto">
-        <a
-          href="/blog/tesis-de-inversion/"
-          class="group p-3 bg-terminal-surface/30 border border-terminal-border/60 rounded-xl hover:border-emerald-500/30 hover:bg-terminal-surface/60 transition-all"
-        >
-          <span
-            class="text-terminal-secondary group-hover:text-emerald-400 text-xs font-bold transition-colors block"
-            >Tesis</span
-          >
-          <span class="text-terminal-subtle text-[9px] font-mono">/blog/tesis/</span>
-        </a>
-        <a
-          href="/blog/"
-          class="group p-3 bg-terminal-surface/30 border border-terminal-border/60 rounded-xl hover:border-emerald-500/30 hover:bg-terminal-surface/60 transition-all"
-        >
-          <span
-            class="text-terminal-secondary group-hover:text-emerald-400 text-xs font-bold transition-colors block"
-            >Blog</span
-          >
-          <span class="text-terminal-subtle text-[9px] font-mono">/blog/</span>
-        </a>
-        <a
-          href="/faucets/"
-          class="group p-3 bg-terminal-surface/30 border border-terminal-border/60 rounded-xl hover:border-emerald-500/30 hover:bg-terminal-surface/60 transition-all"
-        >
-          <span
-            class="text-terminal-secondary group-hover:text-emerald-400 text-xs font-bold transition-colors block"
-            >Faucets</span
-          >
-          <span class="text-terminal-subtle text-[9px] font-mono">/faucets/</span>
-        </a>
-        <a
-          href="/intrinseco/"
-          class="group p-3 bg-terminal-surface/30 border border-terminal-border/60 rounded-xl hover:border-emerald-500/30 hover:bg-terminal-surface/60 transition-all"
-        >
-          <span
-            class="text-terminal-secondary group-hover:text-emerald-400 text-xs font-bold transition-colors block"
-            >Intrínseco</span
-          >
-          <span class="text-terminal-subtle text-[9px] font-mono">/intrinseco/</span>
-        </a>
+        {
+          shortcuts.map((item) => (
+            <a
+              href={item.href}
+              data-astro-prefetch
+              class="group p-3 bg-terminal-surface/30 border border-terminal-border/60 rounded-xl hover:border-emerald-500/30 hover:bg-terminal-surface/60 transition-all"
+            >
+              <span class="text-terminal-secondary group-hover:text-emerald-400 text-xs font-bold transition-colors block">
+                {item.label}
+              </span>
+              <span class="text-terminal-subtle text-[9px] font-mono block truncate">
+                {item.pathDisplay}
+              </span>
+            </a>
+          ))
+        }
       </div>
     </div>
   </div>
@@ -173,13 +175,14 @@ const t = useTranslations(lang)
   }
 
   // Manejar el botón de regresar con fallback inteligente
-  const backBtn = document.getElementById("back-button")
+  const backBtn = document.getElementById("back-button") as HTMLButtonElement | null
   if (backBtn) {
+    const fallbackHome = backBtn.dataset.homeUrl || "/"
     backBtn.addEventListener("click", () => {
       if (document.referrer) {
         window.history.back()
       } else {
-        window.location.href = "/"
+        window.location.href = fallbackHome
       }
     })
   }

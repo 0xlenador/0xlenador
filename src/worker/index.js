@@ -441,7 +441,35 @@ export default {
 
     // 3. Todo lo demás lo sirve la CDN estática de Astro
     const assetResponse = await env.ASSETS.fetch(request)
-    return url.pathname.startsWith("/api/") ? withNoIndex(assetResponse) : assetResponse
+    if (url.pathname.startsWith("/api/")) {
+      return withNoIndex(assetResponse)
+    }
+
+    // 4. Si la ruta no existe, servir la vista 404 localizada (ES o EN) manteniendo HTTP 404
+    if (
+      assetResponse.status === 404 &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      !/\.(?:avif|css|gif|ico|jpe?g|js|json|map|mjs|pdf|png|svg|txt|webmanifest|webp|woff2?|xml)$/i.test(
+        url.pathname,
+      )
+    ) {
+      const isEnRoute = url.pathname === "/en" || url.pathname.startsWith("/en/")
+      const candidates = isEnRoute ? ["/en/404/", "/en/404"] : ["/404", "/404.html"]
+      for (const candidate of candidates) {
+        const notFoundAssetUrl = new URL(candidate, url.origin)
+        const notFoundPage = await env.ASSETS.fetch(new Request(notFoundAssetUrl.toString()))
+        if (notFoundPage.ok) {
+          const headers = new Headers(notFoundPage.headers)
+          headers.set("X-Robots-Tag", "noindex")
+          return new Response(request.method === "HEAD" ? null : notFoundPage.body, {
+            status: 404,
+            headers,
+          })
+        }
+      }
+    }
+
+    return assetResponse
   },
 
   async scheduled(event, env, ctx) {
