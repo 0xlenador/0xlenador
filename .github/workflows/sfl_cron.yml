@@ -27,12 +27,6 @@ jobs:
           SFL_API_KEY: ${{ secrets.SFL_API_KEY }}
         run: node scripts/update_sfl.js
 
-      - name: Obtener datos del Dashboard (Métricas)
-        env:
-          SFL_TOKEN: ${{ secrets.SFL_TOKEN }}
-          SFL_API_KEY: ${{ secrets.SFL_API_KEY }}
-        run: node scripts/update_dashboard.js
-
       - name: Commit y Push si hubo cambios
         run: |
           git config --global user.name 'github-actions[bot]'

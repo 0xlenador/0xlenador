@@ -74,21 +74,35 @@ async function fetchSFLDate(dateStr) {
   console.log(`⏳ Consultando: ${dateStr}`)
   try {
     const res = await fetchWithRetry(url)
-    if (!res || !res.ok) return { items: null, flowerPrice: null }
+    if (!res || !res.ok) return { items: null, flowerPrice: null, totals: null }
     const data = await res.json()
     if (data && data.data && data.data.reports) {
       const flowerPrice = data.data.flowerPrice || null
       if (isLive) {
-        const keys = Object.keys(data.data.reports)
-        if (keys.length > 0) return { items: data.data.reports[keys[0]].items, flowerPrice }
+        const allKeys = Object.keys(data.data.reports)
+        if (allKeys.length > 0) {
+          const isoKeys = allKeys.filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort()
+          const latestKey =
+            isoKeys.length > 0 ? isoKeys[isoKeys.length - 1] : allKeys.sort()[allKeys.length - 1]
+          const report = data.data.reports[latestKey]
+          return {
+            items: report?.items || null,
+            flowerPrice,
+            totals: report?.totals || null,
+          }
+        }
       } else if (data.data.reports[dateStr]) {
-        return { items: data.data.reports[dateStr].items, flowerPrice: null }
+        return {
+          items: data.data.reports[dateStr].items,
+          flowerPrice: null,
+          totals: data.data.reports[dateStr].totals || null,
+        }
       }
     }
   } catch (e) {
     console.log(`Error al consultar ${dateStr}: ${e.message}`)
   }
-  return { items: null, flowerPrice: null }
+  return { items: null, flowerPrice: null, totals: null }
 }
 
 async function updateSFLData() {
@@ -211,7 +225,9 @@ async function updateSFLData() {
     let dailyUsdPrices = {}
     try {
       console.log("Obteniendo precios históricos de FLOWER en USD (CoinGecko)...")
-      const cgRes = await fetchWithRetry("https://api.coingecko.com/api/v3/coins/flower-2/market_chart?vs_currency=usd&days=10&interval=daily")
+      const cgRes = await fetchWithRetry(
+        "https://api.coingecko.com/api/v3/coins/flower-2/market_chart?vs_currency=usd&days=10&interval=daily",
+      )
       if (cgRes && cgRes.ok) {
         const cgData = await cgRes.json()
         for (const [ts, price] of cgData.prices) {
@@ -223,7 +239,7 @@ async function updateSFLData() {
         }
         console.log("✅ Historial de FLOWER cargado exitosamente.")
       }
-    } catch(e) {
+    } catch (e) {
       console.log("⚠️ Error obteniendo historial de CoinGecko:", e.message)
     }
 
@@ -231,7 +247,9 @@ async function updateSFLData() {
     if (!currentFlowerPrice) {
       try {
         console.log("Obteniendo precio live de FLOWER desde CoinGecko...")
-        const cgPriceRes = await fetchWithRetry("https://api.coingecko.com/api/v3/simple/price?ids=flower-2&vs_currencies=usd")
+        const cgPriceRes = await fetchWithRetry(
+          "https://api.coingecko.com/api/v3/simple/price?ids=flower-2&vs_currencies=usd",
+        )
         if (cgPriceRes && cgPriceRes.ok) {
           const pData = await cgPriceRes.json()
           if (pData["flower-2"] && pData["flower-2"].usd) {
@@ -258,7 +276,8 @@ async function updateSFLData() {
     }
 
     // Detección inteligente del día base más reciente disponible
-    const hasLive = rawData["live"] && rawData["live"] !== "error" && typeof rawData["live"] === "object"
+    const hasLive =
+      rawData["live"] && rawData["live"] !== "error" && typeof rawData["live"] === "object"
     let baseOffset = 0
     if (!hasLive) {
       while (baseOffset <= 30) {
@@ -269,34 +288,42 @@ async function updateSFLData() {
         baseOffset++
       }
     }
-    const baseItems = hasLive ? rawData["live"] : (rawData[getDateString(baseOffset)] || {})
-    console.log(`📅 Día base para cálculos: ${hasLive ? 'live' : getDateString(baseOffset)} (offset ${baseOffset})`)
+    const baseItems = hasLive ? rawData["live"] : rawData[getDateString(baseOffset)] || {}
+    console.log(
+      `📅 Día base para cálculos: ${hasLive ? "live" : getDateString(baseOffset)} (offset ${baseOffset})`,
+    )
 
     const processItemKey = (itemKey) => {
       const itemData = baseItems[itemKey] || {}
-      
+
       const getItemPrice = (offset) => {
         if (offset === 0 && hasLive)
           return rawData["live"][itemKey] ? rawData["live"][itemKey].latestSale : null
-        const effectiveOffset = hasLive ? offset : (baseOffset + offset)
+        const effectiveOffset = hasLive ? offset : baseOffset + offset
         const dStr = getDateString(effectiveOffset)
-        return rawData[dStr] && rawData[dStr] !== "error" && rawData[dStr][itemKey] ? rawData[dStr][itemKey].latestSale : null
+        return rawData[dStr] && rawData[dStr] !== "error" && rawData[dStr][itemKey]
+          ? rawData[dStr][itemKey].latestSale
+          : null
       }
 
       const getItemTrades = (offset) => {
         if (offset === 0 && hasLive)
           return rawData["live"][itemKey] ? rawData["live"][itemKey].trades : null
-        const effectiveOffset = hasLive ? offset : (baseOffset + offset)
+        const effectiveOffset = hasLive ? offset : baseOffset + offset
         const dStr = getDateString(effectiveOffset)
-        return rawData[dStr] && rawData[dStr] !== "error" && rawData[dStr][itemKey] ? rawData[dStr][itemKey].trades : null
+        return rawData[dStr] && rawData[dStr] !== "error" && rawData[dStr][itemKey]
+          ? rawData[dStr][itemKey].trades
+          : null
       }
 
       const getItemVolume = (offset) => {
         if (offset === 0 && hasLive)
           return rawData["live"][itemKey] ? rawData["live"][itemKey].volume : null
-        const effectiveOffset = hasLive ? offset : (baseOffset + offset)
+        const effectiveOffset = hasLive ? offset : baseOffset + offset
         const dStr = getDateString(effectiveOffset)
-        return rawData[dStr] && rawData[dStr] !== "error" && rawData[dStr][itemKey] ? rawData[dStr][itemKey].volume : null
+        return rawData[dStr] && rawData[dStr] !== "error" && rawData[dStr][itemKey]
+          ? rawData[dStr][itemKey].volume
+          : null
       }
 
       let p0 = getItemPrice(0) || itemData.latestSale || 0
@@ -313,30 +340,30 @@ async function updateSFLData() {
       const t0 = getItemTrades(0) || itemData.trades || 0
       const t1 = getItemTrades(1) || getItemTrades(2) || getItemTrades(3) || 0
       const t7 = getItemTrades(7) || getItemTrades(8) || getItemTrades(9) || getItemTrades(10) || 0
-      
+
       const v0 = getItemVolume(0) || itemData.volume || 0
       const v1 = getItemVolume(1) || getItemVolume(2) || getItemVolume(3) || 0
       const v7 = getItemVolume(7) || getItemVolume(8) || getItemVolume(9) || getItemVolume(10) || 0
 
       const trades24h = t1 > 0 && t0 >= t1 ? t0 - t1 : 0
       const trades7d = t7 > 0 && t0 >= t7 ? t0 - t7 : 0
-      
+
       const volume24h = v1 > 0 && v0 >= v1 ? v0 - v1 : 0
       const volume7d = v7 > 0 && v0 >= v7 ? v0 - v7 : 0
 
       // CRUCE HISTÓRICO (Vector Match)
-      let exactVolume7dUsd = 0;
-      let lastValidVolume = v0;
-      
+      let exactVolume7dUsd = 0
+      let lastValidVolume = v0
+
       for (let i = 1; i <= 7; i++) {
-        const currentVol = getItemVolume(i);
+        const currentVol = getItemVolume(i)
         if (currentVol !== null && currentVol > 0 && lastValidVolume >= currentVol) {
-          const volumeDiff = lastValidVolume - currentVol;
-          const effectiveOffset = hasLive ? (i - 1) : (baseOffset + i - 1);
-          const price = dailyUsdPrices[getDateString(effectiveOffset)] || currentFlowerPrice || 0;
-          exactVolume7dUsd += volumeDiff * price;
-          
-          lastValidVolume = currentVol;
+          const volumeDiff = lastValidVolume - currentVol
+          const effectiveOffset = hasLive ? i - 1 : baseOffset + i - 1
+          const price = dailyUsdPrices[getDateString(effectiveOffset)] || currentFlowerPrice || 0
+          exactVolume7dUsd += volumeDiff * price
+
+          lastValidVolume = currentVol
         }
       }
 
@@ -370,27 +397,33 @@ async function updateSFLData() {
             getItemPrice(31) ||
             getItemPrice(29) ||
             getItemPrice(32) ||
-            getItemPrice(28) || null,
+            getItemPrice(28) ||
+            null,
           "180d":
             getItemPrice(180) ||
             getItemPrice(181) ||
             getItemPrice(179) ||
             getItemPrice(182) ||
-            getItemPrice(178) || null,
+            getItemPrice(178) ||
+            null,
           sparkline7d: (() => {
-            const arr = Array.from({ length: 8 }, (_, i) => 7 - i).map(o => getSparklinePrice(o));
-            if (p0 > 0 && arr.length > 0) arr[arr.length - 1] = p0;
-            return arr;
+            const arr = Array.from({ length: 8 }, (_, i) => 7 - i).map((o) => getSparklinePrice(o))
+            if (p0 > 0 && arr.length > 0) arr[arr.length - 1] = p0
+            return arr
           })(),
           sparkline30d: (() => {
-            const arr = Array.from({ length: 31 }, (_, i) => 30 - i).map(o => getSparklinePrice(o));
-            if (p0 > 0 && arr.length > 0) arr[arr.length - 1] = p0;
-            return arr;
+            const arr = Array.from({ length: 31 }, (_, i) => 30 - i).map((o) =>
+              getSparklinePrice(o),
+            )
+            if (p0 > 0 && arr.length > 0) arr[arr.length - 1] = p0
+            return arr
           })(),
           sparkline180d: (() => {
-            const arr = Array.from({ length: 181 }, (_, i) => 180 - i).map(o => getSparklinePrice(o));
-            if (p0 > 0 && arr.length > 0) arr[arr.length - 1] = p0;
-            return arr;
+            const arr = Array.from({ length: 181 }, (_, i) => 180 - i).map((o) =>
+              getSparklinePrice(o),
+            )
+            if (p0 > 0 && arr.length > 0) arr[arr.length - 1] = p0
+            return arr
           })(),
         },
       }
@@ -413,10 +446,10 @@ async function updateSFLData() {
     let budsTotalTrades = 0
     for (const budKey of allBudKeys) {
       const p = processItemKey(budKey)
-      budsTotalVolume7d += (p.volume7d || 0)
-      budsTotalTrades7d += (p.trades7d || 0)
-      budsTotalVolume += (p.volume || 0)
-      budsTotalTrades += (p.trades || 0)
+      budsTotalVolume7d += p.volume7d || 0
+      budsTotalTrades7d += p.trades7d || 0
+      budsTotalVolume += p.volume || 0
+      budsTotalTrades += p.trades || 0
     }
 
     // 2. Items estándar de mercado (sfl_data.json)
@@ -470,32 +503,49 @@ async function updateSFLData() {
     }
 
     if (missingBudIds.length > 0) {
-      console.log(`🔍 Encontrados ${missingBudIds.length} buds nuevos sin traits. Obteniendo metadata...`)
+      console.log(
+        `🔍 Encontrados ${missingBudIds.length} buds nuevos sin traits. Obteniendo metadata...`,
+      )
       for (const bId of missingBudIds.slice(0, 30)) {
         try {
           const res = await fetch(`https://api.sunflower-land.com/buds/metadata/${bId}`, {
-            headers: { "User-Agent": "Mozilla/5.0 (compatible; 0xLenadorBot/1.0)", Accept: "application/json" }
+            headers: {
+              "User-Agent": "Mozilla/5.0 (compatible; 0xLenadorBot/1.0)",
+              Accept: "application/json",
+            },
           })
           if (res.ok) {
             const json = await res.json()
             const attributes = json.attributes || []
-            let type = "", stem = "", aura = "", ears = "", colour = ""
-            let mainBoost = "", stemBoost = "", auraBoost = ""
+            let type = "",
+              stem = "",
+              aura = "",
+              ears = "",
+              colour = ""
+            let mainBoost = "",
+              stemBoost = "",
+              auraBoost = ""
             for (const attr of attributes) {
               if (!attr || !attr.trait_type) continue
               if (attr.trait_type === "Type") type = attr.value || ""
               else if (attr.trait_type === "Stem") stem = attr.value || ""
               else if (attr.trait_type === "Aura") aura = attr.value !== "No Aura" ? attr.value : ""
-              else if (attr.trait_type === "Ears") ears = attr.value === "Ears" ? "Goblin" : "Bumpkin"
+              else if (attr.trait_type === "Ears")
+                ears = attr.value === "Ears" ? "Goblin" : "Bumpkin"
               else if (attr.trait_type === "Colour") colour = attr.value || ""
               else if (attr.trait_type === "Bud Boost Increase") auraBoost = `+${attr.value}% Aura`
               else if (attr.trait_type.includes("(Stem)")) {
-                const clean = attr.trait_type.replace("Increase Yield of ", "").replace(" (Stem)", "")
+                const clean = attr.trait_type
+                  .replace("Increase Yield of ", "")
+                  .replace(" (Stem)", "")
                 stemBoost = `Stem: +${attr.value} ${clean}`
               } else if (attr.display_type === "boost_percentage") {
-                if (attr.trait_type === "Reduced Crop Growth Time") mainBoost = `-${attr.value}% Crop Time`
-                else if (attr.trait_type === "XP Boost when eating Fish") mainBoost = `+${attr.value}% Fish XP`
-                else if (attr.trait_type === "Chance of getting 1 extra Fish") mainBoost = `+${attr.value}% Extra Fish`
+                if (attr.trait_type === "Reduced Crop Growth Time")
+                  mainBoost = `-${attr.value}% Crop Time`
+                else if (attr.trait_type === "XP Boost when eating Fish")
+                  mainBoost = `+${attr.value}% Fish XP`
+                else if (attr.trait_type === "Chance of getting 1 extra Fish")
+                  mainBoost = `+${attr.value}% Extra Fish`
                 else mainBoost = `+${attr.value}% ${attr.trait_type}`
               } else if (attr.display_type === "boost_number") {
                 const clean = attr.trait_type.replace("Increase Yield of ", "")
@@ -551,7 +601,44 @@ async function updateSFLData() {
 
     const budsFilePath = path.join(dirPath, "sfl_buds.json")
     await fs.writeFile(budsFilePath, JSON.stringify(budsJSON, null, 2))
-    console.log(`🌸 Catálogo de Buds fusionado (precios + potenciadores) guardado en: ${budsFilePath}`)
+    console.log(
+      `🌸 Catálogo de Buds fusionado (precios + potenciadores) guardado en: ${budsFilePath}`,
+    )
+
+    // 7. Sincronizar acumulados de sfl_dashboard.json sin JWT (conservando owners y topTrades intactos)
+    const liveTotals = liveResult?.totals
+    if (
+      liveTotals &&
+      typeof liveTotals.volume === "number" &&
+      Number.isFinite(liveTotals.volume) &&
+      liveTotals.volume > 0 &&
+      typeof liveTotals.trades === "number" &&
+      Number.isFinite(liveTotals.trades) &&
+      liveTotals.trades > 0
+    ) {
+      const dashFilePath = path.join(dirPath, "sfl_dashboard.json")
+      try {
+        const existingDash = JSON.parse(await fs.readFile(dashFilePath, "utf8"))
+        if (existingDash && typeof existingDash === "object") {
+          const curVol =
+            typeof existingDash.volume === "number" && Number.isFinite(existingDash.volume)
+              ? existingDash.volume
+              : 0
+          const curTrades =
+            typeof existingDash.trades === "number" && Number.isFinite(existingDash.trades)
+              ? existingDash.trades
+              : 0
+          if (liveTotals.volume >= curVol && liveTotals.trades >= curTrades) {
+            existingDash.volume = liveTotals.volume
+            existingDash.trades = liveTotals.trades
+            await fs.writeFile(dashFilePath, JSON.stringify(existingDash, null, 2), "utf8")
+            console.log(`📊 Totales acumulados de sfl_dashboard.json actualizados sin JWT.`)
+          }
+        }
+      } catch (e) {
+        console.log(`⚠️ No se pudo sincronizar sfl_dashboard.json: ${e.message}`)
+      }
+    }
   } catch (error) {
     console.error("Error crítico:", error)
     process.exit(1)

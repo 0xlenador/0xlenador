@@ -56,22 +56,12 @@ python scripts/fetch_stocks.py
 
 ### Mercado e Historial de Sunflower Land (`update_sfl.js`)
 
-- **Automatización:** corre 1 vez al día a las `00:00 UTC` (`.github/workflows/sfl_cron.yml`). _(Los precios en vivo de producción los refresca aparte Cloudflare Worker cada 15 min)._
-- **Qué hace:** cruza el mercado SFL con precios de CoinGecko, archiva historial semestral en `data/sfl_history/` y actualiza `public/api/sfl/sfl_data.json`, `public/api/sfl/sfl_buds.json` y `src/content/data/sfl/buds.json`.
+- **Automatización:** corre 1 vez al día a las `00:00 UTC` (`.github/workflows/sfl_cron.yml`). _(Los precios y acumulados en vivo de producción los refresca aparte Cloudflare Worker cada 15 min)._
+- **Qué hace:** cruza el mercado SFL (`marketplaceActivity`, sin JWT de jugador) con precios de CoinGecko, archiva historial semestral en `data/sfl_history/` y actualiza `public/api/sfl/sfl_data.json`, `public/api/sfl/sfl_buds.json`, `src/content/data/sfl/buds.json` y los acumulados `volume`/`trades` de `public/api/sfl/sfl_dashboard.json` (conservando `owners` y `topTrades` intactos).
 - **Ejecución manual** _(opcional, usa `SFL_API_KEY` si está definida)_:
 
 ```bash
 node scripts/update_sfl.js
-```
-
-### Volumen y Whale Traders de SFL (`update_dashboard.js`)
-
-- **Automatización:** corre junto a `update_sfl.js` todos los días (`.github/workflows/sfl_cron.yml`).
-- **Qué hace:** consulta las tendencias del mercado SFL (con `SFL_TOKEN` y `SFL_API_KEY`) y guarda el resumen en `public/api/sfl/sfl_dashboard.json`.
-- **Ejecución manual** _(opcional)_:
-
-```bash
-node scripts/update_dashboard.js
 ```
 
 ---
