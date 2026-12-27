@@ -424,7 +424,7 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
     <!-- SECCIÓN CONTEXTUAL 3: MARINE MARVEL DETAILS (Map Triggers) -->
     {kind === "marvel" && (
       <div class="mb-2.5">
-        <!-- Peces que dropean Mapas (Prioridad máxima en Maravillas Marinas) -->
+        {/* Peces que dropean Mapas (Prioridad máxima en Maravillas Marinas) */}
         {item.mapTriggers && item.mapTriggers.length > 0 && (
           <div class="mb-2">
             <div class="flex items-center gap-1.5 mb-2">
@@ -460,7 +460,7 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
                     data-base-odds={(trig.odds * 100).toFixed(1)}
                     data-odds={(trig.odds * 100).toFixed(1)}
                   >
-                    <!-- Izquierda: Cebo del Fish Market (o Caña base) -->
+                    {/* Izquierda: Cebo del Fish Market (o Caña base) */}
                     <div class="flex items-center gap-2 min-w-0">
                       {guaranteedBait ? (
                         <div class="flex items-center gap-1.5 shrink-0 bg-white/[0.03] px-1.5 py-0.5 rounded-md border border-white/5" title={`Cebo 100% garantizado: ${guaranteedBait}`}>
@@ -478,10 +478,10 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
                         <span class="text-[9px] text-white/30 italic px-1 shrink-0">Caña</span>
                       )}
 
-                      <!-- Flecha separadora -->
+                      {/* Flecha separadora */}
                       <span class="text-white/20 text-[10px]">➔</span>
 
-                      <!-- Pez objetivo que dropea el mapa -->
+                      {/* Pez objetivo que dropea el mapa */}
                       <div class="flex items-center gap-1.5 min-w-0">
                         <img
                           src={fImg}
@@ -495,7 +495,7 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
                       </div>
                     </div>
 
-                    <!-- Derecha: Probabilidad de dropeo de mapa -->
+                    {/* Derecha: Probabilidad de dropeo de mapa */}
                     <div class="map-odds-badge flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/10 text-white/70 font-mono text-[10px] shrink-0 transition-all" title={`${(trig.odds * 100).toFixed(1)}% prob. fragmento de mapa`}>
                       <img
                         src="/img/sunflowerland/fish/a/map_marine.webp"
@@ -512,8 +512,9 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
           </div>
         )}
 
-        <!-- Micro-botón discreto para abrir popup de Captura Directa -->
+        {/* Micro-botón discreto para abrir popup de Captura Directa */}
         {(allBaits.length > 0 || (item.chum && item.chum.length > 0)) && (
+          <>
           <div class="flex items-center justify-end mt-1 pt-1 border-t border-white/[0.04]">
             <button
               type="button"
@@ -526,7 +527,7 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
             </button>
           </div>
 
-          <!-- Popup / Modal de Captura Directa -->
+          {/* Popup / Modal de Captura Directa */}
           <dialog
             id={`modal-direct-${item.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
             class="direct-catch-dialog bg-[#0e0e11] text-white border border-white/10 rounded-2xl p-5 max-w-sm w-[90vw] shadow-2xl backdrop:bg-black/80 backdrop:backdrop-blur-sm m-auto"
@@ -615,6 +616,7 @@ const filterGuaranteed = item.guaranteedBy ? item.guaranteedBy.toLowerCase() : "
               )}
             </div>
           </dialog>
+          </>
         )}
       </div>
     )}

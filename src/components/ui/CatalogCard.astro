@@ -231,7 +231,7 @@ const defaultLabels: CatalogLabels = {
             </div>
           ) : (
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-              <!-- COLUMNA IZQUIERDA: Grid de Slots -->
+              {/* COLUMNA IZQUIERDA: Grid de Slots */}
               <div class="md:col-span-8 flex flex-col gap-3">
                 <slot name="before-sections" />
                 {tab.sections && tab.sections.length > 0 ? (
@@ -334,7 +334,7 @@ const defaultLabels: CatalogLabels = {
                 )}
               </div>
 
-              <!-- COLUMNA DERECHA: Detalle -->
+              {/* COLUMNA DERECHA: Detalle */}
               <div class="catalog-detail-panel md:col-span-4 bg-black/40 border border-white/10 rounded-xl p-3 flex flex-col justify-between min-h-[380px]">
                 <div class="catalog-detail-placeholder flex flex-col items-center justify-center text-center p-6 my-auto">
                   <div class="w-12 h-12 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-center mb-3 text-2xl">
@@ -357,7 +357,7 @@ const defaultLabels: CatalogLabels = {
                       </span>
                     </div>
                     <div class="my-2.5 relative flex items-center justify-center p-2.5 rounded-xl bg-white/[0.02]">
-                      <!-- Micro-badge con el pez crudo original en la esquina superior izquierda -->
+                      {/* Micro-badge con el pez crudo original en la esquina superior izquierda */}
                       <div class="catalog-detail-raw-badge hidden absolute top-1.5 left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/80 border border-white/20 text-[9px] font-mono text-terminal-muted pointer-events-none z-10 shadow-sm">
                         <img
                           src=""
@@ -369,7 +369,7 @@ const defaultLabels: CatalogLabels = {
                         <span class="text-[8.5px] text-white/70 font-sans">{defaultLabels.rawBadgeLabel}</span>
                       </div>
 
-                      <!-- Imagen principal del pez en escala de grises centrada -->
+                      {/* Imagen principal del pez en escala de grises centrada */}
                       <img
                         src=""
                         alt=""
@@ -382,7 +382,7 @@ const defaultLabels: CatalogLabels = {
                       --
                     </p>
 
-                    <!-- CAJA DE BOOST / EFECTO -->
+                    {/* CAJA DE BOOST / EFECTO */}
                     <div class="catalog-detail-boost-box hidden items-start gap-2 p-2.5 rounded-xl bg-amber-500/[0.08] border border-amber-500/25 mb-2.5">
                       <span class="text-sm shrink-0 leading-none mt-0.5">⚡</span>
                       <div class="flex flex-col">
@@ -432,9 +432,9 @@ const defaultLabels: CatalogLabels = {
                       </div>
                     </div>
 
-                    <!-- STATS DE AGING & XP (Aged Fish & Prime Aged Fish) -->
+                    {/* STATS DE AGING & XP (Aged Fish & Prime Aged Fish) */}
                     <div class="catalog-detail-xp-section hidden flex-col gap-1.5 mt-2">
-                      <!-- Fila Tiempo de Curado -->
+                      {/* Fila Tiempo de Curado */}
                       <div class="catalog-detail-time-row hidden items-center justify-between py-1.5 px-3 rounded-xl bg-cyan-500/[0.05] border border-cyan-500/20 text-xs font-mono">
                         <div class="flex items-center gap-1.5 text-cyan-300/90 font-medium">
                           <span class="text-xs">⏱️</span>
@@ -445,7 +445,7 @@ const defaultLabels: CatalogLabels = {
                         </span>
                       </div>
 
-                      <!-- Fila XP Base Crudo (debajo de time, encima de aged) -->
+                      {/* Fila XP Base Crudo (debajo de time, encima de aged) */}
                       <div class="catalog-detail-raw-row hidden items-center justify-between py-1.5 px-3 rounded-xl bg-blue-500/[0.05] border border-blue-500/20 text-xs font-mono">
                         <div class="flex items-center gap-1.5 text-blue-300/90 font-medium">
                           <span class="text-xs">🎣</span>
@@ -456,7 +456,7 @@ const defaultLabels: CatalogLabels = {
                         </span>
                       </div>
 
-                      <!-- Fila Aged Fish con Badge de Probabilidad -->
+                      {/* Fila Aged Fish con Badge de Probabilidad */}
                       <div class="catalog-detail-aged-row hidden items-center justify-between py-1.5 px-3 rounded-xl bg-amber-500/[0.05] border border-amber-500/20 text-xs font-mono">
                         <div class="flex items-center gap-1.5 text-terminal-secondary">
                           <span class="text-xs">🐟</span>
@@ -470,7 +470,7 @@ const defaultLabels: CatalogLabels = {
                         </span>
                       </div>
 
-                      <!-- Fila Prime Aged Fish con Badge de Probabilidad -->
+                      {/* Fila Prime Aged Fish con Badge de Probabilidad */}
                       <div class="catalog-detail-prime-row hidden items-center justify-between py-1.5 px-3 rounded-xl bg-yellow-500/[0.08] border border-yellow-500/30 text-xs font-mono shadow-[0_0_12px_rgba(234,179,8,0.06)]">
                         <div class="flex items-center gap-1.5 text-yellow-300/90 font-medium">
                           <span class="text-xs">✨</span>
@@ -486,7 +486,7 @@ const defaultLabels: CatalogLabels = {
                     </div>
                   </div>
 
-                  <!-- Simulador -->
+                  {/* Simulador */}
                   {hasSimulator && (
                     <div class="catalog-simulator-section mt-3 pt-2.5 border-t border-white/10 flex flex-col gap-1.5">
                       <div class="flex items-center justify-between">
@@ -588,7 +588,7 @@ const defaultLabels: CatalogLabels = {
                     </div>
                   )}
 
-                  <!-- Peces que se pueden capturar (Catch Pool) -->
+                  {/* Peces que se pueden capturar (Catch Pool) */}
                   <div class="catalog-detail-catches-section hidden mt-3 pt-2.5 border-t border-white/10 flex-col gap-1.5">
                     <span class="text-[10px] font-mono uppercase tracking-wider text-terminal-muted block">
                       {defaultLabels.catchesTitle || "Peces que se pueden capturar:"}

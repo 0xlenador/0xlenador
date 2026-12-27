@@ -30,7 +30,7 @@ const { slides, autoplay = true, interval = 5000 } = Astro.props;
     {slides.map((slide, index) => (
       <div class="w-full flex-shrink-0 relative p-8 md:p-12 min-h-[320px] flex flex-col justify-center" data-index={index}>
         
-        <!-- Ambient Decor -->
+        {/* Ambient Decor */}
         <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/10 via-transparent to-transparent pointer-events-none"></div>
 
         <div class="relative z-10 w-full md:w-2/3 lg:w-3/5 text-left pr-4">
@@ -78,18 +78,18 @@ const { slides, autoplay = true, interval = 5000 } = Astro.props;
         {slide.guides && slide.guides.length > 0 && (
           <div class="absolute right-6 md:right-16 top-1/2 -translate-y-1/2 hidden md:flex items-center justify-center w-64 h-80 opacity-100 pointer-events-none perspective-[1000px]">
              
-            <!-- SVG Silhouette of a Notepad -->
+            {/* SVG Silhouette of a Notepad */}
             <svg class="absolute inset-0 w-full h-full drop-shadow-[0_0_20px_rgba(16,185,129,0.15)]" viewBox="0 0 240 300" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotateY(-10deg) rotateX(5deg);">
-              <!-- Back page for depth -->
+              {/* Back page for depth */}
               <rect x="35" y="35" width="180" height="240" rx="12" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.05)" stroke-width="1" transform="rotate(4 120 150)"/>
-              <!-- Front page glass effect -->
+              {/* Front page glass effect */}
               <rect x="30" y="30" width="180" height="240" rx="12" fill="rgba(0,0,0,0.6)" stroke="rgba(16,185,129,0.3)" stroke-width="1.5" style="backdrop-filter: blur(8px);"/>
-              <!-- Top spiral binding holes/rings -->
+              {/* Top spiral binding holes/rings */}
               <path d="M50 30 V20 M80 30 V20 M110 30 V20 M140 30 V20 M170 30 V20 M200 30 V20" stroke="rgba(255,255,255,0.4)" stroke-width="3" stroke-linecap="round"/>
               <path d="M50 30 V24 M80 30 V24 M110 30 V24 M140 30 V24 M170 30 V24 M200 30 V24" stroke="rgba(0,0,0,0.8)" stroke-width="3" stroke-linecap="round"/>
             </svg>
 
-            <!-- Inner List with Skeleton Descriptions -->
+            {/* Inner List with Skeleton Descriptions */}
             <div class="relative z-10 w-full px-12 py-10 flex flex-col gap-6 mt-4" style="transform: rotateY(-10deg) rotateX(5deg);">
                {slide.guides.map((g, i) => (
                  <div class="flex items-center gap-4 transition-opacity" style={`opacity: ${0.9 - (i * 0.25)}`}>
