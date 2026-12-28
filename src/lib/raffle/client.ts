@@ -362,12 +362,10 @@ export function initRaffleApp(): void {
   const hashRoundLabel = document.getElementById("wheel-hash-round-label")
   const hashError = document.getElementById("wheel-hash-error")
   const stageToast = document.getElementById("wheel-stage-toast")
-  const stageLockBanner = document.getElementById("wheel-stage-lock-banner")
-  const stageLockText = document.getElementById("wheel-stage-lock-text")
-  const stageUnlockBtn = document.getElementById("wheel-stage-unlock-btn")
-  const stageRestoreBtn = document.getElementById("wheel-stage-restore-btn")
   const entriesLockBanner = document.getElementById("wheel-entries-lock-banner")
+  const entriesLockText = document.getElementById("wheel-entries-lock-text")
   const entriesUnlockBtn = document.getElementById("wheel-entries-unlock-btn")
+  const entriesRestoreBtn = document.getElementById("wheel-entries-restore-btn")
   const stageContainer = document.getElementById("wheel-stage-container")
   const canvas = document.getElementById("wheel-canvas") as HTMLCanvasElement | null
   const clickOverlay = document.getElementById("wheel-click-overlay")
@@ -961,37 +959,32 @@ export function initRaffleApp(): void {
     if (locked) closePopovers()
 
     if (entriesLockBanner) {
-      entriesLockBanner.classList.toggle("hidden", !locked)
-      entriesLockBanner.classList.toggle("flex", locked)
+      const showEntriesBanner = locked || showTestWarn
+      entriesLockBanner.classList.toggle("hidden", !showEntriesBanner)
+      entriesLockBanner.classList.toggle("flex", showEntriesBanner)
+      entriesLockBanner.classList.toggle("border-sky-400/30", locked)
+      entriesLockBanner.classList.toggle("bg-sky-500/10", locked)
+      entriesLockBanner.classList.toggle("text-sky-100", locked)
+      entriesLockBanner.classList.toggle("border-amber-400/40", showTestWarn)
+      entriesLockBanner.classList.toggle("bg-amber-500/12", showTestWarn)
+      entriesLockBanner.classList.toggle("text-amber-100", showTestWarn)
     }
 
-    if (stageLockBanner) {
-      const showStageBanner = !fullscreen && (locked || showTestWarn)
-      stageLockBanner.classList.toggle("hidden", !showStageBanner)
-      stageLockBanner.classList.toggle("flex", showStageBanner)
-      stageLockBanner.classList.toggle("border-sky-400/35", locked)
-      stageLockBanner.classList.toggle("bg-sky-500/10", locked)
-      stageLockBanner.classList.toggle("text-sky-100", locked)
-      stageLockBanner.classList.toggle("border-amber-400/40", showTestWarn)
-      stageLockBanner.classList.toggle("bg-amber-500/12", showTestWarn)
-      stageLockBanner.classList.toggle("text-amber-100", showTestWarn)
-    }
-
-    if (stageLockText) {
+    if (entriesLockText) {
       if (locked) {
-        stageLockText.textContent = loadedHistoryIsOfficial
+        entriesLockText.textContent = loadedHistoryIsOfficial
           ? tr("lockOfficialMsg")
           : tr("lockLocalMsg")
       } else if (showTestWarn) {
-        stageLockText.textContent = tr("lockTestModeMsg")
+        entriesLockText.textContent = tr("lockTestModeMsg")
       } else {
-        stageLockText.textContent = ""
+        entriesLockText.textContent = ""
       }
     }
-    stageUnlockBtn?.classList.toggle("hidden", !locked)
-    if (stageRestoreBtn) {
-      stageRestoreBtn.classList.toggle("hidden", !showTestWarn)
-      stageRestoreBtn.textContent = loadedHistoryIsOfficial
+    entriesUnlockBtn?.classList.toggle("hidden", !locked)
+    if (entriesRestoreBtn) {
+      entriesRestoreBtn.classList.toggle("hidden", !showTestWarn)
+      entriesRestoreBtn.textContent = loadedHistoryIsOfficial
         ? tr("lockRestoreBtn")
         : tr("lockRestoreLocalBtn")
     }
@@ -2108,9 +2101,8 @@ export function initRaffleApp(): void {
   spinBtn.addEventListener("click", () => void spinWheel())
 
   resetBtn?.addEventListener("click", resetAllState)
-  stageUnlockBtn?.addEventListener("click", unlockForTesting)
   entriesUnlockBtn?.addEventListener("click", unlockForTesting)
-  stageRestoreBtn?.addEventListener("click", () => {
+  entriesRestoreBtn?.addEventListener("click", () => {
     if (loadedHistoryItem) {
       loadHistoryItem(loadedHistoryItem, loadedHistoryIsOfficial)
     }

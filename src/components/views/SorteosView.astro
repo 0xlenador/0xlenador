@@ -566,30 +566,6 @@ const clientConfig = {
           class="hidden mt-1.5 text-center text-[11px] font-semibold text-emerald-300"
         >
         </p>
-
-        <!-- Aviso de verificación bloqueada o modo prueba -->
-        <div
-          id="wheel-stage-lock-banner"
-          data-pagefind-ignore="all"
-          data-wheel-hide-fs
-          class="hidden mt-2 flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-[11px] font-sans text-sky-100"
-        >
-          <span id="wheel-stage-lock-text" class="leading-snug text-center"></span>
-          <button
-            type="button"
-            id="wheel-stage-unlock-btn"
-            class="h-6 px-2.5 rounded-md border border-sky-300/40 bg-sky-500/20 hover:bg-sky-500/35 text-[11px] font-semibold text-white cursor-pointer transition-colors shrink-0"
-          >
-            {t("raffle.lock.unlockBtn")}
-          </button>
-          <button
-            type="button"
-            id="wheel-stage-restore-btn"
-            class="hidden h-6 px-2.5 rounded-md border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/35 text-[11px] font-semibold text-emerald-100 cursor-pointer transition-colors shrink-0"
-          >
-            {t("raffle.lock.restoreBtn")}
-          </button>
-        </div>
       </div>
 
       <div
@@ -688,19 +664,29 @@ const clientConfig = {
 
       <!-- Panel Entradas -->
       <div id="wheel-panel-entries" role="tabpanel" class="p-3.5 space-y-3">
-        <!-- Aviso compacto cuando el orden está bloqueado por verificación -->
+        <!-- Aviso de verificación bloqueada o modo prueba (solo en el panel derecho) -->
         <div
           id="wheel-entries-lock-banner"
-          class="hidden rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-100 items-center justify-between gap-2"
+          data-pagefind-ignore="all"
+          class="hidden flex-col gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 py-2.5 text-[11px] text-sky-100"
         >
-          <span class="leading-snug">{t("raffle.lock.entriesHint")}</span>
-          <button
-            type="button"
-            id="wheel-entries-unlock-btn"
-            class="h-6 px-2 rounded-md border border-sky-300/40 bg-sky-500/20 hover:bg-sky-500/35 text-[10px] font-semibold text-white cursor-pointer transition-colors shrink-0"
-          >
-            {t("raffle.lock.unlockBtn")}
-          </button>
+          <span id="wheel-entries-lock-text" class="leading-snug"></span>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              id="wheel-entries-unlock-btn"
+              class="h-7 px-2.5 rounded-md border border-sky-300/40 bg-sky-500/20 hover:bg-sky-500/35 text-[11px] font-semibold text-white cursor-pointer transition-colors shrink-0"
+            >
+              {t("raffle.lock.unlockBtn")}
+            </button>
+            <button
+              type="button"
+              id="wheel-entries-restore-btn"
+              class="hidden h-7 px-2.5 rounded-md border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/35 text-[11px] font-semibold text-emerald-100 cursor-pointer transition-colors shrink-0"
+            >
+              {t("raffle.lock.restoreBtn")}
+            </button>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
