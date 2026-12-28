@@ -72,13 +72,23 @@ const clientConfig = {
     historyDefaultTitle: t("raffle.history.defaultTitle"),
     historyBadgeLocal: t("raffle.history.badgeLocal"),
     historyBadgePublic: t("raffle.history.badgePublic"),
-    historyCopyJson: t("raffle.history.copyJson"),
-    historyJsonCopied: t("raffle.history.jsonCopied"),
     historyHashCopied: t("raffle.history.hashCopied"),
     historyDelete: t("raffle.history.delete"),
     historyParticipants: t("raffle.history.participants"),
     historyWinners: t("raffle.history.winners"),
     historyLoadBtn: t("raffle.history.loadBtn"),
+    historyLocalNote: t("raffle.history.localNote"),
+    historyAdminActiveNote: t("raffle.history.adminActiveNote"),
+    historyAdminBtn: t("raffle.history.adminBtn"),
+    historyAdminLogout: t("raffle.history.adminLogout"),
+    historyAdminUnlocked: t("raffle.history.adminUnlocked"),
+    historyAdminInvalid: t("raffle.history.adminInvalid"),
+    historyAdminMissingSecret: t("raffle.history.adminMissingSecret"),
+    historyPublishBtn: t("raffle.history.publishBtn"),
+    historyPublishing: t("raffle.history.publishing"),
+    historyPublishedToast: t("raffle.history.publishedToast"),
+    historyDeletedOfficialToast: t("raffle.history.deletedOfficialToast"),
+    historyPublishError: t("raffle.history.publishError"),
   },
 }
 ---
@@ -791,13 +801,6 @@ const clientConfig = {
                   >
                     {t("raffle.history.loadBtn")}
                   </button>
-                  <button
-                    type="button"
-                    data-copy-history={item.id}
-                    class="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-terminal-secondary hover:text-white cursor-pointer transition-colors shrink-0"
-                  >
-                    {t("raffle.history.copyJson")}
-                  </button>
                 </div>
               </article>
             ))
@@ -805,17 +808,53 @@ const clientConfig = {
         </div>
 
         <p
-          id="wheel-history-local-note"
-          class="hidden text-[10px] text-terminal-subtle leading-snug text-center"
-        >
-          {t("raffle.history.localNote")}
-        </p>
-
-        <p
           id="wheel-history-toast"
           class="hidden text-center text-[11px] font-semibold text-emerald-300"
         >
         </p>
+
+        <div class="pt-1.5 border-t border-white/[0.06] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p
+              id="wheel-history-local-note"
+              class="text-[10px] text-terminal-subtle leading-snug truncate"
+            >
+            </p>
+            <button
+              type="button"
+              id="wheel-admin-toggle-btn"
+              class="text-[10px] font-semibold text-terminal-subtle hover:text-white px-2 py-0.5 rounded-md hover:bg-white/[0.06] cursor-pointer transition-colors shrink-0 ml-auto"
+            >
+              {t("raffle.history.adminBtn")}
+            </button>
+          </div>
+
+          <form id="wheel-admin-box" class="hidden items-center gap-1.5">
+            <input
+              id="wheel-admin-key-input"
+              type="password"
+              autocomplete="off"
+              placeholder={t("raffle.history.adminPlaceholder")}
+              aria-label={t("raffle.history.adminPlaceholder")}
+              class="flex-1 min-w-0 h-8 rounded-lg border border-white/15 bg-[#121417] focus:border-emerald-400/60 px-2.5 text-xs text-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              id="wheel-admin-save-btn"
+              class="h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0f172a] text-xs font-bold cursor-pointer transition-colors shrink-0"
+            >
+              {t("raffle.history.adminEnter")}
+            </button>
+            <button
+              type="button"
+              id="wheel-admin-cancel-btn"
+              aria-label={t("raffle.modal.close")}
+              class="w-8 h-8 rounded-lg border border-white/10 hover:bg-white/10 text-xs font-bold text-terminal-muted hover:text-white cursor-pointer transition-colors shrink-0"
+            >
+              ×
+            </button>
+          </form>
+        </div>
       </div>
     </aside>
   </div>

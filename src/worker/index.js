@@ -141,6 +141,9 @@ async function serveYakkaMetadata(request, ctx, rawId) {
 }
 
 const ADS_STATS_KV_KEY = "ads_stats_v1"
+const GIVEAWAYS_KV_KEY = "giveaways_history_v1"
+const MAX_GIVEAWAYS_ITEMS = 50
+const MAX_GIVEAWAY_BODY_BYTES = 49152
 const AD_ID_REGEX = /^[a-z0-9][a-z0-9_-]{1,79}$/
 const AD_BOT_UA_REGEX = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|uptime/i
 const AD_STATS_HEADERS = {
@@ -321,6 +324,254 @@ async function serveAdsStats(env, url) {
   )
 }
 
+function timingSafeEqualStr(a, b) {
+  const enc = new TextEncoder()
+  const aBytes = enc.encode(String(a || ""))
+  const bBytes = enc.encode(String(b || ""))
+  const len = Math.max(aBytes.length, bBytes.length)
+  let diff = aBytes.length ^ bBytes.length
+  for (let i = 0; i < len; i += 1) {
+    diff |= (aBytes[i] || 0) ^ (bBytes[i] || 0)
+  }
+  return len > 0 && diff === 0
+}
+
+function sanitizeGiveawayRecord(raw) {
+  if (!raw || typeof raw !== "object") return null
+  const id = String(raw.id || "").trim()
+  const title = String(raw.title || "").trim()
+  const date = String(raw.date || "").trim()
+  const rawHash = String(raw.hash || "")
+    .trim()
+    .toLowerCase()
+  if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id)) return null
+  if (!title || title.length > 100) return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+
+  const cleanHex = rawHash.startsWith("0x") ? rawHash.slice(2) : rawHash
+  if (!/^[0-9a-f]{8,128}$/.test(cleanHex)) return null
+  const hash = `0x${cleanHex}`
+
+  if (!Array.isArray(raw.entries) || !Array.isArray(raw.winners)) return null
+  const entries = raw.entries
+    .filter((x) => typeof x === "string")
+    .map((x) => x.trim().slice(0, 80))
+    .filter(Boolean)
+  const winners = raw.winners
+    .filter((x) => typeof x === "string")
+    .map((x) => x.trim().slice(0, 80))
+    .filter(Boolean)
+  if (entries.length < 1 || entries.length > 600) return null
+  if (winners.length < 1 || winners.length > 50) return null
+
+  const item = { id, title, date, hash, entries, winners }
+  if (
+    raw.logoPreset === "default" ||
+    raw.logoPreset === "yakkamon" ||
+    raw.logoPreset === "sfl" ||
+    raw.logoPreset === "none"
+  ) {
+    item.logoPreset = raw.logoPreset
+  } else {
+    item.logoPreset = "none"
+  }
+  if (raw.imageFit === "cover" || raw.imageFit === "contain") item.imageFit = raw.imageFit
+  if (raw.hubSize === "sm" || raw.hubSize === "md" || raw.hubSize === "lg") {
+    item.hubSize = raw.hubSize
+  }
+  if (
+    raw.palette === "vibrant" ||
+    raw.palette === "arcade" ||
+    raw.palette === "emerald" ||
+    raw.palette === "image"
+  ) {
+    item.palette = raw.palette
+  }
+  if (Array.isArray(raw.paletteColors)) {
+    const colors = raw.paletteColors.filter(
+      (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c),
+    )
+    if (colors.length >= 2 && colors.length <= 8) item.paletteColors = colors
+  }
+  return item
+}
+
+async function readGiveawaysFromKv(env) {
+  if (!env?.SFL_KV) return []
+  const raw = await env.SFL_KV.get(GIVEAWAYS_KV_KEY)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((x) => sanitizeGiveawayRecord(x))
+        .filter(Boolean)
+        .slice(0, MAX_GIVEAWAYS_ITEMS)
+    }
+  } catch (_) {}
+  return []
+}
+
+async function purgeGiveawaysEdgeCache(origin) {
+  const cache = typeof caches !== "undefined" ? caches.default : null
+  if (!cache) return
+  const key = new Request(new URL("/api/giveaways", origin).toString(), { method: "GET" })
+  await cache.delete(key)
+}
+
+async function serveGiveawaysPublic(request, env, ctx) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+      },
+    })
+  }
+  if (request.method !== "GET") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  const cache = typeof caches !== "undefined" ? caches.default : null
+  const url = new URL(request.url)
+  const cacheKey = new Request(new URL("/api/giveaways", url.origin).toString(), { method: "GET" })
+  if (cache) {
+    const hit = await cache.match(cacheKey)
+    if (hit) return withNoIndex(hit)
+  }
+
+  const items = await readGiveawaysFromKv(env)
+  const response = new Response(JSON.stringify({ items }), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=30, s-maxage=300",
+      "X-Robots-Tag": "noindex",
+    },
+  })
+
+  if (cache && ctx?.waitUntil) {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()))
+  }
+  return response
+}
+
+async function handleAdminGiveaways(request, env, url) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      },
+    })
+  }
+
+  const adminSecret = String(env?.GIVEAWAYS_ADMIN_KEY || "").trim()
+  if (!adminSecret) {
+    return new Response(
+      JSON.stringify({ error: "Secret GIVEAWAYS_ADMIN_KEY is not configured in Cloudflare" }),
+      { status: 503, headers: AD_STATS_HEADERS },
+    )
+  }
+
+  const authHeader = request.headers.get("authorization") || ""
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : ""
+  if (!token || !timingSafeEqualStr(token, adminSecret)) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  if (request.method === "GET") {
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  if (!env?.SFL_KV) {
+    return new Response(JSON.stringify({ error: "KV unavailable" }), {
+      status: 503,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  if (request.method === "POST") {
+    const rawBody = await request.text().catch(() => "")
+    if (!rawBody || rawBody.length > MAX_GIVEAWAY_BODY_BYTES) {
+      return new Response(JSON.stringify({ error: "Payload empty or too large" }), {
+        status: 400,
+        headers: AD_STATS_HEADERS,
+      })
+    }
+    let parsed = null
+    try {
+      parsed = JSON.parse(rawBody)
+    } catch (_) {
+      return new Response(JSON.stringify({ error: "Malformed JSON" }), {
+        status: 400,
+        headers: AD_STATS_HEADERS,
+      })
+    }
+    const clean = sanitizeGiveawayRecord(parsed)
+    if (!clean) {
+      return new Response(JSON.stringify({ error: "Invalid giveaway fields" }), {
+        status: 400,
+        headers: AD_STATS_HEADERS,
+      })
+    }
+
+    const existing = await readGiveawaysFromKv(env)
+    const filtered = existing.filter((x) => x.id !== clean.id)
+    const next = [clean, ...filtered].slice(0, MAX_GIVEAWAYS_ITEMS)
+    await env.SFL_KV.put(GIVEAWAYS_KV_KEY, JSON.stringify(next))
+    await purgeGiveawaysEdgeCache(url.origin)
+    return new Response(JSON.stringify({ ok: true, items: next }), {
+      status: 200,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  if (request.method === "DELETE") {
+    let targetId = (url.searchParams.get("id") || "").trim()
+    if (!targetId) {
+      const rawBody = await request.text().catch(() => "")
+      if (rawBody && rawBody.length <= 2048) {
+        try {
+          targetId = String(JSON.parse(rawBody)?.id || "").trim()
+        } catch (_) {}
+      }
+    }
+    if (!targetId) {
+      return new Response(JSON.stringify({ error: "Missing id" }), {
+        status: 400,
+        headers: AD_STATS_HEADERS,
+      })
+    }
+    const existing = await readGiveawaysFromKv(env)
+    const next = existing.filter((x) => x.id !== targetId)
+    await env.SFL_KV.put(GIVEAWAYS_KV_KEY, JSON.stringify(next))
+    await purgeGiveawaysEdgeCache(url.origin)
+    return new Response(JSON.stringify({ ok: true, items: next }), {
+      status: 200,
+      headers: AD_STATS_HEADERS,
+    })
+  }
+
+  return new Response(JSON.stringify({ error: "Method not allowed" }), {
+    status: 405,
+    headers: AD_STATS_HEADERS,
+  })
+}
+
 // Redirecciones 301 permanentes (migración WordPress / URLs legacy a Astro)
 const REDIRECTS_301 = {
   "/que-es-polkadot": "/blog/que-es-polkadot/",
@@ -407,6 +658,15 @@ export default {
 
     if (url.pathname === "/api/ads/stats") {
       return serveAdsStats(env, url)
+    }
+
+    // 1e. Historial oficial de sorteos (GET público con caché Edge + POST/DELETE admin en KV)
+    if (url.pathname === "/api/giveaways") {
+      return serveGiveawaysPublic(request, env, ctx)
+    }
+
+    if (url.pathname === "/api/admin/giveaways") {
+      return handleAdminGiveaways(request, env, url)
     }
 
     // 2. Endpoints manuales para forzar actualización inmediata (testing o webhook)

@@ -1,3 +1,5 @@
+import fs from "node:fs"
+import path from "node:path"
 import { defineConfig } from "astro/config"
 import tailwindcss from "@tailwindcss/vite"
 import sitemap from "@astrojs/sitemap"
@@ -91,10 +93,87 @@ function getTranslatedDynamicUrl(pathname) {
  */
 function devAdsEndpointsPlugin() {
   const memStats = { updatedAt: null, totalClicks: 0, ads: {} }
+  const devGiveawaysFile = path.resolve(".astro/dev-giveaways.json")
+
+  const readDevGiveaways = () => {
+    try {
+      if (fs.existsSync(devGiveawaysFile)) {
+        const parsed = JSON.parse(fs.readFileSync(devGiveawaysFile, "utf8"))
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {}
+    return []
+  }
+
+  const writeDevGiveaways = (items) => {
+    try {
+      fs.mkdirSync(path.dirname(devGiveawaysFile), { recursive: true })
+      fs.writeFileSync(devGiveawaysFile, JSON.stringify(items, null, 2), "utf8")
+    } catch {}
+  }
 
   return {
     name: "dev-ads-endpoints",
     configureServer(server) {
+      server.middlewares.use("/api/giveaways", (req, res, next) => {
+        if (req.method !== "GET") return next()
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ items: readDevGiveaways(), mode: "dev-local" }))
+      })
+
+      server.middlewares.use("/api/admin/giveaways", (req, res) => {
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        const auth = String(req.headers.authorization || "")
+        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : ""
+        const expected = String(process.env.GIVEAWAYS_ADMIN_KEY || "").trim()
+        if (!token || (expected && token !== expected)) {
+          res.statusCode = 401
+          res.end(JSON.stringify({ error: "Unauthorized" }))
+          return
+        }
+        if (req.method === "GET") {
+          res.end(JSON.stringify({ ok: true, mode: "dev-local" }))
+          return
+        }
+        if (req.method === "POST") {
+          let raw = ""
+          req.on("data", (chunk) => {
+            raw += chunk
+            if (raw.length > 49152) req.destroy()
+          })
+          req.on("end", () => {
+            try {
+              const item = JSON.parse(raw || "{}")
+              if (!item.id || !item.hash || !Array.isArray(item.entries)) {
+                res.statusCode = 400
+                res.end(JSON.stringify({ error: "Invalid giveaway fields" }))
+                return
+              }
+              const next = [item, ...readDevGiveaways().filter((x) => x.id !== item.id)].slice(
+                0,
+                50,
+              )
+              writeDevGiveaways(next)
+              res.end(JSON.stringify({ ok: true, items: next, mode: "dev-local" }))
+            } catch {
+              res.statusCode = 400
+              res.end(JSON.stringify({ error: "Malformed JSON" }))
+            }
+          })
+          return
+        }
+        if (req.method === "DELETE") {
+          const reqUrl = new URL(req.url || "/", "http://localhost")
+          const id = (reqUrl.searchParams.get("id") || "").trim()
+          const next = readDevGiveaways().filter((x) => x.id !== id)
+          writeDevGiveaways(next)
+          res.end(JSON.stringify({ ok: true, items: next, mode: "dev-local" }))
+          return
+        }
+        res.statusCode = 405
+        res.end(JSON.stringify({ error: "Method not allowed" }))
+      })
+
       server.middlewares.use("/api/ads/click", (req, res, next) => {
         if (req.method !== "POST") return next()
         let raw = ""

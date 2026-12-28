@@ -76,7 +76,10 @@ interface ConfettiParticle {
 }
 
 const STORAGE_KEY = "0xlenador_wheel_v2"
-const HISTORY_STORAGE_KEY = "0xlenador_wheel_history_v1"
+const LEGACY_HISTORY_STORAGE_KEY = "0xlenador_wheel_history_v1"
+const HISTORY_STORAGE_KEY = "0xlenador_wheel_history_v2"
+const ONE_TIME_TEST_CLEANUP_KEY = "0xlenador_wheel_cleanup_20261227"
+const ADMIN_KEY_STORAGE = "0xlenador_giveaways_admin_key"
 const MAX_LOCAL_HISTORY = 30
 const MAX_HISTORY_LOGO_CHARS = 200_000
 const TWO_PI = Math.PI * 2
@@ -369,6 +372,10 @@ export function initRaffleApp(): void {
   const historyList = document.getElementById("wheel-history-list")
   const historyFocusHashBtn = document.getElementById("wheel-history-focus-hash-btn")
   const historyLocalNote = document.getElementById("wheel-history-local-note")
+  const adminToggleBtn = document.getElementById("wheel-admin-toggle-btn")
+  const adminBox = document.getElementById("wheel-admin-box") as HTMLFormElement | null
+  const adminKeyInput = document.getElementById("wheel-admin-key-input") as HTMLInputElement | null
+  const adminCancelBtn = document.getElementById("wheel-admin-cancel-btn")
   const entriesTextarea = document.getElementById(
     "wheel-entries-textarea",
   ) as HTMLTextAreaElement | null
@@ -419,6 +426,8 @@ export function initRaffleApp(): void {
   let hashInitialEntries: string[] = []
   let hashWinners: string[] = []
   let localHistory: GiveawayHistoryItem[] = []
+  let remoteHistory: GiveawayHistoryItem[] = []
+  let adminKey = ""
   let activeSessionId: string | null = null
   let loadedHistoryId: string | null = null
   let historyToastTimer: number | null = null
@@ -653,6 +662,8 @@ export function initRaffleApp(): void {
 
   function loadLocalHistory() {
     try {
+      // Eliminar el sorteo de prueba guardado en la clave anterior
+      window.localStorage.removeItem(LEGACY_HISTORY_STORAGE_KEY)
       const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY)
       if (!raw) return
       const parsed = JSON.parse(raw)
@@ -663,6 +674,123 @@ export function initRaffleApp(): void {
         .slice(0, MAX_LOCAL_HISTORY)
     } catch {
       localHistory = []
+    }
+  }
+
+  function loadAdminKey() {
+    try {
+      adminKey = (window.localStorage.getItem(ADMIN_KEY_STORAGE) ?? "").trim()
+    } catch {
+      adminKey = ""
+    }
+  }
+
+  function setAdminKey(nextKey: string) {
+    adminKey = nextKey.trim()
+    try {
+      if (adminKey) {
+        window.localStorage.setItem(ADMIN_KEY_STORAGE, adminKey)
+      } else {
+        window.localStorage.removeItem(ADMIN_KEY_STORAGE)
+      }
+    } catch {
+      // Ignorar si storage está bloqueado
+    }
+    renderHistory()
+  }
+
+  async function fetchRemoteHistory() {
+    try {
+      const res = await window.fetch("/api/giveaways", {
+        headers: { Accept: "application/json" },
+      })
+      if (!res.ok) return
+      const data = (await res.json()) as { items?: unknown[] }
+      if (!Array.isArray(data.items)) return
+      remoteHistory = data.items
+        .map((item) => sanitizeHistoryItem(item))
+        .filter((x): x is GiveawayHistoryItem => x !== null)
+      renderHistory()
+    } catch {
+      // Modo offline o build estático sin endpoint
+    }
+  }
+
+  async function publishToOfficialHistory(item: GiveawayHistoryItem, btn: HTMLButtonElement) {
+    if (!adminKey) return
+    const prevLabel = btn.textContent
+    btn.disabled = true
+    btn.textContent = tr("historyPublishing")
+    try {
+      const res = await window.fetch("/api/admin/giveaways", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminKey}`,
+        },
+        body: JSON.stringify(cleanRecordForExport(item)),
+      })
+      if (res.status === 401) {
+        setAdminKey("")
+        showHistoryToast(tr("historyAdminInvalid"))
+        return
+      }
+      if (res.status === 503) {
+        showHistoryToast(tr("historyAdminMissingSecret"))
+        return
+      }
+      if (!res.ok) {
+        showHistoryToast(tr("historyPublishError"))
+        return
+      }
+      const data = (await res.json()) as { items?: unknown[] }
+      if (Array.isArray(data.items)) {
+        remoteHistory = data.items
+          .map((x) => sanitizeHistoryItem(x))
+          .filter((x): x is GiveawayHistoryItem => x !== null)
+      }
+      localHistory = localHistory.filter((h) => h.id !== item.id)
+      if (activeSessionId === item.id) activeSessionId = null
+      saveLocalHistory()
+      renderHistory()
+      showHistoryToast(tr("historyPublishedToast"))
+    } catch {
+      showHistoryToast(tr("historyPublishError"))
+    } finally {
+      btn.disabled = false
+      btn.textContent = prevLabel
+    }
+  }
+
+  async function deleteFromOfficialHistory(itemId: string) {
+    if (!adminKey) return
+    try {
+      const res = await window.fetch(`/api/admin/giveaways?id=${encodeURIComponent(itemId)}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${adminKey}`,
+        },
+      })
+      if (res.status === 401) {
+        setAdminKey("")
+        showHistoryToast(tr("historyAdminInvalid"))
+        return
+      }
+      if (!res.ok) {
+        showHistoryToast(tr("historyPublishError"))
+        return
+      }
+      const data = (await res.json()) as { items?: unknown[] }
+      if (Array.isArray(data.items)) {
+        remoteHistory = data.items
+          .map((x) => sanitizeHistoryItem(x))
+          .filter((x): x is GiveawayHistoryItem => x !== null)
+      }
+      if (loadedHistoryId === itemId) loadedHistoryId = null
+      renderHistory()
+      showHistoryToast(tr("historyDeletedOfficialToast"))
+    } catch {
+      showHistoryToast(tr("historyPublishError"))
     }
   }
 
@@ -707,7 +835,11 @@ export function initRaffleApp(): void {
       entries: [...hashInitialEntries],
       winners: hashWinners.filter(Boolean),
     }
-    if (logoPreset === "custom" && customLogo.length > 0 && customLogo.length <= MAX_HISTORY_LOGO_CHARS) {
+    if (
+      logoPreset === "custom" &&
+      customLogo.length > 0 &&
+      customLogo.length <= MAX_HISTORY_LOGO_CHARS
+    ) {
       record.customLogo = customLogo
     }
     if (palette === "image" && imagePalette.length >= 2) {
@@ -748,16 +880,26 @@ export function initRaffleApp(): void {
     renderHistory()
   }
 
-  function getMergedHistory(): Array<{ item: GiveawayHistoryItem; isLocal: boolean }> {
-    const publicIds = new Set(config.history.map((h) => h.id))
-    const merged: Array<{ item: GiveawayHistoryItem; isLocal: boolean }> = []
+  function getMergedHistory(): Array<{
+    item: GiveawayHistoryItem
+    isLocal: boolean
+    isRemote: boolean
+  }> {
+    const remoteIds = new Set(remoteHistory.map((h) => h.id))
+    const staticIds = new Set(config.history.map((h) => h.id))
+    const merged: Array<{ item: GiveawayHistoryItem; isLocal: boolean; isRemote: boolean }> = []
     for (const item of localHistory) {
-      if (!publicIds.has(item.id)) {
-        merged.push({ item, isLocal: true })
+      if (!remoteIds.has(item.id) && !staticIds.has(item.id)) {
+        merged.push({ item, isLocal: true, isRemote: false })
       }
     }
+    for (const item of remoteHistory) {
+      merged.push({ item, isLocal: false, isRemote: true })
+    }
     for (const item of config.history) {
-      merged.push({ item, isLocal: false })
+      if (!remoteIds.has(item.id)) {
+        merged.push({ item, isLocal: false, isRemote: false })
+      }
     }
     return merged
   }
@@ -818,14 +960,29 @@ export function initRaffleApp(): void {
   function renderHistory() {
     const merged = getMergedHistory()
     const hasLocal = merged.some((x) => x.isLocal)
+    const isAdmin = Boolean(adminKey)
     if (historyCountBadge) historyCountBadge.textContent = String(merged.length)
     historyEmpty?.classList.toggle("hidden", merged.length > 0)
     historyList?.classList.toggle("hidden", merged.length === 0)
-    historyLocalNote?.classList.toggle("hidden", !hasLocal)
+
+    if (historyLocalNote) {
+      if (isAdmin) {
+        historyLocalNote.textContent = tr("historyAdminActiveNote")
+      } else if (hasLocal) {
+        historyLocalNote.textContent = tr("historyLocalNote")
+      } else {
+        historyLocalNote.textContent = ""
+      }
+    }
+    if (adminToggleBtn) {
+      adminToggleBtn.textContent = isAdmin
+        ? `🔓 ${tr("historyAdminLogout")}`
+        : `🔒 ${tr("historyAdminBtn")}`
+    }
     if (!historyList) return
 
     historyList.innerHTML = ""
-    for (const { item, isLocal } of merged) {
+    for (const { item, isLocal, isRemote } of merged) {
       const card = document.createElement("article")
       card.className = "rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2"
 
@@ -910,21 +1067,17 @@ export function initRaffleApp(): void {
       loadBtn.addEventListener("click", () => loadHistoryItem(item))
       actionsRow.appendChild(loadBtn)
 
-      const copyJsonBtn = document.createElement("button")
-      copyJsonBtn.type = "button"
-      copyJsonBtn.className =
-        "h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-terminal-secondary hover:text-white cursor-pointer transition-colors shrink-0"
-      copyJsonBtn.textContent = tr("historyCopyJson")
-      copyJsonBtn.addEventListener("click", async () => {
-        await copyText(JSON.stringify(cleanRecordForExport(item), null, 2))
-        copyJsonBtn.textContent = tr("historyJsonCopied")
-        window.setTimeout(() => {
-          copyJsonBtn.textContent = tr("historyCopyJson")
-        }, 1800)
-      })
-      actionsRow.appendChild(copyJsonBtn)
+      if (isLocal && isAdmin) {
+        const pubBtn = document.createElement("button")
+        pubBtn.type = "button"
+        pubBtn.className =
+          "h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0f172a] text-xs font-bold cursor-pointer transition-colors shrink-0"
+        pubBtn.textContent = tr("historyPublishBtn")
+        pubBtn.addEventListener("click", () => void publishToOfficialHistory(item, pubBtn))
+        actionsRow.appendChild(pubBtn)
+      }
 
-      if (isLocal) {
+      if (isLocal || (isRemote && isAdmin)) {
         const delBtn = document.createElement("button")
         delBtn.type = "button"
         delBtn.title = tr("historyDelete")
@@ -933,11 +1086,15 @@ export function initRaffleApp(): void {
           "w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-sm font-bold text-terminal-muted hover:text-rose-200 cursor-pointer transition-colors shrink-0 flex items-center justify-center"
         delBtn.textContent = "×"
         delBtn.addEventListener("click", () => {
-          localHistory = localHistory.filter((h) => h.id !== item.id)
-          if (activeSessionId === item.id) activeSessionId = null
-          if (loadedHistoryId === item.id) loadedHistoryId = null
-          saveLocalHistory()
-          renderHistory()
+          if (isLocal) {
+            localHistory = localHistory.filter((h) => h.id !== item.id)
+            if (activeSessionId === item.id) activeSessionId = null
+            if (loadedHistoryId === item.id) loadedHistoryId = null
+            saveLocalHistory()
+            renderHistory()
+          } else {
+            void deleteFromOfficialHistory(item.id)
+          }
         })
         actionsRow.appendChild(delBtn)
       }
@@ -1027,6 +1184,11 @@ export function initRaffleApp(): void {
         }
       } else {
         entriesTextarea!.value = DEFAULT_NAMES.join("\n")
+      }
+      if (!window.localStorage.getItem(ONE_TIME_TEST_CLEANUP_KEY)) {
+        window.localStorage.setItem(ONE_TIME_TEST_CLEANUP_KEY, "1")
+        results = []
+        if (hashInput) hashInput.value = ""
       }
     } catch {
       entriesTextarea!.value = DEFAULT_NAMES.join("\n")
@@ -1691,14 +1853,66 @@ export function initRaffleApp(): void {
 
   // ─── EVENTOS ────────────────────────────────────────────────────────────
   loadState()
+  loadAdminKey()
   loadLocalHistory()
   syncOptionButtons()
   syncLogoImage()
   syncHashUI(false)
   renderResults()
   renderHistory()
+  void fetchRemoteHistory()
   resizeCanvas()
   syncEntriesFromTextarea()
+
+  adminToggleBtn?.addEventListener("click", () => {
+    if (adminKey) {
+      setAdminKey("")
+      adminBox?.classList.add("hidden")
+      adminBox?.classList.remove("flex")
+      return
+    }
+    const isHidden = adminBox?.classList.contains("hidden")
+    adminBox?.classList.toggle("hidden", !isHidden)
+    adminBox?.classList.toggle("flex", Boolean(isHidden))
+    if (isHidden) adminKeyInput?.focus()
+  })
+
+  adminCancelBtn?.addEventListener("click", () => {
+    adminBox?.classList.add("hidden")
+    adminBox?.classList.remove("flex")
+    if (adminKeyInput) adminKeyInput.value = ""
+  })
+
+  adminBox?.addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const candidate = (adminKeyInput?.value ?? "").trim()
+    if (!candidate) return
+    try {
+      const res = await window.fetch("/api/admin/giveaways", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${candidate}` },
+      })
+      if (res.status === 401) {
+        showHistoryToast(tr("historyAdminInvalid"))
+        return
+      }
+      if (res.status === 503) {
+        showHistoryToast(tr("historyAdminMissingSecret"))
+        return
+      }
+      if (!res.ok) {
+        showHistoryToast(tr("historyPublishError"))
+        return
+      }
+      if (adminKeyInput) adminKeyInput.value = ""
+      adminBox.classList.add("hidden")
+      adminBox.classList.remove("flex")
+      setAdminKey(candidate)
+      showHistoryToast(tr("historyAdminUnlocked"))
+    } catch {
+      showHistoryToast(tr("historyPublishError"))
+    }
+  })
 
   canvas.addEventListener("click", () => void spinWheel())
   spinBtn.addEventListener("click", () => void spinWheel())
