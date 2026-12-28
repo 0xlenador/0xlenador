@@ -3,6 +3,7 @@ import { Image } from "astro:assets"
 import logoImg from "../assets/img/logo.webp"
 import LanguageSwitcher from "./LanguageSwitcher.astro"
 import NavbarSearch from "./NavbarSearch.astro"
+import RaffleWheelIcon from "./RaffleWheelIcon.astro"
 import { useTranslations, getLocalizedPath, type Lang } from "../i18n"
 import { getGuiasByLang } from "../lib/content"
 import { socials } from "../data/socials"
@@ -83,7 +84,7 @@ const isResourcesActive = resourcePaths.some((p) => isActive(loc(p)))
 interface ResourceLink {
   href: string
   label: string
-  iconType: "img" | "svg"
+  iconType: "img" | "svg" | "raffle-wheel"
   src?: string
   svgPath?: string
 }
@@ -106,9 +107,7 @@ const toolsLinks: ResourceLink[] = [
   {
     href: loc("/sorteos"),
     label: t("nav.sub.sorteos"),
-    iconType: "svg",
-    svgPath:
-      "M12 2a10 10 0 100 20 10 10 0 000-20zm0 14a4 4 0 110-8 4 4 0 010 8zm0-10v2m0 8v2m-6-6h2m8 0h2",
+    iconType: "raffle-wheel",
   },
 ]
 
@@ -610,21 +609,28 @@ const socialIcons = [
                       <a
                         href={item.href}
                         data-astro-prefetch
-                        class="px-2.5 py-2 rounded-lg bg-white/[0.02] hover:bg-terminal-elevated/60 border border-white/[0.04] hover:border-emerald-500/30 text-xs text-terminal-secondary hover:text-white transition-all flex items-center gap-2 no-underline"
+                        class:list={[
+                          "px-2.5 py-2 rounded-lg bg-white/[0.02] hover:bg-terminal-elevated/60 border border-white/[0.04] hover:border-emerald-500/30 text-xs text-terminal-secondary hover:text-white transition-all flex items-center gap-2 no-underline",
+                          item.iconType === "raffle-wheel" && "group/wheel-item",
+                        ]}
                       >
-                        <svg
-                          class="w-4 h-4 text-emerald-500/80 shrink-0"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="1.5"
-                            d={item.svgPath}
-                          />
-                        </svg>
+                        {item.iconType === "raffle-wheel" ? (
+                          <RaffleWheelIcon mode="hover" class="w-4 h-4" />
+                        ) : (
+                          <svg
+                            class="w-4 h-4 text-emerald-500/80 shrink-0"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="1.5"
+                              d={item.svgPath}
+                            />
+                          </svg>
+                        )}
                         <span class="truncate font-medium">{item.label}</span>
                       </a>
                     ))
@@ -1002,9 +1008,14 @@ const socialIcons = [
                     <a
                       href={item.href}
                       data-astro-prefetch
-                      class="py-2 px-2 text-xs text-terminal-muted hover:text-white transition-colors flex items-center gap-2 rounded-lg hover:bg-terminal-elevated/30 no-underline"
+                      class:list={[
+                        "py-2 px-2 text-xs text-terminal-muted hover:text-white transition-colors flex items-center gap-2 rounded-lg hover:bg-terminal-elevated/30 no-underline",
+                        item.iconType === "raffle-wheel" && "group/wheel-item",
+                      ]}
                     >
-                      {item.iconType === "img" ? (
+                      {item.iconType === "raffle-wheel" ? (
+                        <RaffleWheelIcon mode="hover" class="w-4 h-4" />
+                      ) : item.iconType === "img" ? (
                         <img
                           src={item.src}
                           alt={item.label}

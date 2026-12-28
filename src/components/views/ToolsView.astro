@@ -5,6 +5,7 @@
 // ==========================================
 
 import FaqAccordion from "../FaqAccordion.astro"
+import RaffleWheelIcon from "../RaffleWheelIcon.astro"
 import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
 
 const lang = getLangFromUrl(Astro.url)
@@ -33,7 +34,7 @@ const generalTools = [
     titulo: t("tools.sorteos.title"),
     descripcion: t("tools.sorteos.desc"),
     badge: t("tools.sorteos.badge"),
-    icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4"/>`,
+    icon: "",
   },
 ]
 
@@ -135,13 +136,17 @@ const faqItems = [
           {/* Header de la tarjeta (Icono + Arrow) */}
           <div class="flex items-start justify-between mb-6">
             <div class="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.05] flex items-center justify-center text-white/[0.7] group-hover:text-white transition-colors duration-300 shadow-inner">
-              <svg
-                class="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                set:html={tool.icon}
-              />
+              {tool.id === "sorteos" ? (
+                <RaffleWheelIcon mode="continuous" class="w-7 h-7" />
+              ) : (
+                <svg
+                  class="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  set:html={tool.icon}
+                />
+              )}
             </div>
 
             <svg

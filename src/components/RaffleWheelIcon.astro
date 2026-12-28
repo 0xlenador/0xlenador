@@ -1,0 +1,83 @@
+---
+// ============================================================================
+// src/components/RaffleWheelIcon.astro
+// Mini icono SVG multicolor de ruleta de sorteos con puntero fijo.
+// - mode="hover": quieta en reposo y gira con aceleración/frenada al hacer hover.
+// - mode="continuous": gira despacio de forma continua (8s por vuelta).
+// ============================================================================
+
+interface Props {
+  mode?: "hover" | "continuous"
+  class?: string
+}
+
+const { mode = "continuous", class: className = "w-5 h-5" } = Astro.props
+---
+
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  aria-hidden="true"
+  class:list={[
+    "raffle-wheel-icon shrink-0",
+    mode === "continuous" ? "raffle-wheel-icon--continuous" : "raffle-wheel-icon--hover",
+    className,
+  ]}
+>
+  <!-- Disco de 6 gajos (única parte que gira, centrado en 11,12) -->
+  <g class="raffle-wheel-disc">
+    <path d="M11 12 L20.2 12 A9.2 9.2 0 0 1 15.6 19.97 Z" fill="#10b981"></path>
+    <path d="M11 12 L15.6 19.97 A9.2 9.2 0 0 1 6.4 19.97 Z" fill="#3b82f6"></path>
+    <path d="M11 12 L6.4 19.97 A9.2 9.2 0 0 1 1.8 12 Z" fill="#f59e0b"></path>
+    <path d="M11 12 L1.8 12 A9.2 9.2 0 0 1 6.4 4.03 Z" fill="#ef4444"></path>
+    <path d="M11 12 L6.4 4.03 A9.2 9.2 0 0 1 15.6 4.03 Z" fill="#8b5cf6"></path>
+    <path d="M11 12 L15.6 4.03 A9.2 9.2 0 0 1 20.2 12 Z" fill="#06b6d4"></path>
+    <circle cx="11" cy="12" r="9.2" stroke="rgba(255,255,255,0.85)" stroke-width="1"></circle>
+    <circle cx="11" cy="12" r="2.6" fill="#f8fafc" stroke="#0f172a" stroke-width="0.6"></circle>
+    <circle cx="11" cy="12" r="1" fill="#0f172a"></circle>
+  </g>
+
+  <!-- Puntero triangular fijo a la derecha -->
+  <path
+    d="M18.4 12 L23.1 9.4 L22.1 12 L23.1 14.6 Z"
+    fill="#f29b9b"
+    stroke="#ffffff"
+    stroke-width="0.7"
+    stroke-linejoin="round"></path>
+</svg>
+
+<style is:global>
+  @keyframes raffle-icon-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes raffle-icon-spin-hover {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(720deg);
+    }
+  }
+
+  .raffle-wheel-icon .raffle-wheel-disc {
+    transform-box: view-box;
+    transform-origin: 11px 12px;
+    will-change: transform;
+  }
+
+  .raffle-wheel-icon--continuous .raffle-wheel-disc {
+    animation: raffle-icon-spin 8s linear infinite;
+  }
+
+  .group\/wheel-item:hover .raffle-wheel-icon--hover .raffle-wheel-disc,
+  .group\/wheel-item:focus-visible .raffle-wheel-icon--hover .raffle-wheel-disc,
+  .raffle-wheel-icon--hover:hover .raffle-wheel-disc {
+    animation: raffle-icon-spin-hover 1.6s cubic-bezier(0.18, 0.84, 0.25, 1) 1;
+  }
+</style>

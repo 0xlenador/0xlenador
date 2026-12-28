@@ -1024,7 +1024,7 @@ export function initRaffleApp(): void {
     closeColorsModal()
 
     if (customTitleInput) customTitleInput.value = ""
-    showTitle = true
+    showTitle = !window.matchMedia("(max-width: 639px)").matches
     showHash = true
     if (entriesTextarea) entriesTextarea.value = DEFAULT_NAMES.join("\n")
     results = []
@@ -1371,6 +1371,14 @@ export function initRaffleApp(): void {
       entriesTextarea!.value = DEFAULT_NAMES.join("\n")
     }
 
+    // En móviles (< 640px), iniciar con el título opcional replegado si está vacío
+    const isMobileViewport =
+      typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches
+    const hasSavedTitle = (customTitleInput?.value ?? "").trim().length > 0
+    if (isMobileViewport && !hasSavedTitle) {
+      showTitle = false
+    }
+
     const urlPreset = new URLSearchParams(window.location.search).get("preset")
     if (urlPreset === "yakkamon" || urlPreset === "sfl" || urlPreset === "default") {
       logoPreset = urlPreset
@@ -1479,7 +1487,11 @@ export function initRaffleApp(): void {
     if (fsLabel) fsLabel.textContent = fullscreen ? tr("exitFullscreen") : tr("fullscreen")
 
     titleWrapper?.classList.toggle("hidden", !showTitle)
-    titleShowBtn?.classList.toggle("hidden", showTitle)
+    titleWrapper?.classList.toggle("flex", showTitle)
+    if (titleShowBtn) {
+      titleShowBtn.classList.toggle("hidden", showTitle)
+      titleShowBtn.classList.toggle("inline-flex", !showTitle)
+    }
     if (hashShowBtn) {
       hashShowBtn.classList.toggle("hidden", showHash)
       hashShowBtn.classList.toggle("inline-flex", !showHash)
