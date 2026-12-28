@@ -50,6 +50,7 @@ interface ClientConfig {
 interface PersistedWheelState {
   customTitle: string
   showTitle?: boolean
+  showHash?: boolean
   rawEntries: string
   results: string[]
   palette: PaletteKey
@@ -357,6 +358,8 @@ export function initRaffleApp(): void {
   const hashShimmer = document.getElementById("wheel-hash-shimmer")
   const hashInput = document.getElementById("wheel-hash-input") as HTMLInputElement | null
   const hashClearBtn = document.getElementById("wheel-hash-clear-btn")
+  const hashHideBtn = document.getElementById("wheel-hash-hide-btn")
+  const hashShowBtn = document.getElementById("wheel-hash-show-btn")
   const hashVerifiedPill = document.getElementById("wheel-hash-verified-pill")
   const hashShortLabel = document.getElementById("wheel-hash-short-label")
   const hashRoundLabel = document.getElementById("wheel-hash-round-label")
@@ -413,6 +416,7 @@ export function initRaffleApp(): void {
   let results: string[] = []
   let palette: PaletteKey = "arcade"
   let showTitle = true
+  let showHash = true
   let imagePalette: string[] = []
   let pendingImagePalette: string[] = []
   let durationSec = 5
@@ -1021,6 +1025,7 @@ export function initRaffleApp(): void {
 
     if (customTitleInput) customTitleInput.value = ""
     showTitle = true
+    showHash = true
     if (entriesTextarea) entriesTextarea.value = DEFAULT_NAMES.join("\n")
     results = []
     if (hashInput) hashInput.value = ""
@@ -1096,6 +1101,7 @@ export function initRaffleApp(): void {
 
     results = []
     renderResults()
+    showHash = true
     if (hashInput) hashInput.value = item.hash
     activeHash = null
     syncHashUI(true)
@@ -1276,6 +1282,7 @@ export function initRaffleApp(): void {
       const payload: PersistedWheelState = {
         customTitle: customTitleInput?.value ?? "",
         showTitle,
+        showHash,
         rawEntries: entriesTextarea?.value ?? "",
         results,
         palette,
@@ -1304,6 +1311,9 @@ export function initRaffleApp(): void {
         }
         if (typeof parsed.showTitle === "boolean") {
           showTitle = parsed.showTitle
+        }
+        if (typeof parsed.showHash === "boolean") {
+          showHash = parsed.showHash
         }
         if (typeof parsed.rawEntries === "string") {
           entriesTextarea!.value = parsed.rawEntries
@@ -1470,6 +1480,10 @@ export function initRaffleApp(): void {
 
     titleWrapper?.classList.toggle("hidden", !showTitle)
     titleShowBtn?.classList.toggle("hidden", showTitle)
+    if (hashShowBtn) {
+      hashShowBtn.classList.toggle("hidden", showHash)
+      hashShowBtn.classList.toggle("inline-flex", !showHash)
+    }
   }
 
   function formatShortHash(h: string): string {
@@ -1516,6 +1530,11 @@ export function initRaffleApp(): void {
       hashClearBtn.classList.toggle("hidden", !showClear)
       hashClearBtn.classList.toggle("inline-flex", showClear)
     }
+    if (hashHideBtn) {
+      const showHide = raw.length === 0 && !isHistoryLocked
+      hashHideBtn.classList.toggle("hidden", !showHide)
+      hashHideBtn.classList.toggle("inline-flex", showHide)
+    }
     hashError?.classList.toggle("hidden", !isInvalid)
 
     if (hashVerifiedPill) {
@@ -1530,9 +1549,9 @@ export function initRaffleApp(): void {
       hashShortLabel.classList.toggle("hidden", !fullscreen)
     }
 
-    // En Modo Stream, si hay hash válido mostrar solo el sello limpio; si no, ocultar todo el bloque
-    hashBar?.classList.toggle("hidden", fullscreen)
-    hashContainer?.classList.toggle("hidden", fullscreen && !isValid)
+    // Ocultar el bloque si el usuario lo quitó o en Modo Stream sin hash válido
+    hashBar?.classList.toggle("hidden", fullscreen || !showHash)
+    hashContainer?.classList.toggle("hidden", !showHash || (fullscreen && !isValid))
 
     if (animate && changedToNewValid) {
       triggerRoninShimmer()
@@ -2121,8 +2140,28 @@ export function initRaffleApp(): void {
     saveState()
   })
 
+  hashHideBtn?.addEventListener("click", () => {
+    if (isHistoryLocked) return
+    showHash = false
+    syncHashUI(false)
+    syncOptionButtons()
+    saveState()
+  })
+
+  hashShowBtn?.addEventListener("click", () => {
+    showHash = true
+    syncHashUI(false)
+    syncOptionButtons()
+    hashInput?.focus()
+    saveState()
+  })
+
   historyFocusHashBtn?.addEventListener("click", () => {
     if (fullscreen) setStreamMode(false)
+    showHash = true
+    syncHashUI(false)
+    syncOptionButtons()
+    saveState()
     hashInput?.scrollIntoView({ behavior: "smooth", block: "center" })
     window.setTimeout(() => hashInput?.focus(), 200)
   })
