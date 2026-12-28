@@ -70,6 +70,7 @@ export const routeMap: Record<string, Record<Lang, string>> = {
   "/faucets": { es: "/faucets/", en: "/en/faucets/" },
   "/intrinseco": { es: "/intrinseco/", en: "/en/intrinsic/" },
   "/riskfolio": { es: "/riskfolio/", en: "/en/riskfolio/" },
+  "/sorteos": { es: "/sorteos/", en: "/en/giveaways/" },
   "/sfl-mercado": { es: "/sfl-mercado/", en: "/en/sfl-market/" },
   "/sfl-cocinando": { es: "/sfl-cocinando/", en: "/en/sfl-cooking/" },
   "/sfl-animales": { es: "/sfl-animales/", en: "/en/sfl-animals/" },

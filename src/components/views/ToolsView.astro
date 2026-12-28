@@ -27,6 +27,14 @@ const generalTools = [
     badge: t("tools.intrinseco.badge"),
     icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>`,
   },
+  {
+    id: "sorteos",
+    href: "/sorteos",
+    titulo: t("tools.sorteos.title"),
+    descripcion: t("tools.sorteos.desc"),
+    badge: t("tools.sorteos.badge"),
+    icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4"/>`,
+  },
 ]
 
 const sflTools = [
@@ -112,11 +120,12 @@ const faqItems = [
   </header>
 
   <!-- Grid de herramientas generales -->
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
     {
       generalTools.map((tool) => (
         <a
           href={getLocalizedPath(tool.href, lang)}
+          data-astro-prefetch
           id={`tool-card-${tool.id}`}
           class="flex flex-col relative bg-white/[0.02] border border-white/[0.05] hover:border-white/[0.1] hover:bg-white/[0.04] backdrop-blur-2xl rounded-[24px] p-6 transition-all duration-500 no-underline overflow-hidden group hover:shadow-[0_8px_30px_rgb(0,0,0,0.4)]"
         >
@@ -196,6 +205,7 @@ const faqItems = [
         sflTools.map((tool) => (
           <a
             href={getLocalizedPath(tool.href, lang)}
+            data-astro-prefetch
             id={`tool-card-${tool.id}`}
             class="flex flex-col bg-white/[0.02] border border-white/[0.05] hover:border-emerald-500/30 hover:bg-white/[0.04] rounded-[24px] p-6 transition-all duration-500 no-underline group/card"
           >

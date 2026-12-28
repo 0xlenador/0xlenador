@@ -1,0 +1,1062 @@
+---
+// ============================================================================
+// src/components/views/SorteosView.astro
+// Ruleta de Sorteos moderna y minimalista (ES/EN) para /sorteos/ y /en/giveaways/.
+// ============================================================================
+
+import FaqAccordion from "../FaqAccordion.astro"
+import logoImg from "../../assets/img/logo.webp"
+import rawGiveaways from "../../data/giveaways.json"
+import { getLangFromUrl, useTranslations, formatDate } from "../../i18n/utils"
+import { GITHUB_ENGINE_URL } from "../../lib/raffle/engine"
+
+interface GiveawayHistoryItem {
+  id: string
+  title: string
+  date: string
+  hash: string
+  logoPreset?: "default" | "yakkamon" | "sfl" | "none" | "custom"
+  customLogo?: string
+  imageFit?: "cover" | "contain"
+  hubSize?: "sm" | "md" | "lg"
+  palette?: "vibrant" | "arcade" | "emerald" | "image"
+  paletteColors?: string[]
+  entries: string[]
+  winners: string[]
+}
+
+const lang = getLangFromUrl(Astro.url)
+const t = useTranslations(lang)
+
+const defaultLogoSrc = logoImg.src
+const historyItems = rawGiveaways as GiveawayHistoryItem[]
+
+const formatShortHash = (h: string): string => {
+  const clean = h.trim()
+  if (clean.length <= 14) return clean
+  return `${clean.slice(0, 8)}…${clean.slice(-4)}`
+}
+
+const faqItems = [
+  { pregunta: t("raffle.faq.q1"), respuesta: t("raffle.faq.a1") },
+  { pregunta: t("raffle.faq.q2"), respuesta: t("raffle.faq.a2") },
+  { pregunta: t("raffle.faq.q3"), respuesta: t("raffle.faq.a3") },
+  { pregunta: t("raffle.faq.q4"), respuesta: t("raffle.faq.a4") },
+]
+
+const clientConfig = {
+  lang: lang === "es" ? "es-ES" : "en-US",
+  logos: {
+    default: defaultLogoSrc,
+    yakkamon: "/img/cripto/yakkamon.webp",
+    sfl: "/img/cripto/sunflowerland.webp",
+  },
+  history: historyItems,
+  i18n: {
+    soundOn: t("raffle.toolbar.soundOn"),
+    soundOff: t("raffle.toolbar.soundOff"),
+    fullscreen: t("raffle.toolbar.fullscreen"),
+    exitFullscreen: t("raffle.toolbar.exitFullscreen"),
+    spinBtn: t("raffle.wheel.spinBtn"),
+    spinning: t("raffle.wheel.spinning"),
+    empty: t("raffle.wheel.empty"),
+    dedupe: t("raffle.entries.dedupe"),
+    dedupeCount: t("raffle.entries.dedupeCount"),
+    copy: t("raffle.results.copy"),
+    copied: t("raffle.results.copied"),
+    sizeError: t("raffle.image.sizeError"),
+    hashRound: t("raffle.hash.round"),
+    hashCopyHistory: t("raffle.hash.copyHistory"),
+    hashHistoryCopied: t("raffle.hash.historyCopied"),
+    historyLoadedToast: t("raffle.history.loadedToast"),
+    historyDefaultTitle: t("raffle.history.defaultTitle"),
+    historyBadgeLocal: t("raffle.history.badgeLocal"),
+    historyBadgePublic: t("raffle.history.badgePublic"),
+    historyCopyJson: t("raffle.history.copyJson"),
+    historyJsonCopied: t("raffle.history.jsonCopied"),
+    historyHashCopied: t("raffle.history.hashCopied"),
+    historyDelete: t("raffle.history.delete"),
+    historyParticipants: t("raffle.history.participants"),
+    historyWinners: t("raffle.history.winners"),
+    historyLoadBtn: t("raffle.history.loadBtn"),
+  },
+}
+---
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-20">
+  <!-- Barra superior limpia (1 sola fila) -->
+  <header
+    data-wheel-hide-fs
+    class="mb-4 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.06]"
+  >
+    <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+      <h1
+        class="text-xl md:text-2xl font-bold text-white tracking-tight whitespace-nowrap shrink-0"
+        data-pagefind-weight="10"
+      >
+        {t("raffle.hero.h1")}
+      </h1>
+
+      <div id="wheel-title-wrapper" class="flex items-center gap-1.5 min-w-0 flex-1 group/title">
+        <span
+          class="hidden sm:inline text-terminal-dim font-light select-none shrink-0"
+          aria-hidden="true">·</span
+        >
+        <input
+          id="wheel-custom-title"
+          type="text"
+          maxlength="64"
+          placeholder={t("raffle.hero.titlePlaceholder")}
+          aria-label={t("raffle.hero.titlePlaceholder")}
+          class="h-10 min-w-[140px] flex-1 max-w-md rounded-lg border border-transparent hover:border-white/10 focus:border-emerald-400/50 bg-transparent focus:bg-terminal-surface/80 px-2 text-xl md:text-2xl font-bold text-white tracking-tight placeholder:text-sm placeholder:font-normal placeholder:text-terminal-subtle focus:outline-none transition-colors cursor-text font-sans"
+        />
+        <button
+          type="button"
+          id="wheel-title-hide-btn"
+          title={t("raffle.hero.hideTitle")}
+          aria-label={t("raffle.hero.hideTitle")}
+          class="w-6 h-6 rounded-md text-terminal-subtle hover:text-white hover:bg-white/10 opacity-45 group-hover/title:opacity-100 focus:opacity-100 flex items-center justify-center text-sm font-bold transition-all cursor-pointer shrink-0"
+        >
+          ×
+        </button>
+      </div>
+
+      <button
+        type="button"
+        id="wheel-title-show-btn"
+        aria-label={t("raffle.hero.showTitleAria")}
+        class="hidden h-7 px-2.5 rounded-lg border border-dashed border-white/15 hover:border-emerald-400/50 text-xs font-sans font-medium text-terminal-muted hover:text-emerald-300 transition-colors cursor-pointer shrink-0"
+      >
+        {t("raffle.hero.showTitle")}
+      </button>
+    </div>
+
+    <!-- Controles compactos -->
+    <div class="flex flex-wrap items-center gap-1.5 font-sans">
+      <!-- Popover Imagen Central -->
+      <div class="relative">
+        <button
+          type="button"
+          id="wheel-image-toggle"
+          aria-expanded="false"
+          aria-controls="wheel-image-popover"
+          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/10 bg-terminal-surface/70 hover:bg-terminal-elevated text-xs font-medium text-white transition-colors cursor-pointer"
+        >
+          <svg
+            class="w-3.5 h-3.5 text-emerald-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            ></path>
+          </svg>
+          <span>{t("raffle.toolbar.image")}</span>
+        </button>
+
+        <div
+          id="wheel-image-popover"
+          data-pagefind-ignore="all"
+          class="hidden absolute right-0 top-full mt-2 w-72 rounded-2xl border border-white/15 bg-[#1b1d22]/98 backdrop-blur-xl p-3.5 shadow-2xl z-40 space-y-3"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">{t("raffle.image.title")}</span>
+            <label
+              for="wheel-image-upload"
+              class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#111827] text-xs font-bold cursor-pointer transition-colors"
+            >
+              {t("raffle.image.upload")}
+            </label>
+            <input type="file" id="wheel-image-upload" accept="image/*" class="sr-only" />
+          </div>
+
+          <p id="wheel-image-error" class="hidden text-[11px] text-rose-300"></p>
+
+          <!-- Accesos rápidos -->
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              data-logo-preset="yakkamon"
+              class="wheel-logo-preset h-8 px-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-xs text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <img
+                src="/img/cripto/yakkamon.webp"
+                alt=""
+                width="18"
+                height="18"
+                class="w-4.5 h-4.5 rounded-full object-cover shrink-0"
+              />
+              <span class="truncate">Yakkamon</span>
+            </button>
+            <button
+              type="button"
+              data-logo-preset="sfl"
+              class="wheel-logo-preset h-8 px-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-xs text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <img
+                src="/img/cripto/sunflowerland.webp"
+                alt=""
+                width="18"
+                height="18"
+                class="w-4.5 h-4.5 rounded-full object-cover shrink-0"
+              />
+              <span class="truncate">Sunflower</span>
+            </button>
+            <button
+              type="button"
+              data-logo-preset="default"
+              class="wheel-logo-preset h-8 px-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-xs text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <img
+                src={defaultLogoSrc}
+                alt=""
+                width="18"
+                height="18"
+                class="w-4.5 h-4.5 rounded-full object-cover shrink-0"
+              />
+              <span class="truncate">0xLeñador</span>
+            </button>
+            <button
+              type="button"
+              data-logo-preset="none"
+              class="wheel-logo-preset h-8 px-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-xs text-terminal-secondary hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+            >
+              {t("raffle.image.none")}
+            </button>
+          </div>
+
+          <!-- Encuadre: Rellenar círculo (cover) vs Ajustar completa (contain) -->
+          <div class="pt-2 border-t border-white/10 space-y-1.5">
+            <span class="block text-[11px] text-terminal-muted">{t("raffle.image.fitLabel")}</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-fit-btn="cover"
+                class="wheel-fit-btn h-7 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors"
+              >
+                {t("raffle.image.fitCover")}
+              </button>
+              <button
+                type="button"
+                data-fit-btn="contain"
+                class="wheel-fit-btn h-7 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors"
+              >
+                {t("raffle.image.fitContain")}
+              </button>
+            </div>
+          </div>
+
+          <!-- Tamaño: S / M / L -->
+          <div class="space-y-1.5">
+            <span class="block text-[11px] text-terminal-muted">{t("raffle.image.sizeLabel")}</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                data-size-btn="sm"
+                class="wheel-size-btn h-7 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors"
+              >
+                {t("raffle.image.sizeS")}
+              </button>
+              <button
+                type="button"
+                data-size-btn="md"
+                class="wheel-size-btn h-7 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors"
+              >
+                {t("raffle.image.sizeM")}
+              </button>
+              <button
+                type="button"
+                data-size-btn="lg"
+                class="wheel-size-btn h-7 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors"
+              >
+                {t("raffle.image.sizeL")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popover Colores -->
+      <div class="relative">
+        <button
+          type="button"
+          id="wheel-palette-toggle"
+          aria-expanded="false"
+          aria-controls="wheel-palette-popover"
+          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/10 bg-terminal-surface/70 hover:bg-terminal-elevated text-xs font-medium text-white transition-colors cursor-pointer"
+        >
+          <span
+            id="wheel-palette-dot"
+            class="w-3 h-3 rounded-full bg-gradient-to-tr from-blue-500 via-emerald-400 to-amber-400"
+          ></span>
+          <span>{t("raffle.toolbar.colors")}</span>
+        </button>
+
+        <div
+          id="wheel-palette-popover"
+          data-pagefind-ignore="all"
+          class="hidden absolute right-0 top-full mt-2 w-56 rounded-2xl border border-white/15 bg-[#1b1d22]/98 backdrop-blur-xl p-2 shadow-2xl z-40 space-y-1"
+        >
+          <button
+            type="button"
+            data-palette-btn="image"
+            id="wheel-palette-image-btn"
+            class="wheel-palette-btn hidden w-full h-9 px-2.5 rounded-xl items-center justify-between gap-2 text-xs font-medium text-white hover:bg-white/10 cursor-pointer transition-colors"
+          >
+            <span class="truncate">{t("raffle.colors.fromImage")}</span>
+            <span id="wheel-palette-image-swatches" class="flex -space-x-1 shrink-0"></span>
+          </button>
+          <button
+            type="button"
+            data-palette-btn="vibrant"
+            class="wheel-palette-btn w-full h-9 px-2.5 rounded-xl flex items-center justify-between text-xs font-medium text-white hover:bg-white/10 cursor-pointer transition-colors"
+          >
+            <span>{t("raffle.colors.vibrant")}</span>
+            <span class="flex -space-x-1">
+              <span class="w-3 h-3 rounded-full bg-[#3369E8]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#009925]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#EEB211]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#D50F25]"></span>
+            </span>
+          </button>
+          <button
+            type="button"
+            data-palette-btn="arcade"
+            class="wheel-palette-btn w-full h-9 px-2.5 rounded-xl flex items-center justify-between text-xs font-medium text-white hover:bg-white/10 cursor-pointer transition-colors"
+          >
+            <span>{t("raffle.colors.arcade")}</span>
+            <span class="flex -space-x-1">
+              <span class="w-3 h-3 rounded-full bg-[#2d6a8a]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#b8e0b5]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#f29b9b]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#2ca8e0]"></span>
+            </span>
+          </button>
+          <button
+            type="button"
+            data-palette-btn="emerald"
+            class="wheel-palette-btn w-full h-9 px-2.5 rounded-xl flex items-center justify-between text-xs font-medium text-white hover:bg-white/10 cursor-pointer transition-colors"
+          >
+            <span>{t("raffle.colors.emerald")}</span>
+            <span class="flex -space-x-1">
+              <span class="w-3 h-3 rounded-full bg-[#059669]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#0891b2]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#10b981]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#334155]"></span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Duración -->
+      <label
+        class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white/10 bg-terminal-surface/70 text-xs text-terminal-secondary"
+      >
+        <span class="hidden sm:inline">{t("raffle.toolbar.duration")}</span>
+        <select
+          id="wheel-duration-select"
+          class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
+        >
+          <option value="3" class="bg-[#1b1d22]">3s</option>
+          <option value="5" selected class="bg-[#1b1d22]">5s</option>
+          <option value="8" class="bg-[#1b1d22]">8s</option>
+          <option value="10" class="bg-[#1b1d22]">10s</option>
+        </select>
+      </label>
+
+      <!-- Sonido -->
+      <button
+        type="button"
+        id="wheel-sound-btn"
+        aria-pressed="true"
+        class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-white/10 bg-terminal-surface/70 hover:bg-terminal-elevated text-xs font-medium text-white transition-colors cursor-pointer"
+      >
+        <svg
+          id="wheel-sound-on"
+          class="w-3.5 h-3.5 text-emerald-400"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+          ></path>
+        </svg>
+        <svg
+          id="wheel-sound-off"
+          class="w-3.5 h-3.5 text-terminal-muted hidden"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
+          ></path>
+        </svg>
+        <span id="wheel-sound-label" class="hidden sm:inline">{t("raffle.toolbar.soundOn")}</span>
+      </button>
+
+      <!-- Pantalla completa limpia -->
+      <button
+        type="button"
+        id="wheel-fs-btn"
+        aria-pressed="false"
+        class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-white/10 bg-terminal-surface/70 hover:bg-terminal-elevated text-xs font-medium text-white transition-colors cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
+          ></path>
+        </svg>
+        <span id="wheel-fs-label" class="hidden md:inline">{t("raffle.toolbar.fullscreen")}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Escenario principal: Ruleta gigante (izq) + Panel Entradas/Resultados (der) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Columna de la Ruleta -->
+    <section
+      id="wheel-stage-container"
+      class="lg:col-span-8 flex flex-col items-center justify-center rounded-3xl relative overflow-hidden py-5 px-3 sm:p-6 min-h-[420px] sm:min-h-[580px] border border-white/[0.06]"
+      style="background: radial-gradient(circle at 38% 35%, rgba(22, 78, 99, 0.28), rgba(17, 20, 24, 0.92) 65%);"
+    >
+      <!-- Solo visible en Modo Stream -->
+      <button
+        type="button"
+        id="wheel-stream-exit-btn"
+        data-pagefind-ignore="all"
+        aria-label={t("raffle.toolbar.exitFullscreen")}
+        class="hidden absolute top-4 right-4 z-30 items-center gap-1.5 h-8 px-3 rounded-full border border-white/15 bg-black/55 hover:bg-black/80 backdrop-blur-md text-xs font-sans font-semibold text-white/85 hover:text-white cursor-pointer transition-colors"
+      >
+        <span>×</span>
+        <span>{t("raffle.toolbar.exitFullscreen")}</span>
+      </button>
+
+      <h2
+        id="wheel-stream-title"
+        data-pagefind-ignore="all"
+        class="hidden mb-3 text-2xl sm:text-3xl font-black text-white text-center tracking-tight max-w-2xl px-4"
+      >
+      </h2>
+
+      <!-- Apartado Hash Ronin encima de la ruleta (opcional) -->
+      <div id="wheel-hash-container" class="w-full max-w-[540px] mb-3 z-20 font-sans">
+        <div
+          id="wheel-hash-bar"
+          class="relative overflow-hidden flex items-center gap-2 rounded-2xl border border-white/10 bg-black/30 px-2.5 py-2 transition-all duration-300"
+        >
+          <span
+            id="wheel-hash-shimmer"
+            aria-hidden="true"
+            class="pointer-events-none hidden absolute inset-0"></span>
+          <div
+            id="wheel-ronin-badge"
+            class="relative w-7 h-7 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 transition-all duration-300"
+          >
+            <img
+              id="wheel-ronin-logo"
+              src="/img/cripto/ronin.webp"
+              alt=""
+              width="18"
+              height="18"
+              class="w-4.5 h-4.5 object-contain opacity-60 grayscale transition-all duration-300"
+            />
+          </div>
+          <input
+            id="wheel-hash-input"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder={t("raffle.hash.placeholder")}
+            aria-label={t("raffle.hash.aria")}
+            class="relative flex-1 min-w-0 bg-transparent text-xs font-mono text-white placeholder:text-terminal-subtle placeholder:font-sans focus:outline-none"
+          />
+          <button
+            type="button"
+            id="wheel-hash-clear-btn"
+            aria-label={t("raffle.hash.clear")}
+            title={t("raffle.hash.clear")}
+            class="hidden relative w-6 h-6 rounded-full text-terminal-muted hover:text-white hover:bg-white/10 items-center justify-center text-sm font-bold cursor-pointer transition-colors shrink-0"
+          >
+            ×
+          </button>
+        </div>
+
+        <!-- Sello de seguridad Ronin (solo visible cuando el hash es válido) -->
+        <div
+          id="wheel-hash-verified-pill"
+          data-pagefind-ignore="all"
+          class="hidden mt-2 items-center justify-center gap-2 text-[11px] font-semibold text-sky-200"
+        >
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full border border-sky-400/45 bg-sky-500/15 px-3 py-0.5 shadow-[0_0_16px_rgba(56,189,248,0.22)]"
+          >
+            <img
+              src="/img/cripto/ronin.webp"
+              alt=""
+              width="14"
+              height="14"
+              class="w-3.5 h-3.5 object-contain"
+            />
+            <span>{t("raffle.hash.verified")}</span>
+            <span id="wheel-hash-short-label" class="hidden font-mono text-[10px] text-sky-300"
+            ></span>
+            <span class="text-sky-400/70">·</span>
+            <span id="wheel-hash-round-label" class="font-mono text-white tabular-nums"></span>
+          </span>
+        </div>
+
+        <p id="wheel-hash-error" class="hidden mt-1.5 text-center text-[11px] text-amber-300">
+          {t("raffle.hash.invalid")}
+        </p>
+
+        <p
+          id="wheel-stage-toast"
+          data-pagefind-ignore="all"
+          class="hidden mt-1.5 text-center text-[11px] font-semibold text-emerald-300"
+        >
+        </p>
+      </div>
+
+      <div
+        id="wheel-canvas-wrap"
+        class="relative w-full max-w-[540px] aspect-square flex items-center justify-center"
+      >
+        <canvas
+          id="wheel-canvas"
+          class="w-full h-full block cursor-pointer select-none"
+          aria-label={t("raffle.hero.h1")}></canvas>
+
+        <!-- Etiqueta sutil "Haz clic para girar" antes del primer giro -->
+        <div
+          id="wheel-click-overlay"
+          class="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 rounded-full bg-black/65 backdrop-blur-sm border border-white/15 px-3.5 py-1 text-xs font-sans font-semibold text-white/95 shadow-lg transition-opacity duration-300"
+        >
+          {t("raffle.wheel.clickHint")}
+        </div>
+      </div>
+
+      <!-- Botón Girar accesible por teclado + aviso vacío -->
+      <div class="mt-4 flex flex-col items-center gap-2.5">
+        <button
+          type="button"
+          id="wheel-spin-btn"
+          class="h-11 px-10 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed text-[#0f172a] font-sans font-extrabold text-sm tracking-wide shadow-[0_6px_24px_rgba(16,185,129,0.35)] transition-all cursor-pointer"
+        >
+          {t("raffle.wheel.spinBtn")}
+        </button>
+
+        <a
+          href={GITHUB_ENGINE_URL}
+          target="_blank"
+          rel="nofollow noopener noreferrer"
+          data-wheel-hide-fs
+          class="text-[11px] font-sans text-terminal-muted hover:text-emerald-400 transition-colors"
+        >
+          {t("raffle.wheel.codeLink")} ↗
+        </a>
+      </div>
+    </section>
+
+    <!-- Columna derecha: 3 pestañas (Entradas / Resultados / Historial) -->
+    <aside
+      data-wheel-hide-fs
+      class="lg:col-span-4 rounded-2xl border border-white/10 bg-[#1a1c20]/95 shadow-2xl overflow-hidden flex flex-col font-sans"
+    >
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 border-b border-white/10 bg-black/20" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-wheel-tab="entries"
+          class="wheel-tab-btn h-11 px-1 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border-b-2 border-emerald-400 text-white cursor-pointer transition-colors"
+        >
+          <span class="truncate">{t("raffle.tab.entries")}</span>
+          <span
+            id="wheel-entries-count"
+            class="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tabular-nums shrink-0"
+          >
+            0
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-wheel-tab="results"
+          class="wheel-tab-btn h-11 px-1 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-terminal-muted hover:text-white cursor-pointer transition-colors"
+        >
+          <span class="truncate">{t("raffle.tab.results")}</span>
+          <span
+            id="wheel-results-count"
+            class="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tabular-nums shrink-0"
+          >
+            0
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-wheel-tab="history"
+          class="wheel-tab-btn h-11 px-1 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-terminal-muted hover:text-white cursor-pointer transition-colors"
+        >
+          <span class="truncate">{t("raffle.tab.history")}</span>
+          <span
+            id="wheel-history-count"
+            class="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold tabular-nums shrink-0"
+          >
+            {historyItems.length}
+          </span>
+        </button>
+      </div>
+
+      <!-- Panel Entradas -->
+      <div id="wheel-panel-entries" role="tabpanel" class="p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            id="wheel-shuffle-btn"
+            class="h-8 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {t("raffle.entries.shuffle")}
+          </button>
+          <button
+            type="button"
+            id="wheel-sort-btn"
+            class="h-8 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {t("raffle.entries.sort")}
+          </button>
+          <button
+            type="button"
+            id="wheel-dedupe-btn"
+            class="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-terminal-secondary hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {t("raffle.entries.dedupe")}
+          </button>
+        </div>
+
+        <textarea
+          id="wheel-entries-textarea"
+          rows="16"
+          spellcheck="false"
+          placeholder={t("raffle.entries.placeholder")}
+          class="custom-scrollbar w-full rounded-xl border border-white/15 bg-[#121417] focus:border-emerald-400/60 p-3.5 text-sm font-sans text-white leading-relaxed resize-y focus:outline-none"
+        ></textarea>
+
+        <p class="text-[11px] text-terminal-muted leading-snug">{t("raffle.entries.tip")}</p>
+      </div>
+
+      <!-- Panel Resultados -->
+      <div id="wheel-panel-results" role="tabpanel" class="hidden p-3.5 space-y-3">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="wheel-copy-results-btn"
+            class="flex-1 h-8 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {t("raffle.results.copy")}
+          </button>
+          <button
+            type="button"
+            id="wheel-clear-results-btn"
+            class="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/30 text-terminal-secondary hover:text-rose-200 text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {t("raffle.results.clear")}
+          </button>
+        </div>
+
+        <p id="wheel-results-empty" class="text-xs text-terminal-muted text-center py-8">
+          {t("raffle.results.empty")}
+        </p>
+
+        <ol
+          id="wheel-results-list"
+          class="space-y-2 max-h-[360px] overflow-y-auto custom-scrollbar"
+        >
+        </ol>
+
+        <button
+          type="button"
+          id="wheel-copy-history-btn"
+          class="hidden w-full h-9 px-3 rounded-xl border border-sky-400/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer transition-colors items-center justify-center gap-1.5"
+        >
+          <img
+            src="/img/cripto/ronin.webp"
+            alt=""
+            width="14"
+            height="14"
+            class="w-3.5 h-3.5 object-contain"
+          />
+          <span id="wheel-copy-history-label">{t("raffle.hash.copyHistory")}</span>
+        </button>
+      </div>
+
+      <!-- Panel Historial -->
+      <div id="wheel-panel-history" role="tabpanel" class="hidden p-3.5 space-y-2.5">
+        <div
+          id="wheel-history-empty"
+          class:list={[
+            "rounded-xl border border-dashed border-white/10 bg-black/20 p-5 text-center space-y-3",
+            historyItems.length > 0 && "hidden",
+          ]}
+        >
+          <img
+            src="/img/cripto/ronin.webp"
+            alt=""
+            width="28"
+            height="28"
+            class="w-7 h-7 mx-auto opacity-60 object-contain"
+          />
+          <p class="text-xs text-terminal-muted leading-relaxed">{t("raffle.history.empty")}</p>
+          <button
+            type="button"
+            id="wheel-history-focus-hash-btn"
+            class="h-8 px-3.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-semibold text-sky-200 cursor-pointer transition-colors"
+          >
+            {t("raffle.history.emptyAction")}
+          </button>
+        </div>
+
+        <div
+          id="wheel-history-list"
+          class:list={[
+            "space-y-2.5 max-h-[420px] overflow-y-auto custom-scrollbar",
+            historyItems.length === 0 && "hidden",
+          ]}
+        >
+          {
+            historyItems.map((item) => (
+              <article class="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-xs font-bold text-white truncate">{item.title}</h3>
+                      <span class="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300 shrink-0">
+                        {t("raffle.history.badgePublic")}
+                      </span>
+                    </div>
+                    <p class="text-[10px] text-terminal-muted mt-0.5">
+                      {formatDate(item.date, lang)} ·{" "}
+                      {t("raffle.history.participants").replace(
+                        "{count}",
+                        String(item.entries.length),
+                      )}
+                    </p>
+                  </div>
+                  <span class="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-[9px] font-mono text-sky-300 shrink-0">
+                    <img
+                      src="/img/cripto/ronin.webp"
+                      alt=""
+                      width="11"
+                      height="11"
+                      class="w-2.5 h-2.5 object-contain"
+                    />
+                    {formatShortHash(item.hash)}
+                  </span>
+                </div>
+
+                {item.winners.length > 0 && (
+                  <div class="flex flex-wrap items-center gap-1 text-[10px]">
+                    <span class="text-terminal-subtle mr-0.5">{t("raffle.history.winners")}:</span>
+                    {item.winners.map((w, idx) => (
+                      <span class="rounded-md bg-emerald-500/15 border border-emerald-400/30 px-1.5 py-0.5 font-semibold text-emerald-200">
+                        #{idx + 1} {w}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-load-history={item.id}
+                    class="flex-1 h-8 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-semibold text-sky-200 cursor-pointer transition-colors"
+                  >
+                    {t("raffle.history.loadBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    data-copy-history={item.id}
+                    class="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-terminal-secondary hover:text-white cursor-pointer transition-colors shrink-0"
+                  >
+                    {t("raffle.history.copyJson")}
+                  </button>
+                </div>
+              </article>
+            ))
+          }
+        </div>
+
+        <p
+          id="wheel-history-local-note"
+          class="hidden text-[10px] text-terminal-subtle leading-snug text-center"
+        >
+          {t("raffle.history.localNote")}
+        </p>
+
+        <p
+          id="wheel-history-toast"
+          class="hidden text-center text-[11px] font-semibold text-emerald-300"
+        >
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Sección inferior discreta -->
+  <section data-wheel-hide-fs class="mt-20 pt-12 border-t border-white/[0.06] font-sans">
+    <div class="mb-8">
+      <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight">
+        {t("raffle.how.title")}
+      </h2>
+      <p class="text-sm text-terminal-muted mt-1">{t("raffle.how.subtitle")}</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <article class="rounded-2xl border border-white/[0.07] bg-terminal-surface/35 p-5">
+        <h3 class="text-sm font-bold text-white mb-2">{t("raffle.how.step1.title")}</h3>
+        <p class="text-xs text-terminal-secondary leading-relaxed">
+          {t("raffle.how.step1.desc")}
+        </p>
+      </article>
+      <article class="rounded-2xl border border-white/[0.07] bg-terminal-surface/35 p-5">
+        <h3 class="text-sm font-bold text-white mb-2">{t("raffle.how.step2.title")}</h3>
+        <p class="text-xs text-terminal-secondary leading-relaxed">
+          {t("raffle.how.step2.desc")}
+        </p>
+      </article>
+      <article class="rounded-2xl border border-white/[0.07] bg-terminal-surface/35 p-5">
+        <h3 class="text-sm font-bold text-white mb-2">{t("raffle.how.step3.title")}</h3>
+        <p class="text-xs text-terminal-secondary leading-relaxed">
+          {t("raffle.how.step3.desc")}
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <div data-wheel-hide-fs>
+    <FaqAccordion
+      titulo={t("raffle.faq.title")}
+      subtitulo={t("raffle.faq.subtitle")}
+      startId={520}
+      items={faqItems}
+    />
+  </div>
+
+  <!-- Modal de celebración de ganador + Confeti -->
+  <canvas
+    id="wheel-confetti-canvas"
+    data-pagefind-ignore="all"
+    class="pointer-events-none fixed inset-0 w-full h-full z-50 hidden"></canvas>
+
+  <div
+    id="wheel-winner-modal"
+    data-pagefind-ignore="all"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wheel-winner-heading"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm font-sans"
+  >
+    <div
+      class="w-full max-w-md rounded-2xl overflow-hidden bg-[#1e2128] border border-white/15 shadow-2xl"
+    >
+      <div
+        id="wheel-winner-accent"
+        class="px-5 py-3.5 bg-emerald-500 text-white flex items-center justify-between"
+      >
+        <h2 id="wheel-winner-heading" class="text-base font-bold">{t("raffle.modal.title")}</h2>
+        <button
+          type="button"
+          id="wheel-modal-x-btn"
+          aria-label={t("raffle.modal.close")}
+          class="w-7 h-7 rounded-full hover:bg-black/20 flex items-center justify-center text-white font-bold cursor-pointer transition-colors"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="px-6 py-8 text-center">
+        <p
+          id="wheel-winner-name"
+          class="text-3xl sm:text-4xl font-black text-white tracking-tight break-words"
+        >
+        </p>
+      </div>
+
+      <div class="px-5 pb-5 flex items-center justify-end gap-2.5">
+        <button
+          type="button"
+          id="wheel-modal-close-btn"
+          class="h-10 px-4 rounded-xl border border-white/15 hover:bg-white/10 text-sm font-semibold text-white cursor-pointer transition-colors"
+        >
+          {t("raffle.modal.close")}
+        </button>
+        <button
+          type="button"
+          id="wheel-modal-remove-btn"
+          class="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white cursor-pointer transition-colors shadow-lg"
+        >
+          {t("raffle.modal.remove")}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Preguntar si aplicar colores detectados de la imagen central -->
+  <div
+    id="wheel-colors-modal"
+    data-pagefind-ignore="all"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wheel-colors-heading"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm font-sans"
+  >
+    <div
+      class="w-full max-w-sm rounded-2xl overflow-hidden bg-[#1e2128] border border-white/15 shadow-2xl"
+    >
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+        <h2 id="wheel-colors-heading" class="text-sm font-bold text-white">
+          {t("raffle.colorsPrompt.title")}
+        </h2>
+        <button
+          type="button"
+          id="wheel-colors-x-btn"
+          aria-label={t("raffle.colorsPrompt.keep")}
+          class="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center text-terminal-muted hover:text-white font-bold cursor-pointer transition-colors"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-terminal-secondary leading-relaxed">
+          {t("raffle.colorsPrompt.desc")}
+        </p>
+
+        <!-- Vista previa circular + barra de colores detectados -->
+        <div class="flex items-center gap-3.5 rounded-xl bg-black/30 border border-white/10 p-3">
+          <img
+            id="wheel-colors-preview-img"
+            alt=""
+            width="52"
+            height="52"
+            class="w-13 h-13 rounded-full object-cover border-2 border-white/80 shrink-0"
+          />
+          <div id="wheel-colors-preview-swatches" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <div class="px-5 pb-5 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          id="wheel-colors-keep-btn"
+          class="h-9 px-4 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-semibold text-white cursor-pointer transition-colors"
+        >
+          {t("raffle.colorsPrompt.keep")}
+        </button>
+        <button
+          type="button"
+          id="wheel-colors-apply-btn"
+          class="h-9 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-[#0f172a] cursor-pointer transition-colors shadow-lg"
+        >
+          {t("raffle.colorsPrompt.apply")}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payload i18n/config seguro -->
+  <script
+    type="application/json"
+    id="wheel-config-data"
+    is:inline
+    set:html={JSON.stringify(clientConfig).replace(/</g, "\\u003c")}
+  />
+</main>
+
+<script>
+  import { initRaffleApp } from "../../lib/raffle/client"
+
+  initRaffleApp()
+</script>
+
+<style is:global>
+  @keyframes wheel-ronin-sweep {
+    0% {
+      transform: translateX(-100%);
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+  }
+
+  #wheel-hash-shimmer.is-active {
+    display: block;
+    background: linear-gradient(
+      110deg,
+      transparent 20%,
+      rgba(56, 189, 248, 0.35) 50%,
+      transparent 80%
+    );
+    animation: wheel-ronin-sweep 0.9s ease-out forwards;
+  }
+
+  #wheel-stage-container.is-ronin-verified {
+    border-color: rgba(56, 189, 248, 0.45) !important;
+    background: radial-gradient(
+      circle at 50% 42%,
+      rgba(18, 115, 234, 0.34),
+      rgba(15, 23, 42, 0.94) 68%
+    ) !important;
+    box-shadow: 0 0 42px rgba(18, 115, 234, 0.22);
+  }
+
+  #wheel-hash-bar.is-ronin-verified {
+    border-color: rgba(56, 189, 248, 0.6);
+    background: linear-gradient(
+      90deg,
+      rgba(18, 115, 234, 0.18),
+      rgba(56, 189, 248, 0.1),
+      rgba(18, 115, 234, 0.18)
+    );
+    box-shadow: 0 0 22px rgba(18, 115, 234, 0.28);
+  }
+
+  #wheel-hash-bar.is-ronin-verified #wheel-ronin-badge {
+    border-color: rgba(56, 189, 248, 0.75);
+    background: rgba(18, 115, 234, 0.28);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+  }
+
+  #wheel-hash-bar.is-ronin-verified #wheel-ronin-logo {
+    opacity: 1;
+    filter: none;
+  }
+
+  #wheel-hash-bar.is-ronin-invalid {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(245, 158, 11, 0.08);
+  }
+</style>

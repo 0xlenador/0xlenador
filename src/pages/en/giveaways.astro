@@ -1,0 +1,71 @@
+---
+import Layout from "../../layouts/Layout.astro"
+import SorteosView from "../../components/views/SorteosView.astro"
+import { getLangFromUrl, useTranslations, getLocalizedPath } from "../../i18n/utils"
+
+const lang = getLangFromUrl(Astro.url)
+const t = useTranslations(lang)
+const site = Astro.site || new URL("https://0xlenador.xyz")
+const pageUrl = new URL(getLocalizedPath("/sorteos", lang), site).href
+
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${pageUrl}#webpage`,
+      url: pageUrl,
+      name: t("raffle.seo.title"),
+      description: t("raffle.seo.description"),
+      inLanguage: lang,
+      isPartOf: { "@id": `${site.origin}/#website` },
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${pageUrl}#app`,
+      name: t("raffle.schema.name"),
+      operatingSystem: "Web",
+      applicationCategory: "UtilitiesApplication",
+      inLanguage: lang,
+      url: pageUrl,
+      description: t("raffle.schema.desc"),
+      author: { "@type": "Person", name: "0x Leñador", url: "https://0xlenador.xyz/" },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: t("footer.link.inicio"),
+          item: new URL(getLocalizedPath("/", lang), site).href,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: t("raffle.hero.breadcrumbTools"),
+          item: new URL(getLocalizedPath("/herramientas", lang), site).href,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: t("raffle.hero.breadcrumbCurrent"),
+          item: pageUrl,
+        },
+      ],
+    },
+  ],
+}
+---
+
+<Layout
+  title={t("raffle.seo.title")}
+  description={t("raffle.seo.description")}
+  image="/img/meta/home.webp"
+  imageAlt={t("raffle.seo.imageAlt")}
+  schema={schema}
+  customSpacing
+>
+  <SorteosView />
+</Layout>

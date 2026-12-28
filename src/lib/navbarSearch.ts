@@ -523,6 +523,10 @@ export function mapPagefindItem(
     category = "directorio"
     categoryLabel = "Faucets"
     iconName = "lucide:droplet"
+  } else if (u.includes("/sorteos") || u.includes("/giveaways")) {
+    category = "herramientas"
+    categoryLabel = isEn ? "Tools" : "Herramientas"
+    iconName = "lucide:dices"
   } else if (
     u.includes("/intrinseco") ||
     u.includes("/intrinsic") ||

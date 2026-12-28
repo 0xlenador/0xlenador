@@ -15,6 +15,7 @@ import type home from "./locales/es/home.json"
 import type intrinsic from "./locales/es/intrinsic.json"
 import type ops from "./locales/es/ops.json"
 import type privacy from "./locales/es/privacy.json"
+import type raffle from "./locales/es/raffle.json"
 import type riskfolio from "./locales/es/riskfolio.json"
 import type sfl from "./locales/es/sfl.json"
 import type social from "./locales/es/social.json"
@@ -55,6 +56,7 @@ export const routes = {
     infravalorados: "undervalued",
     "lista-web3": "web3-list",
     comunidad: "community",
+    sorteos: "giveaways",
   },
   es: {
     operations: "operaciones",
@@ -76,6 +78,7 @@ export const routes = {
     undervalued: "infravalorados",
     "web3-list": "lista-web3",
     community: "comunidad",
+    giveaways: "sorteos",
   },
 }
 
@@ -123,6 +126,7 @@ type AllTranslations = typeof _404 &
   typeof intrinsic &
   typeof ops &
   typeof privacy &
+  typeof raffle &
   typeof riskfolio &
   typeof sfl &
   typeof social &
