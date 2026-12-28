@@ -59,7 +59,9 @@ const clientConfig = {
     exitFullscreen: t("raffle.toolbar.exitFullscreen"),
     spinBtn: t("raffle.wheel.spinBtn"),
     spinning: t("raffle.wheel.spinning"),
+    clickHint: t("raffle.wheel.clickHint"),
     empty: t("raffle.wheel.empty"),
+    resetConfirm: t("raffle.toolbar.resetConfirm"),
     dedupe: t("raffle.entries.dedupe"),
     dedupeCount: t("raffle.entries.dedupeCount"),
     copy: t("raffle.results.copy"),
@@ -89,6 +91,11 @@ const clientConfig = {
     historyPublishedToast: t("raffle.history.publishedToast"),
     historyDeletedOfficialToast: t("raffle.history.deletedOfficialToast"),
     historyPublishError: t("raffle.history.publishError"),
+    lockOfficialMsg: t("raffle.lock.officialMsg"),
+    lockLocalMsg: t("raffle.lock.localMsg"),
+    lockTestModeMsg: t("raffle.lock.testModeMsg"),
+    lockRestoreBtn: t("raffle.lock.restoreBtn"),
+    lockRestoreLocalBtn: t("raffle.lock.restoreLocalBtn"),
   },
 }
 ---
@@ -433,6 +440,25 @@ const clientConfig = {
         </svg>
         <span id="wheel-fs-label" class="hidden md:inline">{t("raffle.toolbar.fullscreen")}</span>
       </button>
+
+      <!-- Reiniciar todo (rojo opaco) -->
+      <button
+        type="button"
+        id="wheel-reset-btn"
+        aria-label={t("raffle.toolbar.resetAria")}
+        title={t("raffle.toolbar.resetAria")}
+        class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-rose-500/35 bg-rose-950/75 hover:bg-rose-900/85 text-xs font-medium text-rose-200 hover:text-white transition-colors cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+          ></path>
+        </svg>
+        <span class="hidden sm:inline">{t("raffle.toolbar.reset")}</span>
+      </button>
     </div>
   </header>
 
@@ -540,6 +566,30 @@ const clientConfig = {
           class="hidden mt-1.5 text-center text-[11px] font-semibold text-emerald-300"
         >
         </p>
+
+        <!-- Aviso de verificación bloqueada o modo prueba -->
+        <div
+          id="wheel-stage-lock-banner"
+          data-pagefind-ignore="all"
+          data-wheel-hide-fs
+          class="hidden mt-2 flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-[11px] font-sans text-sky-100"
+        >
+          <span id="wheel-stage-lock-text" class="leading-snug text-center"></span>
+          <button
+            type="button"
+            id="wheel-stage-unlock-btn"
+            class="h-6 px-2.5 rounded-md border border-sky-300/40 bg-sky-500/20 hover:bg-sky-500/35 text-[11px] font-semibold text-white cursor-pointer transition-colors shrink-0"
+          >
+            {t("raffle.lock.unlockBtn")}
+          </button>
+          <button
+            type="button"
+            id="wheel-stage-restore-btn"
+            class="hidden h-6 px-2.5 rounded-md border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/35 text-[11px] font-semibold text-emerald-100 cursor-pointer transition-colors shrink-0"
+          >
+            {t("raffle.lock.restoreBtn")}
+          </button>
+        </div>
       </div>
 
       <div
@@ -638,25 +688,40 @@ const clientConfig = {
 
       <!-- Panel Entradas -->
       <div id="wheel-panel-entries" role="tabpanel" class="p-3.5 space-y-3">
+        <!-- Aviso compacto cuando el orden está bloqueado por verificación -->
+        <div
+          id="wheel-entries-lock-banner"
+          class="hidden rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-100 items-center justify-between gap-2"
+        >
+          <span class="leading-snug">{t("raffle.lock.entriesHint")}</span>
+          <button
+            type="button"
+            id="wheel-entries-unlock-btn"
+            class="h-6 px-2 rounded-md border border-sky-300/40 bg-sky-500/20 hover:bg-sky-500/35 text-[10px] font-semibold text-white cursor-pointer transition-colors shrink-0"
+          >
+            {t("raffle.lock.unlockBtn")}
+          </button>
+        </div>
+
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             id="wheel-shuffle-btn"
-            class="h-8 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
+            class="h-8 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed border border-indigo-400/30 text-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
           >
             {t("raffle.entries.shuffle")}
           </button>
           <button
             type="button"
             id="wheel-sort-btn"
-            class="h-8 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
+            class="h-8 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed border border-indigo-400/30 text-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
           >
             {t("raffle.entries.sort")}
           </button>
           <button
             type="button"
             id="wheel-dedupe-btn"
-            class="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-terminal-secondary hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+            class="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-terminal-secondary hover:text-white text-xs font-semibold cursor-pointer transition-colors"
           >
             {t("raffle.entries.dedupe")}
           </button>
@@ -686,7 +751,7 @@ const clientConfig = {
           <button
             type="button"
             id="wheel-clear-results-btn"
-            class="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/30 text-terminal-secondary hover:text-rose-200 text-xs font-semibold cursor-pointer transition-colors"
+            class="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 hover:border-rose-400/30 text-terminal-secondary hover:text-rose-200 text-xs font-semibold cursor-pointer transition-colors"
           >
             {t("raffle.results.clear")}
           </button>

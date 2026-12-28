@@ -321,13 +321,13 @@ export function initRaffleApp(): void {
   // Referencias DOM
   const titleWrapper = document.getElementById("wheel-title-wrapper")
   const customTitleInput = document.getElementById("wheel-custom-title") as HTMLInputElement | null
-  const titleHideBtn = document.getElementById("wheel-title-hide-btn")
-  const titleShowBtn = document.getElementById("wheel-title-show-btn")
-  const imageToggle = document.getElementById("wheel-image-toggle")
+  const titleHideBtn = document.getElementById("wheel-title-hide-btn") as HTMLButtonElement | null
+  const titleShowBtn = document.getElementById("wheel-title-show-btn") as HTMLButtonElement | null
+  const imageToggle = document.getElementById("wheel-image-toggle") as HTMLButtonElement | null
   const imagePopover = document.getElementById("wheel-image-popover")
   const imageUpload = document.getElementById("wheel-image-upload") as HTMLInputElement | null
   const imageError = document.getElementById("wheel-image-error")
-  const paletteToggle = document.getElementById("wheel-palette-toggle")
+  const paletteToggle = document.getElementById("wheel-palette-toggle") as HTMLButtonElement | null
   const paletteDot = document.getElementById("wheel-palette-dot")
   const palettePopover = document.getElementById("wheel-palette-popover")
   const paletteImageBtn = document.getElementById("wheel-palette-image-btn")
@@ -349,6 +349,7 @@ export function initRaffleApp(): void {
   const soundLabel = document.getElementById("wheel-sound-label")
   const fsBtn = document.getElementById("wheel-fs-btn")
   const fsLabel = document.getElementById("wheel-fs-label")
+  const resetBtn = document.getElementById("wheel-reset-btn")
   const streamExitBtn = document.getElementById("wheel-stream-exit-btn")
   const streamTitleEl = document.getElementById("wheel-stream-title")
   const hashContainer = document.getElementById("wheel-hash-container")
@@ -361,6 +362,12 @@ export function initRaffleApp(): void {
   const hashRoundLabel = document.getElementById("wheel-hash-round-label")
   const hashError = document.getElementById("wheel-hash-error")
   const stageToast = document.getElementById("wheel-stage-toast")
+  const stageLockBanner = document.getElementById("wheel-stage-lock-banner")
+  const stageLockText = document.getElementById("wheel-stage-lock-text")
+  const stageUnlockBtn = document.getElementById("wheel-stage-unlock-btn")
+  const stageRestoreBtn = document.getElementById("wheel-stage-restore-btn")
+  const entriesLockBanner = document.getElementById("wheel-entries-lock-banner")
+  const entriesUnlockBtn = document.getElementById("wheel-entries-unlock-btn")
   const stageContainer = document.getElementById("wheel-stage-container")
   const canvas = document.getElementById("wheel-canvas") as HTMLCanvasElement | null
   const clickOverlay = document.getElementById("wheel-click-overlay")
@@ -379,11 +386,13 @@ export function initRaffleApp(): void {
   const entriesTextarea = document.getElementById(
     "wheel-entries-textarea",
   ) as HTMLTextAreaElement | null
-  const shuffleBtn = document.getElementById("wheel-shuffle-btn")
-  const sortBtn = document.getElementById("wheel-sort-btn")
-  const dedupeBtn = document.getElementById("wheel-dedupe-btn")
+  const shuffleBtn = document.getElementById("wheel-shuffle-btn") as HTMLButtonElement | null
+  const sortBtn = document.getElementById("wheel-sort-btn") as HTMLButtonElement | null
+  const dedupeBtn = document.getElementById("wheel-dedupe-btn") as HTMLButtonElement | null
   const copyResultsBtn = document.getElementById("wheel-copy-results-btn")
-  const clearResultsBtn = document.getElementById("wheel-clear-results-btn")
+  const clearResultsBtn = document.getElementById(
+    "wheel-clear-results-btn",
+  ) as HTMLButtonElement | null
   const copyHistoryBtn = document.getElementById("wheel-copy-history-btn")
   const copyHistoryLabel = document.getElementById("wheel-copy-history-label")
   const historyToast = document.getElementById("wheel-history-toast")
@@ -430,6 +439,10 @@ export function initRaffleApp(): void {
   let adminKey = ""
   let activeSessionId: string | null = null
   let loadedHistoryId: string | null = null
+  let loadedHistoryItem: GiveawayHistoryItem | null = null
+  let loadedHistoryIsOfficial = false
+  let isHistoryLocked = false
+  let isTestModeFromHistory = false
   let historyToastTimer: number | null = null
   let stageToastTimer: number | null = null
   let rafId: number | null = null
@@ -904,7 +917,161 @@ export function initRaffleApp(): void {
     return merged
   }
 
-  function loadHistoryItem(item: GiveawayHistoryItem) {
+  function syncLockUI() {
+    const locked = isHistoryLocked
+    const showTestWarn = !locked && isTestModeFromHistory && Boolean(loadedHistoryItem)
+
+    if (entriesTextarea) {
+      entriesTextarea.readOnly = isSpinning || locked
+      entriesTextarea.classList.toggle("opacity-85", locked)
+      entriesTextarea.classList.toggle("cursor-not-allowed", locked)
+      entriesTextarea.classList.toggle("border-sky-400/35", locked)
+      entriesTextarea.classList.toggle("border-white/15", !locked)
+    }
+    if (shuffleBtn) shuffleBtn.disabled = locked
+    if (sortBtn) sortBtn.disabled = locked
+    if (dedupeBtn) dedupeBtn.disabled = locked
+    if (clearResultsBtn) clearResultsBtn.disabled = locked
+
+    if (hashInput) {
+      hashInput.readOnly = locked
+      hashInput.classList.toggle("cursor-default", locked)
+    }
+    if (customTitleInput) {
+      customTitleInput.readOnly = locked
+      customTitleInput.classList.toggle("cursor-default", locked)
+    }
+    if (titleHideBtn) {
+      titleHideBtn.disabled = locked
+      titleHideBtn.classList.toggle("hidden", locked)
+    }
+    if (titleShowBtn) {
+      titleShowBtn.disabled = locked
+    }
+    if (imageToggle) {
+      imageToggle.disabled = locked
+      imageToggle.classList.toggle("opacity-45", locked)
+      imageToggle.classList.toggle("cursor-not-allowed", locked)
+    }
+    if (paletteToggle) {
+      paletteToggle.disabled = locked
+      paletteToggle.classList.toggle("opacity-45", locked)
+      paletteToggle.classList.toggle("cursor-not-allowed", locked)
+    }
+    if (locked) closePopovers()
+
+    if (entriesLockBanner) {
+      entriesLockBanner.classList.toggle("hidden", !locked)
+      entriesLockBanner.classList.toggle("flex", locked)
+    }
+
+    if (stageLockBanner) {
+      const showStageBanner = !fullscreen && (locked || showTestWarn)
+      stageLockBanner.classList.toggle("hidden", !showStageBanner)
+      stageLockBanner.classList.toggle("flex", showStageBanner)
+      stageLockBanner.classList.toggle("border-sky-400/35", locked)
+      stageLockBanner.classList.toggle("bg-sky-500/10", locked)
+      stageLockBanner.classList.toggle("text-sky-100", locked)
+      stageLockBanner.classList.toggle("border-amber-400/40", showTestWarn)
+      stageLockBanner.classList.toggle("bg-amber-500/12", showTestWarn)
+      stageLockBanner.classList.toggle("text-amber-100", showTestWarn)
+    }
+
+    if (stageLockText) {
+      if (locked) {
+        stageLockText.textContent = loadedHistoryIsOfficial
+          ? tr("lockOfficialMsg")
+          : tr("lockLocalMsg")
+      } else if (showTestWarn) {
+        stageLockText.textContent = tr("lockTestModeMsg")
+      } else {
+        stageLockText.textContent = ""
+      }
+    }
+    stageUnlockBtn?.classList.toggle("hidden", !locked)
+    if (stageRestoreBtn) {
+      stageRestoreBtn.classList.toggle("hidden", !showTestWarn)
+      stageRestoreBtn.textContent = loadedHistoryIsOfficial
+        ? tr("lockRestoreBtn")
+        : tr("lockRestoreLocalBtn")
+    }
+  }
+
+  function unlockForTesting() {
+    if (!isHistoryLocked) return
+    isHistoryLocked = false
+    isTestModeFromHistory = true
+    loadedHistoryId = null
+    syncHashUI(false)
+    syncLockUI()
+  }
+
+  function resetAllState() {
+    if (!window.confirm(tr("resetConfirm"))) return
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId)
+      rafId = null
+    }
+    if (confettiRafId !== null) {
+      window.cancelAnimationFrame(confettiRafId)
+      confettiRafId = null
+      confettiCanvas?.classList.add("hidden")
+    }
+    isSpinning = false
+    hasSpunOnce = false
+    wheelRotation = 0
+    pointerKick = 0
+    lastWinnerEntryIdx = null
+    closePopovers()
+    closeWinnerModal()
+    closeColorsModal()
+
+    if (customTitleInput) customTitleInput.value = ""
+    showTitle = true
+    if (entriesTextarea) entriesTextarea.value = DEFAULT_NAMES.join("\n")
+    results = []
+    if (hashInput) hashInput.value = ""
+    activeHash = null
+    hashRound = 1
+    hashInitialEntries = []
+    hashWinners = []
+    activeSessionId = null
+    loadedHistoryId = null
+    loadedHistoryItem = null
+    loadedHistoryIsOfficial = false
+    isHistoryLocked = false
+    isTestModeFromHistory = false
+    logoPreset = "none"
+    customLogo = ""
+    imagePalette = []
+    pendingImagePalette = []
+    palette = "arcade"
+    imageFit = "cover"
+    hubSize = "md"
+    durationSec = 5
+    soundEnabled = true
+
+    if (clickOverlay) {
+      clickOverlay.textContent = tr("clickHint")
+      clickOverlay.classList.remove("opacity-0")
+    }
+
+    try {
+      window.localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // Ignorar si storage está bloqueado
+    }
+
+    renderResults()
+    syncHashUI(false)
+    syncLockUI()
+    syncOptionButtons()
+    syncLogoImage(false)
+    syncEntriesFromTextarea()
+    applyTab("entries")
+  }
+
+  function loadHistoryItem(item: GiveawayHistoryItem, isOfficial: boolean) {
     if (isSpinning) return
     closePopovers()
     closeWinnerModal()
@@ -941,9 +1108,16 @@ export function initRaffleApp(): void {
     syncHashUI(true)
     resetHashSequence()
     loadedHistoryId = item.id
+    loadedHistoryItem = item
+    loadedHistoryIsOfficial = isOfficial
+    isHistoryLocked = true
+    isTestModeFromHistory = false
+    syncHashUI(false)
+    syncLockUI()
     syncOptionButtons()
     syncLogoImage(false)
     syncEntriesFromTextarea()
+    applyTab("entries")
 
     if (fullscreen && streamTitleEl) {
       const text = (customTitleInput?.value ?? "").trim()
@@ -1064,7 +1238,7 @@ export function initRaffleApp(): void {
       loadBtn.className =
         "flex-1 h-8 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-semibold text-sky-200 cursor-pointer transition-colors"
       loadBtn.textContent = tr("historyLoadBtn")
-      loadBtn.addEventListener("click", () => loadHistoryItem(item))
+      loadBtn.addEventListener("click", () => loadHistoryItem(item, !isLocal))
       actionsRow.appendChild(loadBtn)
 
       if (isLocal && isAdmin) {
@@ -1345,8 +1519,9 @@ export function initRaffleApp(): void {
     stageContainer?.classList.toggle("is-ronin-verified", isValid)
 
     if (hashClearBtn) {
-      hashClearBtn.classList.toggle("hidden", raw.length === 0)
-      hashClearBtn.classList.toggle("inline-flex", raw.length > 0)
+      const showClear = raw.length > 0 && !isHistoryLocked
+      hashClearBtn.classList.toggle("hidden", !showClear)
+      hashClearBtn.classList.toggle("inline-flex", showClear)
     }
     hashError?.classList.toggle("hidden", !isInvalid)
 
@@ -1394,9 +1569,13 @@ export function initRaffleApp(): void {
     stageContainer?.classList.toggle("max-w-4xl", active)
     stageContainer?.classList.toggle("mx-auto", active)
     stageContainer?.classList.toggle("w-full", active)
+    stageContainer?.classList.toggle("min-h-[420px]", !active)
+    stageContainer?.classList.toggle("sm:min-h-[580px]", !active)
+    stageContainer?.classList.toggle("min-h-[calc(100dvh-16px)]", active)
+    stageContainer?.classList.toggle("scroll-mt-2", active)
     const canvasWrap = document.getElementById("wheel-canvas-wrap")
     canvasWrap?.classList.toggle("max-w-[540px]", !active)
-    canvasWrap?.classList.toggle("max-w-[600px]", active)
+    canvasWrap?.classList.toggle("max-w-[min(600px,74dvh)]", active)
     if (streamExitBtn) {
       streamExitBtn.classList.toggle("hidden", !active)
       streamExitBtn.classList.toggle("inline-flex", active)
@@ -1408,10 +1587,20 @@ export function initRaffleApp(): void {
       streamTitleEl.classList.toggle("hidden", !show)
     }
     syncHashUI(false)
+    syncLockUI()
     syncOptionButtons()
     window.requestAnimationFrame(() => {
       resizeCanvas()
       drawWheel()
+      if (active && stageContainer) {
+        const targetTop = Math.max(
+          0,
+          Math.round(stageContainer.getBoundingClientRect().top + window.scrollY - 8),
+        )
+        window.scrollTo({ top: targetTop, behavior: "smooth" })
+      } else if (!active) {
+        window.scrollTo({ top: 0, behavior: "smooth" })
+      }
     })
   }
 
@@ -1830,7 +2019,7 @@ export function initRaffleApp(): void {
         wheelRotation = targetRotation
         pointerKick = 0
         isSpinning = false
-        if (entriesTextarea) entriesTextarea.readOnly = false
+        if (entriesTextarea) entriesTextarea.readOnly = isHistoryLocked
         drawWheel()
 
         const winner = entries[winnerIdx]
@@ -1858,6 +2047,7 @@ export function initRaffleApp(): void {
   syncOptionButtons()
   syncLogoImage()
   syncHashUI(false)
+  syncLockUI()
   renderResults()
   renderHistory()
   void fetchRemoteHistory()
@@ -1917,12 +2107,23 @@ export function initRaffleApp(): void {
   canvas.addEventListener("click", () => void spinWheel())
   spinBtn.addEventListener("click", () => void spinWheel())
 
+  resetBtn?.addEventListener("click", resetAllState)
+  stageUnlockBtn?.addEventListener("click", unlockForTesting)
+  entriesUnlockBtn?.addEventListener("click", unlockForTesting)
+  stageRestoreBtn?.addEventListener("click", () => {
+    if (loadedHistoryItem) {
+      loadHistoryItem(loadedHistoryItem, loadedHistoryIsOfficial)
+    }
+  })
+
   hashInput?.addEventListener("input", () => {
+    if (isHistoryLocked) return
     syncHashUI(true)
     saveState()
   })
 
   hashClearBtn?.addEventListener("click", () => {
+    if (isHistoryLocked) return
     if (hashInput) hashInput.value = ""
     syncHashUI(false)
     saveState()
@@ -1935,13 +2136,14 @@ export function initRaffleApp(): void {
   })
 
   entriesTextarea.addEventListener("input", () => {
-    if (!isSpinning) {
+    if (!isSpinning && !isHistoryLocked) {
       resetHashSequence()
       syncEntriesFromTextarea()
     }
   })
 
   customTitleInput?.addEventListener("input", () => {
+    if (isHistoryLocked) return
     saveState()
     if (activeSessionId && !loadedHistoryId) {
       const idx = localHistory.findIndex((h) => h.id === activeSessionId)
@@ -1954,12 +2156,14 @@ export function initRaffleApp(): void {
   })
 
   titleHideBtn?.addEventListener("click", () => {
+    if (isHistoryLocked) return
     showTitle = false
     syncOptionButtons()
     saveState()
   })
 
   titleShowBtn?.addEventListener("click", () => {
+    if (isHistoryLocked) return
     showTitle = true
     syncOptionButtons()
     customTitleInput?.focus()
@@ -1967,21 +2171,21 @@ export function initRaffleApp(): void {
   })
 
   shuffleBtn?.addEventListener("click", () => {
-    if (isSpinning) return
+    if (isSpinning || isHistoryLocked) return
     resetHashSequence()
     entriesTextarea.value = shuffleEntries(entries).join("\n")
     syncEntriesFromTextarea()
   })
 
   sortBtn?.addEventListener("click", () => {
-    if (isSpinning) return
+    if (isSpinning || isHistoryLocked) return
     resetHashSequence()
     entriesTextarea.value = sortEntriesAZ(entries).join("\n")
     syncEntriesFromTextarea()
   })
 
   dedupeBtn?.addEventListener("click", () => {
-    if (isSpinning) return
+    if (isSpinning || isHistoryLocked) return
     resetHashSequence()
     const { unique } = deduplicateEntries(entries)
     entriesTextarea.value = unique.join("\n")
@@ -1999,6 +2203,7 @@ export function initRaffleApp(): void {
   })
 
   clearResultsBtn?.addEventListener("click", () => {
+    if (isHistoryLocked) return
     results = []
     resetHashSequence()
     renderResults()
@@ -2030,6 +2235,7 @@ export function initRaffleApp(): void {
   // Popovers
   imageToggle?.addEventListener("click", (e) => {
     e.stopPropagation()
+    if (isHistoryLocked) return
     const isHidden = imagePopover?.classList.contains("hidden")
     closePopovers()
     if (isHidden) {
@@ -2040,6 +2246,7 @@ export function initRaffleApp(): void {
 
   paletteToggle?.addEventListener("click", (e) => {
     e.stopPropagation()
+    if (isHistoryLocked) return
     const isHidden = palettePopover?.classList.contains("hidden")
     closePopovers()
     if (isHidden) {
@@ -2055,6 +2262,7 @@ export function initRaffleApp(): void {
   // Presets de imagen central
   document.querySelectorAll<HTMLButtonElement>(".wheel-logo-preset").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (isHistoryLocked) return
       const key = btn.dataset.logoPreset as LogoPresetKey | undefined
       if (!key) return
       logoPreset = key
@@ -2071,6 +2279,7 @@ export function initRaffleApp(): void {
 
   // Subir imagen desde equipo
   imageUpload?.addEventListener("change", () => {
+    if (isHistoryLocked) return
     const file = imageUpload.files?.[0]
     if (!file) return
     imageError?.classList.add("hidden")
@@ -2100,6 +2309,7 @@ export function initRaffleApp(): void {
   // Encuadre cover / contain
   document.querySelectorAll<HTMLButtonElement>(".wheel-fit-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (isHistoryLocked) return
       const fit = btn.dataset.fitBtn as ImageFitMode | undefined
       if (!fit) return
       imageFit = fit
@@ -2112,6 +2322,7 @@ export function initRaffleApp(): void {
   // Tamaño S / M / L
   document.querySelectorAll<HTMLButtonElement>(".wheel-size-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (isHistoryLocked) return
       const size = btn.dataset.sizeBtn as HubSizeKey | undefined
       if (!size) return
       hubSize = size
@@ -2124,6 +2335,7 @@ export function initRaffleApp(): void {
   // Paletas
   document.querySelectorAll<HTMLButtonElement>(".wheel-palette-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (isHistoryLocked) return
       const key = btn.dataset.paletteBtn as PaletteKey | undefined
       if (!key) return
       if (key === "image" && imagePalette.length < 2) return
