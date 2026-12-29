@@ -223,6 +223,17 @@ function devAdsEndpointsPlugin() {
 
       server.middlewares.use("/api/ads/stats", (req, res, next) => {
         if (req.method !== "GET") return next()
+        const expected = String(process.env.ADMIN_TOKEN || "").trim()
+        if (expected) {
+          const auth = String(req.headers.authorization || "")
+          const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : ""
+          if (!token || token !== expected) {
+            res.statusCode = 401
+            res.setHeader("Content-Type", "application/json; charset=utf-8")
+            res.end(JSON.stringify({ error: "Unauthorized" }))
+            return
+          }
+        }
         const ads = Object.entries(memStats.ads)
           .map(([id, data]) => ({ id, ...data }))
           .sort((a, b) => b.clicks - a.clicks)

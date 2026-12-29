@@ -51,19 +51,59 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Sincronizar secreto SFL en Cloudflare
+      - name: Sincronizar secretos en Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SFL_API_KEY: ${{ secrets.SFL_API_KEY }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |
-          if [ -n "$SFL_API_KEY" ]; then
-            node -e 'process.stdout.write(JSON.stringify({ SFL_API_KEY: process.env.SFL_API_KEY }))' | pnpm exec wrangler secret bulk
+          node -e '
+            const payload = {};
+            if (process.env.SFL_API_KEY) payload.SFL_API_KEY = process.env.SFL_API_KEY;
+            if (process.env.ADMIN_TOKEN) payload.ADMIN_TOKEN = process.env.ADMIN_TOKEN;
+            if (Object.keys(payload).length > 0) {
+              process.stdout.write(JSON.stringify(payload));
+            }
+          ' > /tmp/cf_secrets.json
+          if [ -s /tmp/cf_secrets.json ]; then
+            pnpm exec wrangler secret bulk < /tmp/cf_secrets.json
+          fi
+          rm -f /tmp/cf_secrets.json
+
+      - name: Refrescar caché KV post-deploy
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "::warning::ADMIN_TOKEN no configurado en GitHub Secrets; omitiendo refresh inmediato post-deploy (el cron actualizará KV en <=15m)."
+            exit 0
           fi
 
-      - name: Purgar caché KV post-deploy
-        run: |
           sleep 5
-          curl -s "https://0xlenador.xyz/api/sfl/sfl_data.json?purge=1" || true
-          curl -s "https://0xlenador.xyz/api/sfl/sfl_dashboard.json?purge=1" || true
-          curl -s "https://0xlenador.xyz/api/yakka/yakka_data.json?purge=1" || true
+
+          refresh_endpoint() {
+            local endpoint="$1"
+            local status="000"
+            for attempt in 1 2 3; do
+              status=$(curl -sS -o /tmp/refresh_out.json -w "%{http_code}" \
+                -X POST \
+                -H "Authorization: Bearer $ADMIN_TOKEN" \
+                "https://0xlenador.xyz${endpoint}" || echo "000")
+              if [ "$status" = "200" ]; then
+                echo "OK ${endpoint} (HTTP 200)"
+                cat /tmp/refresh_out.json
+                echo ""
+                return 0
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 4
+              fi
+            done
+            echo "::warning::Refresh post-deploy en ${endpoint} devolvió HTTP ${status}."
+            return 0
+          }
+
+          refresh_endpoint "/api/admin/refresh-sfl"
+          refresh_endpoint "/api/admin/refresh-yakka"
+          rm -f /tmp/refresh_out.json

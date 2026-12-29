@@ -55,11 +55,6 @@ async function fetchCanonicalAsset(request, env, origin, canonicalPath) {
 }
 
 async function serveKvJson(request, env, url, { kvKey, canonicalPath }) {
-  if (url.searchParams.get("purge") === "1") {
-    await env.SFL_KV.delete(kvKey)
-    return fetchCanonicalAsset(request, env, url.origin, canonicalPath)
-  }
-
   const cached = await env.SFL_KV.get(kvKey)
   if (cached) {
     return new Response(cached, { headers: KV_JSON_HEADERS })
@@ -149,6 +144,11 @@ const AD_BOT_UA_REGEX = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|upti
 const AD_STATS_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex",
+}
+const PRIVATE_ADMIN_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
   "X-Robots-Tag": "noindex",
 }
@@ -300,7 +300,17 @@ async function handleAdClick(request, env) {
   )
 }
 
-async function serveAdsStats(env, url) {
+async function serveAdsStats(request, env, url) {
+  if (request.method !== "GET") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...PRIVATE_ADMIN_HEADERS, Allow: "GET" },
+    })
+  }
+
+  const authError = await requireAdminToken(request, env)
+  if (authError) return authError
+
   const stats = await readAdsStats(env)
   const filterId = (url.searchParams.get("id") || "").trim().toLowerCase()
 
@@ -320,20 +330,53 @@ async function serveAdsStats(env, url) {
       null,
       2,
     ),
-    { headers: AD_STATS_HEADERS },
+    { headers: PRIVATE_ADMIN_HEADERS },
   )
 }
 
-function timingSafeEqualStr(a, b) {
+async function verifySecretConstantTime(candidate, expected) {
+  const aStr = String(candidate || "")
+  const bStr = String(expected || "")
+  if (!aStr || !bStr) return false
+
   const enc = new TextEncoder()
-  const aBytes = enc.encode(String(a || ""))
-  const bBytes = enc.encode(String(b || ""))
-  const len = Math.max(aBytes.length, bBytes.length)
-  let diff = aBytes.length ^ bBytes.length
-  for (let i = 0; i < len; i += 1) {
-    diff |= (aBytes[i] || 0) ^ (bBytes[i] || 0)
+  const [aDigest, bDigest] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(aStr)),
+    crypto.subtle.digest("SHA-256", enc.encode(bStr)),
+  ])
+
+  if (typeof crypto?.subtle?.timingSafeEqual === "function") {
+    return crypto.subtle.timingSafeEqual(aDigest, bDigest)
   }
-  return len > 0 && diff === 0
+
+  const aBytes = new Uint8Array(aDigest)
+  const bBytes = new Uint8Array(bDigest)
+  let diff = 0
+  for (let i = 0; i < 32; i += 1) {
+    diff |= aBytes[i] ^ bBytes[i]
+  }
+  return diff === 0
+}
+
+async function requireAdminToken(request, env) {
+  const adminSecret = String(env?.ADMIN_TOKEN || "").trim()
+  if (!adminSecret) {
+    return new Response(
+      JSON.stringify({ error: "Secret ADMIN_TOKEN is not configured in Cloudflare" }),
+      { status: 503, headers: PRIVATE_ADMIN_HEADERS },
+    )
+  }
+
+  const authHeader = request.headers.get("authorization") || ""
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : ""
+  if (!token || !(await verifySecretConstantTime(token, adminSecret))) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: PRIVATE_ADMIN_HEADERS,
+    })
+  }
+
+  return null
 }
 
 function sanitizeGiveawayRecord(raw) {
@@ -483,7 +526,7 @@ async function handleAdminGiveaways(request, env, url) {
 
   const authHeader = request.headers.get("authorization") || ""
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : ""
-  if (!token || !timingSafeEqualStr(token, adminSecret)) {
+  if (!token || !(await verifySecretConstantTime(token, adminSecret))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: AD_STATS_HEADERS,
@@ -657,7 +700,7 @@ export default {
     }
 
     if (url.pathname === "/api/ads/stats") {
-      return serveAdsStats(env, url)
+      return serveAdsStats(request, env, url)
     }
 
     // 1e. Historial oficial de sorteos (GET público con caché Edge + POST/DELETE admin en KV)
@@ -669,33 +712,43 @@ export default {
       return handleAdminGiveaways(request, env, url)
     }
 
-    // 2. Endpoints manuales para forzar actualización inmediata (testing o webhook)
+    // 2. Endpoints privados (POST + Bearer ADMIN_TOKEN) para forzar actualización inmediata
     if (url.pathname === "/api/admin/refresh-sfl") {
-      if (url.searchParams.get("purge") === "1") {
+      if (request.method !== "POST") {
+        return new Response(JSON.stringify({ error: "Method not allowed" }), {
+          status: 405,
+          headers: { ...PRIVATE_ADMIN_HEADERS, Allow: "POST" },
+        })
+      }
+      const authError = await requireAdminToken(request, env)
+      if (authError) return authError
+
+      if (url.searchParams.get("purge") === "1" && env?.SFL_KV) {
         await env.SFL_KV.delete("sfl_data")
         await env.SFL_KV.delete("sfl_dashboard")
       }
       const result = await refreshSflData(env)
       return new Response(JSON.stringify(result, null, 2), {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*",
-          "X-Robots-Tag": "noindex",
-        },
+        headers: PRIVATE_ADMIN_HEADERS,
       })
     }
 
     if (url.pathname === "/api/admin/refresh-yakka") {
-      if (url.searchParams.get("purge") === "1") {
+      if (request.method !== "POST") {
+        return new Response(JSON.stringify({ error: "Method not allowed" }), {
+          status: 405,
+          headers: { ...PRIVATE_ADMIN_HEADERS, Allow: "POST" },
+        })
+      }
+      const authError = await requireAdminToken(request, env)
+      if (authError) return authError
+
+      if (url.searchParams.get("purge") === "1" && env?.SFL_KV) {
         await env.SFL_KV.delete("yakka_data")
       }
       const result = await refreshYakkaData(env, { force: true })
       return new Response(JSON.stringify(result, null, 2), {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*",
-          "X-Robots-Tag": "noindex",
-        },
+        headers: PRIVATE_ADMIN_HEADERS,
       })
     }
 
@@ -1005,6 +1058,26 @@ async function refreshYakkaData(env, { force = false } = {}) {
 
   let baseYakka = assetYakka ? structuredClone(assetYakka) : kvParsed
 
+  // Si ASSETS cargó estructura nueva (ej. catalogCounts) y KV ya tenía métricas vivas previas,
+  // usar las métricas vivas de KV como piso de respaldo por si alguna fuente externa falla.
+  if (assetYakka && kvParsed && typeof kvParsed === "object") {
+    if (kvParsed.signups && typeof kvParsed.signups.claimed === "number") {
+      baseYakka.signups = { ...baseYakka.signups, ...kvParsed.signups }
+    }
+    if (kvParsed.earlyAccess && typeof kvParsed.earlyAccess === "object") {
+      baseYakka.earlyAccess = { ...baseYakka.earlyAccess, ...kvParsed.earlyAccess }
+    }
+    if (
+      typeof kvParsed.ronin?.genesisTotalSupply === "number" &&
+      kvParsed.ronin.genesisTotalSupply >= (baseYakka.ronin?.genesisTotalSupply || 0)
+    ) {
+      baseYakka.ronin = {
+        ...baseYakka.ronin,
+        genesisTotalSupply: kvParsed.ronin.genesisTotalSupply,
+      }
+    }
+  }
+
   if (!baseYakka) {
     baseYakka = {
       source: "https://api.yakkamon.com",
@@ -1100,6 +1173,15 @@ async function refreshYakkaData(env, { force = false } = {}) {
     baseYakka.lastUpdated = new Date().toISOString()
     await env.SFL_KV.put("yakka_data", JSON.stringify(baseYakka))
     results.yakka_data = `success (${updatedParts} sources)`
+  } else if (force && baseYakka) {
+    baseYakka.lastUpdated = kvParsed?.lastUpdated || new Date().toISOString()
+    const nextRaw = JSON.stringify(baseYakka)
+    if (nextRaw !== cached) {
+      await env.SFL_KV.put("yakka_data", nextRaw)
+      results.yakka_data = "synced static fields (upstream unavailable)"
+    } else {
+      results.yakka_data = "skipped: sin fuentes actualizadas"
+    }
   } else {
     results.yakka_data = "skipped: sin fuentes actualizadas"
   }
