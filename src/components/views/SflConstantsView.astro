@@ -79,8 +79,8 @@ const blacksmithTabs: CatalogTab[] = [
     placeholderIcon: "⛏️",
     sections: categories.map((cat) => ({
       id: cat.id,
-      name: t(`sfl.constants.cat.${cat.id}`) || cat.name,
-      items: cat.items,
+      name: t(`sfl.constants.cat.${cat.id}` as any) || cat.name,
+      items: cat.items as any,
     })),
   },
   {
@@ -91,8 +91,8 @@ const blacksmithTabs: CatalogTab[] = [
     placeholderIcon: "⚡",
     sections: boostCategories.map((cat) => ({
       id: cat.id,
-      name: t(`sfl.constants.cat.${cat.id}`) || cat.name,
-      items: cat.items,
+      name: t(`sfl.constants.cat.${cat.id}` as any) || cat.name,
+      items: cat.items as any,
     })),
   },
   {
@@ -103,8 +103,8 @@ const blacksmithTabs: CatalogTab[] = [
     placeholderIcon: "🔨",
     sections: buildCategories.map((cat) => ({
       id: cat.id,
-      name: t(`sfl.constants.cat.${cat.id}`) || cat.name,
-      items: cat.items,
+      name: t(`sfl.constants.cat.${cat.id}` as any) || cat.name,
+      items: cat.items as any,
     })),
   },
 ]
@@ -118,7 +118,7 @@ const jafarTabs: CatalogTab[] = [
     placeholderIcon: "🏜️",
     sections: jafarCategories.map((cat) => ({
       id: cat.id,
-      name: t(`sfl.constants.cat.${cat.id}`) || cat.name,
+      name: t(`sfl.constants.cat.${cat.id}` as any) || cat.name,
       items: cat.items,
     })),
   },
@@ -131,7 +131,7 @@ const jafarTabs: CatalogTab[] = [
     multipliers: [1, 10, 100],
     sections: jafarSellCategories.map((cat) => ({
       id: cat.id,
-      name: t(`sfl.constants.cat.${cat.id}`) || cat.name,
+      name: t(`sfl.constants.cat.${cat.id}` as any) || cat.name,
       showCount: true,
       items: cat.items,
     })),
@@ -143,7 +143,7 @@ const agingShedTabs: CatalogTab[] = agingShed.tabs.map((tab) => {
   const tabDefaultChances = (tab as any).defaultChances
   return {
     id: tab.id,
-    name: t(`sfl.constants.tab.${tab.id}`) || tab.name,
+    name: t(`sfl.constants.tab.${tab.id}` as any) || tab.name,
     icon: tab.icon,
     type: (tab.type as any) || "craft",
     isComingSoon: (tab as any).isComingSoon || false,
@@ -151,7 +151,7 @@ const agingShedTabs: CatalogTab[] = agingShed.tabs.map((tab) => {
     multipliers: [1, 10, 50],
     sections: tab.categories.map((cat) => ({
       id: cat.id,
-      name: t(`sfl.constants.cat.${cat.id}`) || cat.name,
+      name: t(`sfl.constants.cat.${cat.id}` as any) || cat.name,
       items: cat.items.map((item: any) => {
         if (item.salt !== undefined) {
           const baseFishName = item.name.replace(/^Aged\s+/i, "")
@@ -260,7 +260,9 @@ const fishMarketTabs: CatalogTab[] = [
         showCount: true,
         items: fishMarketData.map((item) => {
           const seasonal =
-            (item.seasonalIngredients as Record<string, Record<string, number>>)[season] || {}
+            (item.seasonalIngredients as unknown as Record<string, Record<string, number>>)[
+              season
+            ] || {}
           const ingredients = [
             ...Object.entries(item.baseIngredients).map(([name, amount]) => ({
               name,
@@ -994,10 +996,10 @@ const animalBuildingsList = [
       animalBuildingsList.map(({ building, prefix, icon, killTables }) => (
         <CatalogCard
           id={prefix}
-          title={t(`sfl.constants.building.${building?.id || prefix}`)}
+          title={t(`sfl.constants.building.${building?.id || prefix}` as any)}
           icon={icon}
           badgeText={`Bumpkin Lvl ${building?.unlockBumpkinLevel}`}
-          description={t(`sfl.constants.building.${building?.id || prefix}.desc`)}
+          description={t(`sfl.constants.building.${building?.id || prefix}.desc` as any)}
         >
           <span
             slot="header-extra"

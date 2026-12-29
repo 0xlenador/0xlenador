@@ -501,7 +501,10 @@ export interface CraftCostBreakdown {
  * Calcula el desglose completo del costo de crafteo para cualquier ítem.
  */
 export function calculateItemCraftCost(
-  item: { coins?: number; ingredients?: Array<{ name: string; amount: number }> },
+  item: {
+    readonly coins?: number
+    readonly ingredients?: ReadonlyArray<{ readonly name: string; readonly amount: number }>
+  },
   qty: number = 1,
   ctx: CraftingContext,
 ): CraftCostBreakdown {
@@ -938,10 +941,10 @@ export function calculateFishMarketBaitCost(
   if (!item) return null
 
   const seasonalMap =
-    (item.seasonalIngredients as Record<string, Record<string, number>>)?.[season] || {}
+    (item.seasonalIngredients as unknown as Record<string, Record<string, number>>)?.[season] || {}
 
   const allIngredientsMap: Record<string, number> = {
-    ...(item.baseIngredients || {}),
+    ...((item.baseIngredients as unknown as Record<string, number>) || {}),
     ...seasonalMap,
   }
 

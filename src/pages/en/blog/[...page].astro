@@ -1,10 +1,11 @@
 ---
+import type { GetStaticPathsOptions } from "astro"
 import Layout from "../../../layouts/Layout.astro"
 import { getBlogPostsByLang } from "../../../lib/content"
 import BlogView from "../../../components/views/BlogView.astro"
 import { getLangFromUrl, useTranslations } from "../../../i18n/utils"
 
-export async function getStaticPaths({ paginate }) {
+export async function getStaticPaths({ paginate }: GetStaticPathsOptions) {
   // Solo posts en inglés
   const posts = await getBlogPostsByLang("en")
   return paginate(posts, { pageSize: 20 })

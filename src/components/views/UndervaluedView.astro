@@ -5,6 +5,7 @@
 // ==========================================
 
 import FaqAccordion from "../FaqAccordion.astro"
+import type { UiKey } from "../../i18n/ui"
 import { getLangFromUrl, useTranslations } from "../../i18n/utils"
 import stocksData from "../../content/data/stocks_data.json"
 
@@ -443,8 +444,8 @@ function formatBigNumber(num: number): string {
   }
 
   function updateGlobal() {
-    const dVal = parseFloat(globalDiscountInput?.value) || 10
-    const gVal = parseFloat(globalGrowthInput?.value) || 10
+    const dVal = parseFloat(globalDiscountInput?.value || "") || 10
+    const gVal = parseFloat(globalGrowthInput?.value || "") || 10
 
     rows.forEach((row) => {
       // Sync row inputs with global
@@ -566,7 +567,7 @@ function formatBigNumber(num: number): string {
 
     const rowsArray = Array.from(document.querySelectorAll('.stock-row'))
     rowsArray.sort((a, b) => {
-      let valA: string | number, valB: string | number
+      let valA: string | number = 0, valB: string | number = 0
       const elA = a as HTMLElement
       const elB = b as HTMLElement
 

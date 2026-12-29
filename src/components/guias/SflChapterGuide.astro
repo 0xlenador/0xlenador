@@ -201,9 +201,9 @@ const truffleRecipes = (
 ).filter((r) => truffleRecipeNames.has(r.name))
 
 const spiceTab = agingShedData.building.tabs.find((tab) => tab.id === "spice")
-const truffleSeasoning = spiceTab?.categories
-  .flatMap((cat) => cat.items)
-  .find((item) => item.id === "truffle_seasoning")
+const truffleSeasoning = (spiceTab?.categories as any[] | undefined)
+  ?.flatMap((cat: any) => cat.items)
+  .find((item: any) => item.id === "truffle_seasoning")
 
 // Rutas localizadas a herramientas de 0x Leñador
 const fishingToolHref = getLocalizedPath("/sfl-fishing", lang)

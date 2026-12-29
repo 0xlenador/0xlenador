@@ -1,5 +1,6 @@
-import { defineCollection, z } from "astro:content"
+import { defineCollection } from "astro:content"
 import { glob } from "astro/loaders" // Requerido en Astro v6
+import { z } from "astro/zod"
 
 const blog = defineCollection({
   // Estructura i18n: src/content/blog/{lang}/{slug}/index.md
@@ -209,7 +210,7 @@ const sfl = defineCollection({
   loader: glob({ pattern: ["*.json", "!buds.json"], base: "./src/content/data/sfl" }),
   // Schema permisivo: los JSON tienen arrays de objetos con forma heterogénea.
   // Se tipará de forma estricta cuando se defina el contrato de datos SFL.
-  schema: z.record(z.any()),
+  schema: z.record(z.string(), z.any()),
 })
 
 export const collections = { blog, guias, watchlist, sfl }

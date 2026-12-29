@@ -275,7 +275,8 @@ if (Array.isArray(fishMarketDataRaw)) {
     // Registrar variantes estacionales (ej: "fish_flake_spring")
     for (const season of seasons) {
       const seasonal =
-        (item.seasonalIngredients as Record<string, Record<string, number>>)?.[season] || {}
+        (item.seasonalIngredients as unknown as Record<string, Record<string, number>>)?.[season] ||
+        {}
       const seasonalIngredients: RecipeIngredient[] = [
         ...Object.entries(item.baseIngredients || {}).map(([name, amount]) => ({
           name,
@@ -302,7 +303,7 @@ if (Array.isArray(fishMarketDataRaw)) {
 
     // Registrar versión canónica (default a primavera como base inicial de catálogo)
     const defaultSeasonal =
-      (item.seasonalIngredients as Record<string, Record<string, number>>)?.spring || {}
+      (item.seasonalIngredients as unknown as Record<string, Record<string, number>>)?.spring || {}
     _registerRecipe({
       id: item.id,
       name: item.name,

@@ -4,7 +4,7 @@
 // Proporciona validación en build-time y tipado TypeScript automático.
 // ============================================================
 
-import { z } from "astro:content"
+import { z } from "astro/zod"
 
 // ---------------------------------------------------------------------------
 // Schema para directory.json

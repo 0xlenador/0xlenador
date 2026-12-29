@@ -15,10 +15,11 @@ const sflIdsEntry = await getEntry("sfl", "resources")
 const sflBuffsEntry = await getEntry("sfl", "calculo_buffs")
 const sflPowerUpsDataEntry = await getEntry("sfl", "powerups")
 const sflSkillsEntry = await getEntry("sfl", "skills")
-const sflRecipes = sflRecipesEntry.data
-const sflIds = sflIdsEntry.data
-const sflBuffsRaw = sflBuffsEntry.data
-const sflPowerUpsData = sflPowerUpsDataEntry.data.power_ups
+const sflRecipes: Record<string, any> = sflRecipesEntry?.data || {}
+const sflIds: Record<string, any> = sflIdsEntry?.data || {}
+const sflBuffsRaw: Record<string, any> = sflBuffsEntry?.data || {}
+const sflPowerUpsData: Record<string, any> = sflPowerUpsDataEntry?.data?.power_ups || {}
+const sflSkillsData: Record<string, any> = sflSkillsEntry?.data || {}
 
 import { getAllCookingRecipes } from "../../lib/sfl/cooking"
 import { getCookingBuffs } from "../../lib/sfl/buffs"
@@ -58,18 +59,18 @@ const sflShrines = Object.fromEntries(
 const sflConsumables = Object.fromEntries(
   cookingBuffs.filter((b) => b.type === "consumable").map((b) => [b.name, b.raw])
 )
-const sflSkills = { ...(sflSkillsEntry.data.Cooking || {}) }
-if (sflSkillsEntry.data.Fishing && sflSkillsEntry.data.Fishing["Fishy Feast"]) {
-  sflSkills["Fishy Feast"] = sflSkillsEntry.data.Fishing["Fishy Feast"]
+const sflSkills: Record<string, any> = { ...(sflSkillsData.Cooking || {}) }
+if (sflSkillsData.Fishing && sflSkillsData.Fishing["Fishy Feast"]) {
+  sflSkills["Fishy Feast"] = sflSkillsData.Fishing["Fishy Feast"]
 }
-if (sflSkillsEntry.data.Aging && sflSkillsEntry.data.Aging["Speedy Aging"]) {
-  sflSkills["Speedy Aging"] = sflSkillsEntry.data.Aging["Speedy Aging"]
+if (sflSkillsData.Aging && sflSkillsData.Aging["Speedy Aging"]) {
+  sflSkills["Speedy Aging"] = sflSkillsData.Aging["Speedy Aging"]
 }
-if (sflSkillsEntry.data.Aging && sflSkillsEntry.data.Aging["Fish Smoking"]) {
-  sflSkills["Fish Smoking"] = sflSkillsEntry.data.Aging["Fish Smoking"]
+if (sflSkillsData.Aging && sflSkillsData.Aging["Fish Smoking"]) {
+  sflSkills["Fish Smoking"] = sflSkillsData.Aging["Fish Smoking"]
 }
-if (sflSkillsEntry.data.Aging && sflSkillsEntry.data.Aging["Ager"]) {
-  sflSkills["Ager"] = sflSkillsEntry.data.Aging["Ager"]
+if (sflSkillsData.Aging && sflSkillsData.Aging["Ager"]) {
+  sflSkills["Ager"] = sflSkillsData.Aging["Ager"]
 }
 const sflOthers = sflBuffsRaw.others || {}
 
@@ -95,7 +96,7 @@ const faqItems = [
 ]
 
 
-const getCompactText = (data, formattedDesc, typeName) => {
+const getCompactText = (data: any, formattedDesc: any, _typeName?: any) => {
   if (data.name === "Astrolabe") {
     return "+5% XP [Aged fish] Astrolabe";
   }
@@ -139,7 +140,7 @@ const getCompactText = (data, formattedDesc, typeName) => {
   return `${value}${effectType} [${target}] ${data.name}`;
 }
 
-const getEffectType = (desc) => {
+const getEffectType = (desc: any) => {
   if (!desc) return "other";
   const descLower = desc.toLowerCase();
   const effects = [];
@@ -148,7 +149,7 @@ const getEffectType = (desc) => {
   return effects.length > 0 ? effects.join(" ") : "other";
 };
 
-const formatAstroDescription = (skill) => {
+const formatAstroDescription = (skill: any) => {
   let desc = skill.description || "";
   if (skill.mathematics_1?.calc_by_rank?.rank_1 !== undefined) {
     const m1 = skill.mathematics_1.calc_by_rank.rank_1;

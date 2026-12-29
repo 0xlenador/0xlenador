@@ -19,9 +19,27 @@ interface Props {
 
 const { id, isFaucet = false, label } = Astro.props
 
-// Buscar en la fuente correcta
-const source = isFaucet ? faucetsData : directoryData
-const resource = source.find((item: any) => item.id === id)
+// Buscar en la fuente correcta y normalizar estructura
+const normalized = isFaucet
+  ? (() => {
+      const f = faucetsData.find((item) => item.name.toLowerCase() === id.toLowerCase())
+      return f
+        ? { name: f.name, url: f.url, logo: f.img, alt_logo: f.name, sponsored: false }
+        : undefined
+    })()
+  : (() => {
+      const d = directoryData.find((item) => item.id === id)
+      return d
+        ? {
+            name: d.name,
+            url: d.url,
+            logo: d.logo,
+            alt_logo: d.alt_logo,
+            sponsored: d.sponsored,
+          }
+        : undefined
+    })()
+const resource = normalized
 ---
 
 {

@@ -100,6 +100,8 @@ export interface CalculationContext {
   userState?: SflUserGameState | null
 }
 
+export type ResolveCostOptions = CalculationContext
+
 export interface IngredientBreakdown {
   name: string
   amount: number
@@ -120,7 +122,7 @@ export interface CostResolution {
   /** Identificador único */
   id: string
   /** Tipo de entidad */
-  kind: "recipe" | "p2p_resource" | "currency"
+  kind: "recipe" | "craftable" | "p2p_resource" | "currency"
   /** Categoría del subsistema (ej: "cooking", "aging_shed", "blacksmith", "animals", "oil") */
   category?: string
   /** Edificio de producción (ej: "Deli", "Aging Shed", "Blacksmith", "Fire Pit") */

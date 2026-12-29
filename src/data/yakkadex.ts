@@ -56,8 +56,8 @@ export function buildYakkaDexPageSchema(
     "@graph": [
       {
         "@type": "WebPage",
-        "@id": `${new URL(loc("/yakkadex"), site).href}#webpage`,
-        url: new URL(loc("/yakkadex"), site).href,
+        "@id": `${new URL(loc("/yakkadex/"), site).href}#webpage`,
+        url: new URL(loc("/yakkadex/"), site).href,
         name: t("yakkamon.dex.seo.title"),
         description: t("yakkamon.dex.seo.description"),
         inLanguage: lang,
@@ -65,10 +65,10 @@ export function buildYakkaDexPageSchema(
       },
       {
         "@type": "Dataset",
-        "@id": `${new URL(loc("/yakkadex"), site).href}#dataset`,
+        "@id": `${new URL(loc("/yakkadex/"), site).href}#dataset`,
         name: t("yakkamon.dex.seo.title"),
         description: t("yakkamon.dex.seo.description"),
-        url: new URL(loc("/yakkadex"), site).href,
+        url: new URL(loc("/yakkadex/"), site).href,
         distribution: [
           {
             "@type": "DataDownload",
@@ -88,20 +88,20 @@ export function buildYakkaDexPageSchema(
           {
             "@type": "ListItem",
             position: 1,
-            name: t("nav.inicio"),
-            item: `${site.origin}${loc("/")}`,
+            name: t("yakkamon.breadcrumb.root"),
+            item: new URL(loc("/directorio/"), site).href,
           },
           {
             "@type": "ListItem",
             position: 2,
             name: t("yakkamon.breadcrumb.current"),
-            item: `${site.origin}${loc("/yakkamon")}`,
+            item: new URL(loc("/yakkamon/"), site).href,
           },
           {
             "@type": "ListItem",
             position: 3,
             name: t("yakkamon.dex.breadcrumb.current"),
-            item: `${site.origin}${loc("/yakkadex")}`,
+            item: new URL(loc("/yakkadex/"), site).href,
           },
         ],
       },

@@ -63,7 +63,7 @@ const guiaSchema = {
 // Extraer dinámicamente los pasos del markdown para armar el Schema HowTo
 const stepMatches = guia.body ? guia.body.match(/## Paso \d+:\s*(.*)/g) : null
 const steps = stepMatches
-  ? stepMatches.map((match, index) => {
+  ? stepMatches.map((match: string, index: number) => {
       const stepName = match.replace(/## Paso \d+:\s*/, "").trim()
       return {
         "@type": "HowToStep",

@@ -464,23 +464,32 @@ const tabs: GameTabItem[] = [
   import { fetchMarketData, getFlowerPrice, getBettyRatio, getItemPrice, onUpdate } from "../lib/sfl/market"
   import { calculateOilDrillCost, calculateGemCostUsd } from "../lib/sfl/constants"
 
-  const applyFlowerPrice = (priceNum) => {
+  declare global {
+    interface Window {
+      sflInternalPrice?: number
+      __bestCoinsPerFlower?: number
+      updateTabGems?: (amount: string | number) => void
+      updateTabOil?: (mult: string | number) => void
+    }
+  }
+
+  const applyFlowerPrice = (priceNum: number) => {
     if (!priceNum || isNaN(priceNum) || priceNum <= 0) return;
     window.sflInternalPrice = priceNum;
 
-    const tabFlowerUsdEls = document.querySelectorAll(".tabFlowerUsd");
+    const tabFlowerUsdEls = document.querySelectorAll<HTMLElement>(".tabFlowerUsd");
     tabFlowerUsdEls.forEach((el) => {
       el.innerText = "$" + priceNum.toFixed(4);
       el.classList.remove("animate-pulse");
     });
 
-    const inputs = document.querySelectorAll(".tab-gem-input");
+    const inputs = document.querySelectorAll<HTMLInputElement>(".tab-gem-input");
     const initialVal = inputs.length > 0 ? inputs[0].value : 20;
     if (window.updateTabGems) {
       window.updateTabGems(initialVal);
     }
 
-    const oilInputs = document.querySelectorAll(".tab-oil-input");
+    const oilInputs = document.querySelectorAll<HTMLInputElement>(".tab-oil-input");
     const initialOilVal = oilInputs.length > 0 ? oilInputs[0].value : 16.67;
     if (window.updateTabOil) {
       window.updateTabOil(initialOilVal);
@@ -488,12 +497,12 @@ const tabs: GameTabItem[] = [
   };
 
   // Escuchar evento global de CoinGecko si sfl_data viene sin flowerPrice
-  document.addEventListener("coingecko-data-ready", (e) => {
+  document.addEventListener("coingecko-data-ready", ((e: CustomEvent) => {
     const dataMap = e.detail;
     if (dataMap && dataMap["flower-2"] && dataMap["flower-2"].usd) {
       applyFlowerPrice(dataMap["flower-2"].usd);
     }
-  });
+  }) as EventListener);
 
   const updateTabPrices = async () => {
     // 1. Aplicar precio previo en memoria, de CoinGecko o fallback seguro para evitar skeletons pegados
@@ -519,7 +528,7 @@ const tabs: GameTabItem[] = [
         window.__bestCoinsPerFlower = bestCoinsPerFlower
         window.dispatchEvent(new CustomEvent("sfl:bettyBestUpdated", { detail: bestCoinsPerFlower }))
         const displayValue = `1:${Math.round(bestCoinsPerFlower)}`
-        document.querySelectorAll(".tabBettyBest").forEach((el) => {
+        document.querySelectorAll<HTMLElement>(".tabBettyBest").forEach((el) => {
           el.innerText = displayValue
           el.classList.remove("animate-pulse")
         })
@@ -532,7 +541,7 @@ const tabs: GameTabItem[] = [
       }
 
       // Actualizar Oil inmediatamente con el nuevo costo del drill
-      const oilInputs = document.querySelectorAll(".tab-oil-input")
+      const oilInputs = document.querySelectorAll<HTMLInputElement>(".tab-oil-input")
       const currentOilVal = oilInputs.length > 0 ? oilInputs[0].value : (window.sflOilMultiplier || 16.67)
       if (window.updateTabOil) {
         window.updateTabOil(currentOilVal)
@@ -550,7 +559,7 @@ const tabs: GameTabItem[] = [
     if (betty > 0) {
       window.__bestCoinsPerFlower = betty
       const displayValue = `1:${Math.round(betty)}`
-      document.querySelectorAll(".tabBettyBest").forEach((el) => {
+      document.querySelectorAll<HTMLElement>(".tabBettyBest").forEach((el) => {
         el.innerText = displayValue
         el.classList.remove("animate-pulse")
       })
@@ -582,7 +591,7 @@ const tabs: GameTabItem[] = [
     })
   }
 
-  window.updateTabGems = (amount) => {
+  window.updateTabGems = (amount: string | number) => {
     const rawStr = amount !== undefined && amount !== null ? amount.toString().trim().replace(",", ".") : ""
     let val = parseFloat(rawStr)
     if (isNaN(val)) val = 0
@@ -591,9 +600,9 @@ const tabs: GameTabItem[] = [
       localStorage.setItem("sfl_gem_amount", val.toString())
     } catch (_) {}
 
-    document.querySelectorAll(".tab-gem-input").forEach((input) => {
+    document.querySelectorAll<HTMLInputElement>(".tab-gem-input").forEach((input) => {
       if (document.activeElement !== input && input.value !== amount.toString()) {
-        input.value = amount
+        input.value = String(amount)
       }
     })
 
@@ -604,24 +613,24 @@ const tabs: GameTabItem[] = [
     const totalFlower = val * gemCostFlower
     const totalUsd = totalFlower * sflPrice
 
-    const formatUsd = (num) => {
+    const formatUsd = (num: number) => {
       if (num === 0) return "0.00"
       if (num < 0.1) return num.toFixed(4)
       const rounded = Math.round(num * 100) / 100
       return Number.isInteger(rounded) ? rounded.toFixed(2) : rounded.toString()
     }
 
-    document.querySelectorAll(".tab-gem-flower-amount").forEach((el) => {
+    document.querySelectorAll<HTMLElement>(".tab-gem-flower-amount").forEach((el) => {
       el.innerText = totalFlower.toFixed(2)
     })
 
-    document.querySelectorAll(".tabGemFlowerUsd").forEach((el) => {
+    document.querySelectorAll<HTMLElement>(".tabGemFlowerUsd").forEach((el) => {
       el.innerText = "$" + formatUsd(totalUsd)
       el.classList.remove("animate-pulse")
     })
   }
 
-  window.updateTabOil = (mult) => {
+  window.updateTabOil = (mult: string | number) => {
     const rawStr = mult !== undefined && mult !== null ? mult.toString().trim().replace(",", ".") : ""
     let m = parseFloat(rawStr)
     if (isNaN(m) || m <= 0) m = 16.67
@@ -631,9 +640,9 @@ const tabs: GameTabItem[] = [
       localStorage.setItem("sfl_oil_multiplier", m.toString())
     } catch (_) {}
 
-    document.querySelectorAll(".tab-oil-input").forEach((input) => {
+    document.querySelectorAll<HTMLInputElement>(".tab-oil-input").forEach((input) => {
       if (document.activeElement !== input && input.value !== mult.toString()) {
-        input.value = mult
+        input.value = String(mult)
       }
     })
 
@@ -645,7 +654,7 @@ const tabs: GameTabItem[] = [
     const oilFlower = m > 0 ? drillCost / m : 0
     window.sflBestOilPriceFlower = oilFlower
 
-    document.querySelectorAll(".tab-oil-flower-amount").forEach((el) => {
+    document.querySelectorAll<HTMLElement>(".tab-oil-flower-amount").forEach((el) => {
       el.innerText = oilFlower.toFixed(4)
       el.classList.remove("animate-pulse")
     })
@@ -654,21 +663,21 @@ const tabs: GameTabItem[] = [
   }
 
   const initSflTabs = () => {
-    let savedGems = null
-    let savedOil = null
+    let savedGems: string | null = null
+    let savedOil: string | null = null
     try {
       savedGems = localStorage.getItem("sfl_gem_amount")
       savedOil = localStorage.getItem("sfl_oil_multiplier")
     } catch (_) {}
 
     if (savedGems && !isNaN(parseFloat(savedGems))) {
-      document.querySelectorAll(".tab-gem-input").forEach((input) => {
+      document.querySelectorAll<HTMLInputElement>(".tab-gem-input").forEach((input) => {
         input.value = savedGems
       })
     }
 
     if (savedOil && !isNaN(parseFloat(savedOil))) {
-      document.querySelectorAll(".tab-oil-input").forEach((input) => {
+      document.querySelectorAll<HTMLInputElement>(".tab-oil-input").forEach((input) => {
         input.value = savedOil
       })
     }
@@ -677,31 +686,33 @@ const tabs: GameTabItem[] = [
     updateTabPrices()
     setupCopyButtons()
 
-    document.querySelectorAll(".tab-gem-input").forEach((input) => {
+    document.querySelectorAll<HTMLInputElement>(".tab-gem-input").forEach((input) => {
       if (input.hasAttribute("data-init-tab-gem")) return
       input.setAttribute("data-init-tab-gem", "true")
       input.addEventListener("focus", (e) => {
-        if (e.target && typeof e.target.select === "function") e.target.select()
+        const target = e.target as HTMLInputElement | null
+        if (target && typeof target.select === "function") target.select()
       })
       input.addEventListener("input", (e) => {
-        window.updateTabGems(e.target.value)
+        window.updateTabGems?.((e.target as HTMLInputElement).value)
       })
       input.addEventListener("change", (e) => {
-        window.updateTabGems(e.target.value)
+        window.updateTabGems?.((e.target as HTMLInputElement).value)
       })
     })
 
-    document.querySelectorAll(".tab-oil-input").forEach((input) => {
+    document.querySelectorAll<HTMLInputElement>(".tab-oil-input").forEach((input) => {
       if (input.hasAttribute("data-init-tab-oil")) return
       input.setAttribute("data-init-tab-oil", "true")
       input.addEventListener("focus", (e) => {
-        if (e.target && typeof e.target.select === "function") e.target.select()
+        const target = e.target as HTMLInputElement | null
+        if (target && typeof target.select === "function") target.select()
       })
       input.addEventListener("input", (e) => {
-        window.updateTabOil(e.target.value)
+        window.updateTabOil?.((e.target as HTMLInputElement).value)
       })
       input.addEventListener("change", (e) => {
-        window.updateTabOil(e.target.value)
+        window.updateTabOil?.((e.target as HTMLInputElement).value)
       })
     })
 
@@ -709,15 +720,15 @@ const tabs: GameTabItem[] = [
     setupInteractiveMarquee()
   }
 
-  let marqueeAnimationId = null
+  let marqueeAnimationId: number | null = null
   const setupInteractiveMarquee = () => {
     if (marqueeAnimationId) {
       cancelAnimationFrame(marqueeAnimationId)
       marqueeAnimationId = null
     }
 
-    const container = document.querySelector(".marquee-container")
-    const track = document.querySelector(".marquee-track")
+    const container = document.querySelector<HTMLElement>(".marquee-container")
+    const track = document.querySelector<HTMLElement>(".marquee-track")
     if (!container || !track) return
 
     if (window.innerWidth >= 640) {
@@ -725,7 +736,7 @@ const tabs: GameTabItem[] = [
       return
     }
 
-    const firstBlock = track.querySelector(".marquee-content")
+    const firstBlock = track.querySelector<HTMLElement>(".marquee-content")
     if (!firstBlock) return
 
     let blockWidth = firstBlock.offsetWidth || 450
@@ -736,7 +747,7 @@ const tabs: GameTabItem[] = [
     let touchStartX = 0
     let dragStartX = 0
     let didDrag = false
-    let resumeTimer = null
+    let resumeTimer: ReturnType<typeof setTimeout> | null = null
     let lastTime = performance.now()
 
     const updateBlockWidth = () => {
@@ -793,9 +804,9 @@ const tabs: GameTabItem[] = [
     // Arrastre con el dedo (desplazamiento infinito a izquierda o derecha en móviles)
     container.addEventListener(
       "touchstart",
-      (e) => {
+      (e: TouchEvent) => {
         if (window.innerWidth >= 640) return
-        if (e.target && e.target.closest("input")) {
+        if (e.target instanceof Element && e.target.closest("input")) {
           isPaused = true
           isDragging = false
           if (resumeTimer) clearTimeout(resumeTimer)
@@ -814,7 +825,7 @@ const tabs: GameTabItem[] = [
 
     container.addEventListener(
       "touchmove",
-      (e) => {
+      (e: TouchEvent) => {
         if (!isDragging || window.innerWidth >= 640) return
         const deltaX = e.touches[0].clientX - touchStartX
         if (Math.abs(deltaX) > 4) {
@@ -858,7 +869,7 @@ const tabs: GameTabItem[] = [
     })
 
     // Bucle continuo suave con requestAnimationFrame
-    const step = (now) => {
+    const step = (now: number) => {
       if (window.innerWidth < 640) {
         const dt = (now - lastTime) / 1000
         lastTime = now
