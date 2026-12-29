@@ -7,6 +7,7 @@ on:
 concurrency:
   group: "tweet-update"
   cancel-in-progress: false
+  queue: max
 
 jobs:
   add-tweet:
@@ -254,4 +255,17 @@ jobs:
           git add src/content/data/x_feed.json
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           git commit -m "🐦 Nuevo tweet añadido automáticamente"
-          git push
+
+          pushed=false
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              pushed=true
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$pushed" != "true" ]; then
+            echo "Error al hacer push de x_feed.json tras 3 intentos."
+            exit 1
+          fi

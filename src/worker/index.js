@@ -1,9 +1,12 @@
 /**
  * Cloudflare Worker para 0xLeñador
- * - Intercepta /api/sfl/* y /api/yakka/* desde Cloudflare KV (con alias temporal legacy)
- * - Proxea /api/yakka/metadata/:id hacia api.yakkamon.com con caché edge de 1 hora (CORS habilitado)
- * - Ejecuta un Cron Trigger cada 15 min para consultar las APIs de Sunflower Land y Yakkamon
- * - Para cualquier otra ruta, delega directamente a los archivos estáticos de Astro (ASSETS)
+ * - Redirecciones 301 permanentes (REDIRECTS_301) y vista 404 localizada (ES / EN)
+ * - Caché KV para /api/sfl/{sfl_data,sfl_dashboard}.json y /api/yakka/yakka_data.json (+ alias legacy)
+ * - Proxy con caché edge (1h) para /api/yakka/metadata/:id hacia api.yakkamon.com
+ * - Endpoints públicos ligeros: /api/geo, POST /api/ads/click y GET /api/giveaways
+ * - Endpoints privados autenticados: GET /api/ads/stats, POST /api/admin/refresh-{sfl,yakka} y /api/admin/giveaways
+ * - Cron Trigger cada 15 min: precios/acumulados SFL en vivo y métricas Yakkamon (ventana 24h)
+ * - Cualquier otra ruta delega directamente a los archivos estáticos compilados (ASSETS)
  */
 
 const YAKKA_GENESIS_CONTRACT = "0x6d1bc5247ca99d917d91ec52dbbb5ef6c2435107"

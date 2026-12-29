@@ -132,7 +132,7 @@ Definidos en `src/styles/main.css`:
 ## 8. Deploy, Worker y Automatizaciones
 
 - **Producción (`0xlenador.xyz`):** Push a `main` (o finalización exitosa de `SFL Mercado Updater` / `Add Tweet to Feed`) dispara `.github/workflows/deploy.yml`, que compila Astro con Node 22 + `pnpm`, despliega exclusivamente a **Cloudflare Workers** (`workers_dev: false`), sincroniza secretos (`SFL_API_KEY`, `ADMIN_TOKEN`) y refresca KV de inmediato mediante `POST /api/admin/refresh-sfl` y `POST /api/admin/refresh-yakka` autenticados con `Bearer ADMIN_TOKEN`.
-- **Cloudflare Worker (`src/worker/index.js`):** sirve redirecciones `REDIRECTS_301`, gestiona caché KV (`SFL_KV`) con cron cada 15 minutos, protege endpoints administrativos/privados (`GET /api/ads/stats`, `POST /api/admin/refresh-sfl`, `POST /api/admin/refresh-yakka` con `ADMIN_TOKEN` y `/api/admin/giveaways` con `GIVEAWAYS_ADMIN_KEY`), proxea `/api/yakka/metadata/:id` con caché edge (replicado en desarrollo por `vite.server.proxy`) y delega el resto a `ASSETS`.
+- **Cloudflare Worker (`src/worker/index.js`):** sirve redirecciones `REDIRECTS_301` y páginas `404` localizadas (ES/EN), gestiona caché KV (`SFL_KV`) con cron cada 15 minutos (`sfl_data.json`, `sfl_dashboard.json`, `yakka_data.json`), expone rutas públicas ligeras (`GET /api/geo`, `POST /api/ads/click`, `GET /api/giveaways`), protege endpoints privados (`GET /api/ads/stats`, `POST /api/admin/refresh-sfl` y `POST /api/admin/refresh-yakka` con `ADMIN_TOKEN`; `/api/admin/giveaways` con `GIVEAWAYS_ADMIN_KEY`), proxea `/api/yakka/metadata/:id` con caché edge (replicado en desarrollo por `vite.server.proxy`) y delega el resto a `ASSETS`.
 
 ---
 

@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: "sfl-update"
+  cancel-in-progress: false
+
 jobs:
   update-data:
     runs-on: ubuntu-latest
@@ -32,6 +36,24 @@ jobs:
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
           git add src/content/data/sfl/buds.json public/api/sfl/sfl_data.json public/api/sfl/sfl_buds.json public/api/sfl/sfl_dashboard.json data/sfl_history/
-          # Si no hay cambios git commit devuelve error, lo silenciamos y salimos amigablemente
-          git commit -m "chore: actualización automática de datos de mercado SFL" || echo "Sin cambios para commitear"
-          git push
+
+          if git diff --cached --quiet; then
+            echo "Sin cambios para commitear."
+            exit 0
+          fi
+
+          git commit -m "chore: actualización automática de datos de mercado SFL"
+
+          pushed=false
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              pushed=true
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$pushed" != "true" ]; then
+            echo "Error al hacer push de datos SFL tras 3 intentos."
+            exit 1
+          fi
