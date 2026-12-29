@@ -2,16 +2,20 @@ name: Fetch Stocks Data
 
 on:
   schedule:
-    # Se ejecuta en el minuto 12 de cada hora
-    - cron: "12 * * * *"
+    # Se ejecuta 1 vez cada 24 horas a las 08:23 UTC (03:23 AM UTC-5)
+    - cron: "23 8 * * *"
   workflow_dispatch: # Permite ejecución manual
 
 permissions:
   contents: write
-  actions: write # Necesario para que el watchdog pueda disparar deploy.yml
+  actions: write # Permite disparar deploy.yml tras actualizar stocks_data.json
+
+concurrency:
+  group: "stocks-update"
+  cancel-in-progress: false
 
 jobs:
-  fetch-and-watchdog:
+  fetch-stocks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,7 +25,7 @@ jobs:
       - name: Instalar Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
       - name: Instalar dependencias de Python
         run: pip install yfinance pandas
@@ -29,27 +33,34 @@ jobs:
       - name: Extraer datos de acciones (yfinance)
         run: python scripts/fetch_stocks.py
 
-      - name: Commit y Push del nuevo JSON
+      - name: Commit, Push y Deploy si hubo cambios
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
           git add src/content/data/stocks_data.json
-          # Si no hay cambios, evitamos que el workflow falle
-          git commit -m "chore: actualización horaria de datos de acciones" || echo "Sin cambios en los precios"
-          git push
 
-      - name: Smart Watchdog (Verificar SFL Cron)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # Obtenemos el estado de la última ejecución del SFL Cron
-          sfl_status=$(gh run list --workflow=sfl_cron.yml --limit 1 --json conclusion -q '.[0].conclusion')
-          
-          if [ "$sfl_status" != "success" ]; then
-            echo "🚨 SFL Cron falló (o no se ha ejecutado) en su último intento."
-            echo "Forzando despliegue de emergencia para actualizar los datos de la web..."
-            gh workflow run deploy.yml --ref main
-          else
-            echo "✅ SFL Cron está sano (último run: success)."
-            echo "Esperando silenciosamente a que SFL dispare el deploy a las :15."
+          if git diff --cached --quiet; then
+            echo "Sin cambios en stocks_data.json; no se requiere commit ni deploy."
+            exit 0
           fi
+
+          git commit -m "chore: actualización diaria de datos de acciones"
+
+          pushed=false
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              pushed=true
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$pushed" != "true" ]; then
+            echo "Error al hacer push de stocks_data.json tras 3 intentos."
+            exit 1
+          fi
+
+          echo "Disparando deploy para publicar los nuevos datos de Valor Intrínseco..."
+          gh workflow run deploy.yml --ref main

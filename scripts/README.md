@@ -45,9 +45,9 @@ No necesitas ejecutarlos; el bot los corre y hace commit a `main` automáticamen
 
 ### Acciones y Criptos para Valor Intrínseco (`fetch_stocks.py`)
 
-- **Automatización:** corre cada hora al minuto `:12` (`.github/workflows/fetch_stocks.yml`).
+- **Automatización:** corre 1 vez al día a las `08:23 UTC` (`03:23 AM` `UTC-5`, `.github/workflows/fetch_stocks.yml`).
 - **Qué hace:** lee tus listas en `src/content/data/tickers.txt` (acciones) y `src/content/data/cryptos.json` (criptos + su FCF manual), consulta Yahoo Finance y actualiza `src/content/data/stocks_data.json`.
-- **Cómo agregar una acción o cripto nueva:** solo agrégala a `tickers.txt` o `cryptos.json`; en la siguiente hora el bot la descarga solo.
+- **Cómo agregar una acción o cripto nueva:** solo agrégala a `tickers.txt` o `cryptos.json`; en la siguiente corrida diaria el bot la descarga solo (o puedes lanzarlo al instante desde la pestaña Actions → _Fetch Stocks Data_ → _Run workflow_).
 - **Si un día quieres correrlo a mano** _(requiere Python con `yfinance` y `pandas`)_:
 
 ```bash

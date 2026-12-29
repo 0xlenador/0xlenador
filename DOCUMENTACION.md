@@ -91,7 +91,7 @@ Las colecciones se validan con Zod en `src/content.config.ts`:
 
 | Archivo / Ruta                                                             | Fuente automática                                                          |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `src/content/data/stocks_data.json`                                        | `fetch_stocks.yml` (horario, Python `yfinance`)                            |
+| `src/content/data/stocks_data.json`                                        | `fetch_stocks.yml` (diario `08:23 UTC`, Python `yfinance`)                 |
 | `src/content/data/sfl/buds.json`, `public/api/sfl/*`, `data/sfl_history/*` | `sfl_cron.yml` (diario `00:00 UTC`, Node.js)                               |
 | `src/content/data/x_feed.json`                                             | `add-tweet.yml` (webhook `repository_dispatch` + traducción automática)    |
 | `src/content/data/directory.json`                                          | `pnpm run update-links` (generado desde `0xL-links-ref.tsv` y `noref.tsv`) |
